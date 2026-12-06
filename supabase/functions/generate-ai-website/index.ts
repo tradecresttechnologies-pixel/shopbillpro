@@ -22,7 +22,7 @@
 //   • Client orchestrates multi-page generation via N calls — each call
 //     generates ONE page, fits inside Supabase Edge Function worker budget.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const SUPABASE_URL         = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY    = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
