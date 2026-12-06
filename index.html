@@ -976,7 +976,10 @@ async function doSignup(prefix){
     localStorage.setItem('sbp_last_activity',Date.now().toString());
     toast((_lang==='hi'?'✅ स्वागत है ':'✅ Welcome to ShopBill Pro, ')+name+'!','s');
     const _srRole=(localStorage.getItem('sbp_role')||'').toLowerCase();
-    setTimeout(()=>{window.location.href=_srRole==='housekeeper'?'housekeeping.html':'dashboard.html';},800);
+    // AUTO-ASSIGN OWNER ROLE ON SIGNUP
+localStorage.setItem('sbp_role', 'owner');
+
+setTimeout(()=>{window.location.href=_srRole==='housekeeper'?'housekeeping.html':'dashboard.html';},800);
   }catch(err){toast('❌ '+err.message,'e');setLoading(p+'-signup-btn',false);}
 }
 
