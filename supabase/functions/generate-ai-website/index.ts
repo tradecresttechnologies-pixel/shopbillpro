@@ -166,9 +166,24 @@ async function callGroq(prompt: string, apiKey: string): Promise<{ html: string;
   };
 }
 
+
+import { corsHeaders } from 'npm:@supabase/supabase-js@^2/cors'
+
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+  // Handle CORS preflight requests
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    // ... (your existing logic) ...
+  } catch (error) {
+    return new Response(JSON.stringify({ error: error.message }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
+  }
+});
   }
 
   const startedAt = Date.now();
