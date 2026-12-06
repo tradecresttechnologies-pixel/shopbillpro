@@ -10,21 +10,6 @@
   } catch(e) {}
 })();
 </script>
-<script>
-// PLAN GATE — canonical helpers (verbatim pattern from services.html)
-function _sbpPlanInfo(){
-  const s=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
-  let plan=(s.plan||'free').toLowerCase();
-  if(plan==='enterprise') plan='business';
-  const exp=s.plan_expires_at;
-  if(exp && plan!=='free' && new Date(exp) < new Date()) plan='free';
-  return {plan, expired:!!(exp && new Date(exp) < new Date())};
-}
-function isPro(){const p=_sbpPlanInfo().plan;return p==='pro'||p==='business';}
-function isBiz(){return _sbpPlanInfo().plan==='business';}
-function isFree(){return _sbpPlanInfo().plan==='free';}
-</script>
-
 
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
@@ -200,32 +185,20 @@ body{background:var(--bg);color:var(--text)}
   padding:10px 13px;border-radius:11px;cursor:pointer;
   text-decoration:none;color:var(--t2);
   font-size:13.5px;font-weight:600;letter-spacing:-.1px;
-  transition:background .18s cubic-bezier(.4,0,.2,1),
-             color .18s cubic-bezier(.4,0,.2,1),
-             transform .15s cubic-bezier(.4,0,.2,1);
+  transition:background .16s ease,color .16s ease,transform .12s ease;
   white-space:nowrap;border:none;background:none;width:100%;
-  will-change:transform;
 }
 .dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
-.dsb-item:active{transform:scale(.97)}
-.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
+.dsb-item:active{transform:scale(.985)}
 .dsb-item.active{
   background: color-mix(in srgb, var(--acc) 14%, transparent);
-  color:var(--acc);
-}
-.dsb-item::before{
-  content:"";position:absolute;left:-10px;top:50%;
-  width:3px;height:62%;
-  transform:translateY(-50%) scaleY(0);
-  transform-origin:center;
-  background:var(--acc);border-radius:0 3px 3px 0;
-  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
-  opacity:0;
-  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+  color:var(--acc);font-weight:700;
 }
 .dsb-item.active::before{
-  transform:translateY(-50%) scaleY(1);
-  opacity:1;
+  content:"";position:absolute;left:-10px;top:50%;
+  width:3px;height:62%;transform:translateY(-50%);
+  background:var(--acc);border-radius:0 3px 3px 0;
+  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
 }
 .dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
 .dsb-item.fab-sb{
@@ -378,12 +351,6 @@ html,body{height:100%;overflow:hidden}
 <link rel="stylesheet" href="fix.css">
 </head>
 <body>
-<div id="sbp-locked-banner" style="display:none;margin:16px;padding:22px;border:1px solid var(--bord,#e5e7eb);border-radius:14px;background:var(--surf,#fff);text-align:center">
-  <div style="font-size:34px;margin-bottom:8px">&#128274;</div>
-  <div style="font-weight:800;font-size:17px;margin-bottom:6px">Recurring Bills is a Pro feature</div>
-  <div style="color:var(--t2,#6b7280);font-size:14px;margin-bottom:14px">Automate repeat invoices &mdash; available on Pro &amp; Business plans.</div>
-  <a href="subscription.html" style="display:inline-block;padding:11px 22px;border-radius:10px;background:linear-gradient(135deg,#F5A623,#FF8A00);color:#0A0E1A;font-weight:800;text-decoration:none">Upgrade to Pro</a>
-</div>
 <script>(function(){var ds=localStorage.getItem("sbp_digit_style")||"default";var fs=parseInt(localStorage.getItem("sbp_font_size")||"15");var fm={default:"inherit",mono:"Courier New,monospace",rounded:"DM Sans,sans-serif",sharp:"Outfit,sans-serif"};var st=document.getElementById("sbp-font-override");if(!st){st=document.createElement("style");st.id="sbp-font-override";document.head.appendChild(st);}st.textContent="body{font-size:"+fs+"px}.sc-val,.cm-val,.bc-amt,.cust-bal-val,.cms-val,.cart-total-val,.pos-item-price,.tot-row span:last-child,.gst-row span,.stat-val,.stat-num,.report-val,.bill-total,.bdoc-inv-no,.bc-inv,.lv{font-family:"+fm[ds]+"!important}";})();</script>
 <div id="app">
   <div id="sbpBetaBanner"></div>
@@ -726,15 +693,6 @@ function generateAllDue(){
 }
 
 function init(){
-  // PLAN GATE: Recurring Bills = Pro+ (per marketing page). Block Free only.
-  if(typeof isFree==='function' && isFree()){
-    var lb=document.getElementById('sbp-locked-banner');
-    if(lb) lb.style.display='block';
-    ['rec-list','fab-add','summary-row','rec-summary','content']
-      .forEach(function(id){var e=document.getElementById(id);if(e)e.style.display='none';});
-    return;
-  }
-
   if(_theme==='light'){document.documentElement.setAttribute('data-theme','light');document.getElementById('theme-btn').textContent='🌙'}
   renderRecurring();
   _resetTimer();

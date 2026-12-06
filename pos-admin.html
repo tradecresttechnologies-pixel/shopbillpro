@@ -238,32 +238,20 @@ body{background:var(--bg);color:var(--text)}
   padding:10px 13px;border-radius:11px;cursor:pointer;
   text-decoration:none;color:var(--t2);
   font-size:13.5px;font-weight:600;letter-spacing:-.1px;
-  transition:background .18s cubic-bezier(.4,0,.2,1),
-             color .18s cubic-bezier(.4,0,.2,1),
-             transform .15s cubic-bezier(.4,0,.2,1);
+  transition:background .16s ease,color .16s ease,transform .12s ease;
   white-space:nowrap;border:none;background:none;width:100%;
-  will-change:transform;
 }
 .dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
-.dsb-item:active{transform:scale(.97)}
-.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
+.dsb-item:active{transform:scale(.985)}
 .dsb-item.active{
   background: color-mix(in srgb, var(--acc) 14%, transparent);
-  color:var(--acc);
-}
-.dsb-item::before{
-  content:"";position:absolute;left:-10px;top:50%;
-  width:3px;height:62%;
-  transform:translateY(-50%) scaleY(0);
-  transform-origin:center;
-  background:var(--acc);border-radius:0 3px 3px 0;
-  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
-  opacity:0;
-  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+  color:var(--acc);font-weight:700;
 }
 .dsb-item.active::before{
-  transform:translateY(-50%) scaleY(1);
-  opacity:1;
+  content:"";position:absolute;left:-10px;top:50%;
+  width:3px;height:62%;transform:translateY(-50%);
+  background:var(--acc);border-radius:0 3px 3px 0;
+  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
 }
 .dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
 .dsb-item.fab-sb{
@@ -1017,8 +1005,7 @@ async function saveProduct(){
       toast('✅ '+name+' updated!','s');
     }else{
       let saved=null;
-      /* v8.2 — Cloud-for-everyone: any plan writes products to cloud when online. */
-      if(_online&&_shopId){
+      if(isPro()&&_online&&_shopId){
         const{data,error}=await _sb.from('products').insert(prodData).select().single();
         if(!error&&data)saved=data;
       }
@@ -1145,8 +1132,7 @@ async function init(){
   if(params.get('tab')==='products')showAdmTab('products');
 
   // Fetch from Supabase
-  /* v8.2 — Cloud-for-everyone: read products from cloud regardless of plan. */
-  if(_online&&_shopId){
+  if(isPro()&&_online&&_shopId){
     try{
       const{data:prods}=await _sb.from('products').select('*').eq('shop_id',_shopId).order('name');
       if(prods){
@@ -1328,8 +1314,7 @@ function _photoLocalKey(sid,pid){ return 'sbp_photo_'+sid+'_'+pid; }
 async function _savePhotoAndGetUrl(shopId,prodId){
   if(!_prodPhotoB64) return null;
   try{ localStorage.setItem(_photoLocalKey(shopId,prodId),_prodPhotoB64); }catch(e){}
-  /* v8.2 — Cloud-for-everyone: any plan uploads product photos to storage when online. */
-  if(navigator.onLine&&window._sb){
+  if(typeof isPro==='function'&&isPro()&&navigator.onLine&&window._sb){
     try{
       const res=await fetch(_prodPhotoB64);
       const blob=await res.blob();

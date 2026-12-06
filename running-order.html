@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<script src="einvoice.js"></script>
 <script>(function(){try{var t=localStorage.getItem('sbp_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}})();</script>
 <script>(function(){try{document.documentElement.lang=localStorage.getItem('sbp_lang')||'en';}catch(e){}})();</script>
 <meta charset="UTF-8">
@@ -17,9 +16,6 @@
 <script>
 function _sbpPlanInfo(){const s=JSON.parse(localStorage.getItem('sbp_shop')||'{}');let plan=(s.plan||'free').toLowerCase();if(plan==='enterprise')plan='business';const exp=s.plan_expires_at;if(exp&&plan!=='free'&&new Date(exp)<new Date())plan='free';return{plan,expired:!!(exp&&new Date(exp)<new Date())};}
 function isPro(){const p=_sbpPlanInfo().plan;return p==='pro'||p==='business';}
-function isBiz(){return _sbpPlanInfo().plan==='business';}
-function isBusiness(){return _sbpPlanInfo().plan==='business';}
-function isFree(){return _sbpPlanInfo().plan==='free';}
 </script>
 <script src="lang.js"></script>
 <script src="lib/sidebar-engine.js"></script>
@@ -102,32 +98,20 @@ html,body{height:100%;width:100%;margin:0;padding:0;overflow:hidden;background:v
   padding:10px 13px;border-radius:11px;cursor:pointer;
   text-decoration:none;color:var(--t2);
   font-size:13.5px;font-weight:600;letter-spacing:-.1px;
-  transition:background .18s cubic-bezier(.4,0,.2,1),
-             color .18s cubic-bezier(.4,0,.2,1),
-             transform .15s cubic-bezier(.4,0,.2,1);
+  transition:background .16s ease,color .16s ease,transform .12s ease;
   white-space:nowrap;border:none;background:none;width:100%;
-  will-change:transform;
 }
 .dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
-.dsb-item:active{transform:scale(.97)}
-.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
+.dsb-item:active{transform:scale(.985)}
 .dsb-item.active{
   background: color-mix(in srgb, var(--acc) 14%, transparent);
-  color:var(--acc);
-}
-.dsb-item::before{
-  content:"";position:absolute;left:-10px;top:50%;
-  width:3px;height:62%;
-  transform:translateY(-50%) scaleY(0);
-  transform-origin:center;
-  background:var(--acc);border-radius:0 3px 3px 0;
-  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
-  opacity:0;
-  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+  color:var(--acc);font-weight:700;
 }
 .dsb-item.active::before{
-  transform:translateY(-50%) scaleY(1);
-  opacity:1;
+  content:"";position:absolute;left:-10px;top:50%;
+  width:3px;height:62%;transform:translateY(-50%);
+  background:var(--acc);border-radius:0 3px 3px 0;
+  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
 }
 .dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
 .dsb-item.fab-sb{
@@ -174,13 +158,6 @@ html,body{height:100%;width:100%;margin:0;padding:0;overflow:hidden;background:v
 .dsb-ver{
   font-size:10px;color:var(--t3);text-align:center;
   padding:9px 0 2px;letter-spacing:.4px;opacity:.75;
-}
-#main-col{
-  flex:1 1 auto;
-  min-width:0;            /* lets the flex child shrink below content width */
-  height:100vh;
-  display:flex;flex-direction:column;
-  overflow:hidden;
 }
 @media(max-width:1023px){
   #dsb{display:none !important}
@@ -987,54 +964,6 @@ html,body{height:100%;width:100%;margin:0;padding:0;overflow:hidden;background:v
 .bw-item-row .bi-name{flex:1;color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bw-item-row .bi-qty{color:var(--acc);font-weight:800;font-family:var(--font-h);min-width:34px;text-align:center;flex-shrink:0}
 .bw-item-row .bi-amt{color:var(--text);font-weight:700;min-width:74px;text-align:right;font-family:var(--font-h);flex-shrink:0}
-/* ── v7: Split + Merge modals ────────────────────────────────── */
-.v7-modal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;padding:20px}
-.v7-modal.on{display:flex}
-.v7-modal-card{background:var(--surf,#fff);border-radius:16px;width:100%;max-width:520px;max-height:90vh;overflow:auto;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
-.v7-modal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.v7-modal-t{font-size:18px;font-weight:800;color:var(--text)}
-.v7-modal-x{width:32px;height:32px;border-radius:50%;border:0;background:var(--surf2,#f3f4f6);cursor:pointer;font-size:16px}
-.v7-mode-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:18px}
-.v7-mode-btn{padding:14px 6px;border:2px solid var(--bord,#e5e7eb);background:var(--surf,#fff);border-radius:10px;cursor:pointer;text-align:center;color:var(--text)}
-.v7-mode-btn:hover{border-color:var(--acc,#F5A623);background:rgba(245,166,35,.05)}
-.v7-mode-btn.on{border-color:var(--acc,#F5A623);background:rgba(245,166,35,.12)}
-.v7-mode-btn .v7-mode-em{font-size:24px;margin-bottom:4px;display:block}
-.v7-mode-btn .v7-mode-lbl{font-size:11.5px;font-weight:700;line-height:1.2}
-.v7-info{font-size:12px;color:var(--t2,#6b7280);margin-bottom:14px;line-height:1.5;background:rgba(245,166,35,.08);padding:10px 12px;border-radius:8px;border-left:3px solid var(--acc,#F5A623)}
-.v7-input{width:100%;padding:10px 12px;border:1px solid var(--bord,#e5e7eb);border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:8px}
-.v7-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--bord,#e5e7eb);border-radius:8px;margin-bottom:6px;background:var(--surf,#fff)}
-.v7-row-name{flex:1;font-size:13px;font-weight:600}
-.v7-row-amt{font-weight:700;font-family:var(--font-h,inherit);min-width:80px;text-align:right}
-.v7-row-pick{padding:4px 8px;border:1px solid var(--bord,#e5e7eb);border-radius:6px;background:var(--surf,#fff);font-size:12px}
-.v7-actions{display:flex;gap:8px;margin-top:16px}
-.v7-btn{flex:1;padding:12px;border:0;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer}
-.v7-btn-cancel{background:var(--surf2,#e5e7eb);color:var(--text,#1a1a1a)}
-.v7-btn-go{background:var(--acc,#F5A623);color:#fff}
-.v7-btn-go:disabled{opacity:.5;cursor:not-allowed}
-.v7-people-list{margin-bottom:8px}
-.v7-total-line{display:flex;justify-content:space-between;padding:10px 0;font-size:14px;border-top:1px solid var(--bord,#e5e7eb);margin-top:8px}
-.v7-total-line.grand{font-weight:800;font-size:16px}
-.v7-warn{font-size:12px;color:#ef4444;margin-top:4px;display:none}
-.v7-warn.on{display:block}
-.v7-item-pick{display:flex;align-items:center;gap:8px;padding:6px 10px;margin-bottom:4px;background:var(--surf,#fff);border:1px solid var(--bord,#e5e7eb);border-radius:6px}
-.v7-item-pick input[type=checkbox]{width:18px;height:18px}
-/* v7.1 sequential-confirm modal */
-.v7-progress{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
-.v7-progress .v7-dot{width:24px;height:6px;border-radius:3px;background:var(--bord,#e5e7eb)}
-.v7-progress .v7-dot.done{background:var(--acc,#F5A623)}
-.v7-progress .v7-dot.active{background:var(--acc,#F5A623);box-shadow:0 0 0 2px rgba(245,166,35,.3)}
-.v7-confirm-summary{background:rgba(245,166,35,.08);border-left:3px solid var(--acc,#F5A623);padding:12px;border-radius:8px;margin-bottom:14px;font-size:13px;color:var(--text)}
-.v7-confirm-summary .v7-amt{font-size:22px;font-weight:800;color:var(--acc,#F5A623);font-family:var(--font-h,inherit);display:block;margin-top:4px}
-.v7-confirm-items{max-height:120px;overflow:auto;background:var(--surf2,#f9fafb);border:1px solid var(--bord,#e5e7eb);border-radius:8px;padding:8px;margin-bottom:14px;font-size:12px}
-.v7-confirm-items .v7-ci-row{display:flex;justify-content:space-between;padding:3px 0;color:var(--text)}
-.v7-label{display:block;font-size:12.5px;font-weight:700;color:var(--text);margin:10px 0 4px}
-.v7-pay-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-bottom:6px}
-.v7-pay-btn{padding:10px 4px;border:2px solid var(--bord,#e5e7eb);background:var(--surf,#fff);border-radius:10px;cursor:pointer;text-align:center;color:var(--text);font-size:11.5px;font-weight:700;line-height:1.3}
-.v7-pay-btn:hover{border-color:var(--acc,#F5A623);background:rgba(245,166,35,.05)}
-.v7-pay-btn.on{border-color:var(--acc,#F5A623);background:rgba(245,166,35,.12)}
-.v7-pay-btn .v7-pay-em{font-size:18px;display:block;margin-bottom:2px}
-.v7-credit-note{font-size:11.5px;color:#ef4444;margin-top:2px;font-weight:600}
-
 
 .bw-discount-block{display:flex;flex-direction:column;gap:8px}
 .bw-discount-row{display:flex;gap:8px;align-items:stretch}
@@ -1851,8 +1780,6 @@ html,body{height:100%;width:100%;margin:0;padding:0;overflow:hidden;background:v
           <button class="btn-bill" id="bill-btn-mobile" onclick="generateBill()" disabled>
             🧾 <span class="lang-en">Generate Bill</span><span class="lang-hi">बिल बनाएं</span>
           </button>
-          <button class="btn-void" id="split-btn-mobile" onclick="openSplitModal()" disabled style="background:#8B5CF6;color:#fff">✂️ <span class="lang-en">Split</span><span class="lang-hi">बांटें</span></button>
-          <button class="btn-void" onclick="openMergeModal()" style="background:#0EA5E9;color:#fff">🔀 <span class="lang-en">Move</span><span class="lang-hi">मूव</span></button>
         </div>
 
       </div><!-- /order-pane -->
@@ -1896,16 +1823,6 @@ html,body{height:100%;width:100%;margin:0;padding:0;overflow:hidden;background:v
           <button class="rail-btn primary" id="bill-btn" onclick="generateBill()" disabled title="Save the bill & free the table">
             <span class="rail-btn-em">🧾</span>
             <span><span class="lang-en">Generate Bill</span><span class="lang-hi">बिल बनाएं</span></span>
-          </button>
-          <!-- v7: Split Bill -->
-          <button class="rail-btn" id="split-btn" onclick="openSplitModal()" disabled title="Split this bill into multiple bills">
-            <span class="rail-btn-em">✂️</span>
-            <span><span class="lang-en">Split Bill</span><span class="lang-hi">बिल बांटें</span></span>
-          </button>
-          <!-- v7: Merge / Move items -->
-          <button class="rail-btn" id="merge-btn" onclick="openMergeModal()" title="Merge into another table or move items">
-            <span class="rail-btn-em">🔀</span>
-            <span><span class="lang-en">Merge / Move</span><span class="lang-hi">मर्ज / मूव</span></span>
           </button>
         </div>
       </div><!-- /action-rail -->
@@ -2114,11 +2031,7 @@ html,body{height:100%;width:100%;margin:0;padding:0;overflow:hidden;background:v
       </div>
       <div class="bw-field">
         <label class="bw-lbl"><span class="lang-en">Name</span><span class="lang-hi">नाम</span></label>
-        <div class="bw-cust-input-wrap">
-          <input type="text" class="bw-inp" id="bw-cust-name" placeholder="Customer name (optional)"
-            autocomplete="off"
-            oninput="onCustNameInput(this.value)">
-        </div>
+        <input type="text" class="bw-inp" id="bw-cust-name" placeholder="Customer name (optional)">
       </div>
       <div class="bw-walkin-hint">
         💡 <span class="lang-en">Leave blank for a walk-in customer. We'll just print "Walk-in" on the bill.</span><span class="lang-hi">वॉक-इन ग्राहक के लिए खाली छोड़ें</span>
@@ -2214,18 +2127,12 @@ html,body{height:100%;width:100%;margin:0;padding:0;overflow:hidden;background:v
       </label>
     </div>
 
-    <!-- Footer: Back / Print (step 2 only) / Next / Confirm -->
+    <!-- Footer: Back / Next / Confirm -->
     <div class="bw-foot">
       <button class="bw-btn bw-btn-back" id="bw-btn-back" onclick="bwBack()" style="visibility:hidden">
         ← <span class="lang-en">Back</span><span class="lang-hi">पीछे</span>
       </button>
       <div class="bw-foot-spacer"></div>
-      <!-- v8.4 — Print preliminary bill (Step 2 only; the customer reviews
-           the bill at the table BEFORE settlement, which is the standard
-           restaurant flow). Visibility is managed by showBwStep(). -->
-      <button class="bw-btn bw-btn-back" id="bw-btn-print" onclick="bwPrintPreliminaryBill()" style="display:none;margin-right:8px" title="Print bill for customer to review">
-        🖨️ <span class="lang-en">Print Bill</span><span class="lang-hi">बिल प्रिंट</span>
-      </button>
       <button class="bw-btn bw-btn-next" id="bw-btn-next" onclick="bwNext()">
         <span class="lang-en">Next</span><span class="lang-hi">आगे</span> →
       </button>
@@ -3717,12 +3624,6 @@ function showBwStep(n){
       next.innerHTML = '<span class="lang-en">Next</span><span class="lang-hi">आगे</span> →';
     }
   }
-  /* v8.4 — show the Print button only on Step 2 (Review).
-     This is when the customer wants to see the bill at the table before
-     paying. Step 1 = customer entry (nothing to print yet), Step 3 =
-     payment (the regular post-save print will run via printSavedBill). */
-  const printBtn = document.getElementById('bw-btn-print');
-  if(printBtn) printBtn.style.display = (n === 2) ? '' : 'none';
 
   // Step-specific setup
   if(n === 2){ recomputeBillTotal(); }
@@ -3773,23 +3674,6 @@ function onCustPhoneInput(val){
     return;
   }
   // Debounced lookup
-  clearTimeout(_bwCustSearchT);
-  _bwCustSearchT = setTimeout(()=> searchCustomers(v), 250);
-}
-
-// Live lookup by NAME — mirrors onCustPhoneInput so customers can be
-// found by typing either the number OR the name. Suggestions render in
-// the same dropdown under Step 1.
-function onCustNameInput(val){
-  const v = (val || '').trim();
-  _bwCustomer = null;
-  const stEl  = document.getElementById('bw-cust-status');
-  const sugEl = document.getElementById('bw-cust-suggest');
-  if(stEl){ stEl.textContent = ''; stEl.classList.remove('found'); }
-  if(v.length < 2){
-    if(sugEl){ sugEl.style.display='none'; sugEl.innerHTML=''; }
-    return;
-  }
   clearTimeout(_bwCustSearchT);
   _bwCustSearchT = setTimeout(()=> searchCustomers(v), 250);
 }
@@ -3967,18 +3851,7 @@ function onPayAmtInput(){
 // Called from confirmAndSaveBill when the "Auto-print receipt"
 // toggle is on, OR manually if we expose a Print button later.
 // ─────────────────────────────────────────────────────────────────
-/* v8.4 — Print a preliminary bill at Step 2 of the wizard.
-   This is the bill the customer reviews at the table BEFORE payment.
-   It deliberately:
-     • Has NO invoice number (the number is allocated at save time)
-     • Is clearly labeled "NOT A TAX INVOICE — FOR REVIEW ONLY"
-     • Has no payment block (settlement hasn't happened yet)
-     • Has no "Thank you, visit again" (customer hasn't paid yet)
-   Standard 80mm thermal receipt format. */
-function bwPrintPreliminaryBill(){
-  // Ensure totals are fresh in case user just changed the discount
-  if(typeof recomputeBillTotal === 'function') recomputeBillTotal();
-
+function printSavedBill(bill, items, totals, custName, custWA){
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
   const ist  = new Date().toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata',
@@ -3989,30 +3862,9 @@ function bwPrintPreliminaryBill(){
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
-  const items = Array.isArray(_bwItemsCache) ? _bwItemsCache : [];
-  if(!items.length){
-    toast('No items to print','e', 3000);
-    return;
-  }
-
-  const totals = _bwTotals || { subtotal:0, gst:0, discount:0, grand:0 };
-
-  // Get customer info from wizard state
-  let custName = 'Walk-in';
-  let custWA = '';
-  if(_bwCustomer){
-    if(_bwCustomer.isNew){
-      const waEl = document.getElementById('bw-cust-wa');
-      const nameEl = document.getElementById('bw-cust-name');
-      custName = (nameEl && nameEl.value.trim()) || 'Walk-in';
-      custWA   = (waEl && waEl.value.trim()) || '';
-    } else {
-      custName = _bwCustomer.name || 'Walk-in';
-      custWA   = _bwCustomer.whatsapp || _bwCustomer.phone || '';
-    }
-  }
-
-  const tableNum = (_order && _order.table_number) || '';
+  const change  = Math.max(0, (bill.paid_amount || 0) - (bill.grand_total || 0));
+  const balance = Math.max(0, (bill.grand_total || 0) - (bill.paid_amount || 0));
+  const isPaid  = (bill.status || '') === 'Paid';
 
   const itemsRows = items.map(it => {
     const name = esc(it.nm || it.item_name || '');
@@ -4028,7 +3880,7 @@ function bwPrintPreliminaryBill(){
   }).join('');
 
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
-<title>Bill — ${esc(shop.name || 'Shop')}</title>
+<title>${esc(bill.invoice_no || 'Bill')}</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:'Helvetica Neue', Arial, sans-serif; color:#000; background:#fff; padding:8px}
@@ -4048,8 +3900,13 @@ function bwPrintPreliminaryBill(){
   .totals{margin-top:6px}
   .tot-row{display:flex;justify-content:space-between;font-size:12px;margin:3px 0;font-variant-numeric:tabular-nums}
   .tot-row.grand{font-size:15px;font-weight:900;border-top:1.5px solid #000;border-bottom:3px double #000;padding:6px 0;margin:6px 0;}
-  .preview-banner{background:#000;color:#fff;text-align:center;padding:5px 4px;font-size:11px;font-weight:900;letter-spacing:1px;text-transform:uppercase;margin:6px 0}
-  .footer-note{text-align:center;margin-top:10px;font-size:10px;color:#555;font-style:italic;line-height:1.4}
+  .pay-block{margin-top:6px;font-size:11px}
+  .pay-row{display:flex;justify-content:space-between;margin:2px 0}
+  .status-badge{display:inline-block;padding:3px 12px;border-radius:4px;font-size:11px;font-weight:900;letter-spacing:1px;margin:6px auto;text-transform:uppercase}
+  .status-paid{background:#000;color:#fff}
+  .status-credit{background:#fff;color:#000;border:2px solid #000}
+  .thanks{text-align:center;margin-top:10px;font-size:11px;font-weight:600;font-style:italic}
+  .footer-line{text-align:center;font-size:9px;color:#666;margin-top:8px;letter-spacing:.5px}
   @page{size:80mm auto;margin:4mm}
   @media print{body{padding:0}.rcpt{max-width:100%}}
 </style></head>
@@ -4063,11 +3920,12 @@ function bwPrintPreliminaryBill(){
     ${shop.gstin   ? `<div class="shop-meta">GSTIN: ${esc(shop.gstin)}</div>` : ''}
   </div>
 
-  <div class="preview-banner">FOR REVIEW — NOT A TAX INVOICE</div>
+  <hr class="hr">
 
+  <div class="meta-row"><strong>Bill</strong><span>${esc(bill.invoice_no || '')}</span></div>
   <div class="meta-row"><strong>Date</strong><span>${esc(ist)}</span></div>
-  ${tableNum ? `<div class="meta-row"><strong>Table</strong><span>T${esc(tableNum)}</span></div>` : ''}
-  <div class="meta-row"><strong>Customer</strong><span>${esc(custName)}</span></div>
+  ${bill.table_number ? `<div class="meta-row"><strong>Table</strong><span>T${esc(bill.table_number)}</span></div>` : ''}
+  <div class="meta-row"><strong>Customer</strong><span>${esc(custName || 'Walk-in')}</span></div>
   ${custWA ? `<div class="meta-row"><strong>Phone</strong><span>${esc(custWA)}</span></div>` : ''}
 
   <table>
@@ -4089,151 +3947,21 @@ function bwPrintPreliminaryBill(){
     <div class="tot-row grand"><span>TOTAL</span><span>${fI(totals.grand)}</span></div>
   </div>
 
-  <hr class="hr">
-
-  <div class="footer-note">
-    Please review the items above.<br>
-    A formal tax invoice will be issued after payment.
+  <div class="pay-block">
+    <div class="pay-row"><strong>Payment</strong><span>${esc(bill.payment_mode || '—')}</span></div>
+    <div class="pay-row"><strong>Paid</strong><span>${fI(bill.paid_amount)}</span></div>
+    ${change  > 0 ? `<div class="pay-row"><strong>Change</strong><span>${fI(change)}</span></div>`   : ''}
+    ${balance > 0 ? `<div class="pay-row"><strong>Balance</strong><span>${fI(balance)}</span></div>` : ''}
   </div>
-
-</div>
-<script>
-  window.addEventListener('load', function(){
-    setTimeout(function(){
-      try { window.print(); } catch(e){}
-    }, 350);
-  });
-<\/script>
-</body></html>`;
-
-  const w = window.open('', '_blank', 'width=420,height=720');
-  if(!w){
-    toast('🚫 Popup blocked — allow popups for printing','e', 4000);
-    return false;
-  }
-  w.document.write(html);
-  w.document.close();
-  toast('🖨️ Print dialog opening...','s', 2500);
-  return true;
-}
-
-function printSavedBill(bill, items, totals, custName, custWA){
-  const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
-  const ist  = new Date().toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit', month: 'short', year: '2-digit',
-    hour: '2-digit', minute: '2-digit',
-  });
-  const fI = (n) => '₹' + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const esc = (s) => String(s == null ? '' : s)
-    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-
-  const change  = Math.max(0, (bill.paid_amount || 0) - (bill.grand_total || 0));
-  const balance = Math.max(0, (bill.grand_total || 0) - (bill.paid_amount || 0));
-  const isPaid  = (bill.status || '') === 'Paid';
-  const isFree  = (shop.plan || 'free') === 'free';
-  const shopUPI = shop.upi || '';
-  const gstTotal = Number(totals.gst) || 0;
-  const hasGST   = gstTotal > 0;
-
-  const itemsRows = items.map(it => {
-    const name = esc(it.nm || it.item_name || '');
-    const qty  = it.q || it.qty || 0;
-    const rate = it.r || it.rate || 0;
-    const tot  = it.tot || it.line_total || 0;
-    return `<div class="it">
-      <div class="it-top"><span class="it-name">${name}</span><span class="it-amt">${fI(tot)}</span></div>
-      <div class="it-sub">${qty} × ${fI(rate)}</div>
-    </div>`;
-  }).join('');
-
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
-<title>${esc(bill.invoice_no || 'Bill')}</title>
-<style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:'Helvetica Neue',Arial,sans-serif;color:#000;background:#fff;padding:8px}
-  .rcpt{max-width:300px;margin:0 auto;font-size:12px;line-height:1.4}
-  .center{text-align:center}
-  .shop-name{font-size:17px;font-weight:900;letter-spacing:.3px;margin-bottom:3px}
-  .shop-meta{font-size:10px;color:#333;line-height:1.45}
-  .doctype{font-size:10px;font-weight:800;letter-spacing:2px;margin-top:5px}
-  .hr{border:none;border-top:1px dashed #999;margin:9px 0}
-  .meta-row{display:flex;justify-content:space-between;font-size:11px;margin:2px 0}
-  .meta-row .lbl{color:#555}
-  .meta-row .val{font-weight:700;text-align:right}
-  .it{margin:6px 0}
-  .it-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
-  .it-name{font-weight:700;flex:1;word-break:break-word}
-  .it-amt{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .it-sub{font-size:10px;color:#666;margin-top:1px}
-  .tot-row{display:flex;justify-content:space-between;font-size:12px;margin:3px 0;font-variant-numeric:tabular-nums}
-  .tot-row .neg{}
-  .grand{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:900;border-top:2px solid #000;border-bottom:2px solid #000;padding:7px 0;margin:8px 0}
-  .pay-row{display:flex;justify-content:space-between;font-size:11px;margin:2px 0}
-  .pay-row .lbl{color:#555}
-  .pay-row .val{font-weight:700}
-  .status-badge{display:inline-block;padding:4px 16px;border-radius:4px;font-size:12px;font-weight:900;letter-spacing:1.5px;margin:8px auto 2px;text-transform:uppercase}
-  .status-paid{background:#000;color:#fff}
-  .status-credit{background:#fff;color:#000;border:1.5px solid #000}
-  .upi-box{text-align:center;margin:8px 0;padding:7px;border:1px dashed #999;border-radius:6px}
-  .upi-h{font-size:9px;letter-spacing:1px;color:#666;text-transform:uppercase}
-  .upi-id{font-size:13px;font-weight:800;margin-top:2px;word-break:break-all}
-  .thanks{text-align:center;margin-top:10px;font-size:12px;font-weight:700}
-  .footer-line{text-align:center;font-size:9px;color:#888;margin-top:6px;letter-spacing:.3px}
-  @page{size:80mm auto;margin:3mm}
-  @media print{body{padding:0}.rcpt{max-width:100%}}
-</style></head>
-<body>
-<div class="rcpt">
 
   <div class="center">
-    <div class="shop-name">${esc(shop.name || 'Shop')}</div>
-    ${shop.address ? `<div class="shop-meta">${esc(shop.address)}</div>` : ''}
-    ${shop.phone   ? `<div class="shop-meta">Ph: ${esc(shop.phone)}</div>` : ''}
-    ${shop.gstin   ? `<div class="shop-meta">GSTIN: ${esc(shop.gstin)}</div>` : ''}
-    ${hasGST ? `<div class="doctype">TAX INVOICE</div>` : ''}
+    <span class="status-badge ${isPaid ? 'status-paid' : 'status-credit'}">${isPaid ? '✓ PAID' : 'CREDIT'}</span>
   </div>
-
-  <hr class="hr">
-
-  <div class="meta-row"><span class="lbl">Bill No</span><span class="val">${esc(bill.invoice_no || '')}</span></div>
-  <div class="meta-row"><span class="lbl">Date</span><span class="val">${esc(ist)}</span></div>
-  ${bill.table_number ? `<div class="meta-row"><span class="lbl">Table</span><span class="val">T${esc(bill.table_number)}</span></div>` : ''}
-  <div class="meta-row"><span class="lbl">Customer</span><span class="val">${esc(custName || 'Walk-in')}</span></div>
-  ${custWA ? `<div class="meta-row"><span class="lbl">Phone</span><span class="val">${esc(custWA)}</span></div>` : ''}
-
-  <hr class="hr">
-
-  ${itemsRows}
-
-  <hr class="hr">
-
-  <div class="tot-row"><span>Subtotal</span><span>${fI(totals.subtotal)}</span></div>
-  ${hasGST ? `<div class="tot-row"><span>CGST</span><span>${fI(gstTotal/2)}</span></div>
-  <div class="tot-row"><span>SGST</span><span>${fI(gstTotal/2)}</span></div>` : ''}
-  ${totals.discount > 0 ? `<div class="tot-row"><span>Discount</span><span>-${fI(totals.discount)}</span></div>` : ''}
-
-  <div class="grand"><span>TOTAL</span><span>${fI(totals.grand)}</span></div>
-
-  <div class="pay-row"><span class="lbl">Payment</span><span class="val">${esc(bill.payment_mode || '—')}</span></div>
-  <div class="pay-row"><span class="lbl">Paid</span><span class="val">${fI(bill.paid_amount)}</span></div>
-  ${change  > 0 ? `<div class="pay-row"><span class="lbl">Change</span><span class="val">${fI(change)}</span></div>`   : ''}
-  ${balance > 0 ? `<div class="pay-row"><span class="lbl">Balance Due</span><span class="val">${fI(balance)}</span></div>` : ''}
-
-  <div class="center">
-    <span class="status-badge ${isPaid ? 'status-paid' : 'status-credit'}">${isPaid ? 'PAID' : 'CREDIT'}</span>
-  </div>
-
-  ${shopUPI && !isPaid ? `
-  <div class="upi-box">
-    <div class="upi-h">Pay via UPI</div>
-    <div class="upi-id">${esc(shopUPI)}</div>
-  </div>` : ''}
 
   <hr class="hr">
 
   <div class="thanks">Thank you, visit again!</div>
-  ${isFree ? `<div class="footer-line">Powered by ShopBill Pro · shopbillpro.in</div>` : `<div class="footer-line">${esc(shop.name || '')}</div>`}
+  <div class="footer-line">Powered by ShopBill Pro · shopbillpro.in</div>
 
 </div>
 <script>
@@ -4259,72 +3987,6 @@ function printSavedBill(bill, items, totals, custName, custWA){
 
 // ─────────────────────────────────────────────────────────────────
 // FINAL: save bill, mark RO billed, free table, redirect
-// ─────────────────────────────────────────────────────────────────
-
-// ── WhatsApp: attach hosted bill link (view + PDF + pay) ──────────
-// Reuses the SAME server RPC (sbp_get_bill_pay_token) and link format
-// as the POS/manual sender in billing.html, so restaurant bills follow
-// the identical "View bill / PDF / Pay" flow.
-async function roAttachBillLink(billId, grandTotal, invNo){
-  const out = { billUrl:'', payUrl:'' };
-  const s = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
-  try{
-    if(billId && window._sb && !String(billId).startsWith('local_')){
-      const { data, error } = await _sb.rpc('sbp_get_bill_pay_token', { p_bill_id: billId });
-      if(error){ console.warn('[ro bill link] RPC error', JSON.stringify(error)); }
-      if(data && data.ok && data.token){
-        out.billUrl = 'https://app.shopbillpro.in/bill?b=' + encodeURIComponent(billId) +
-                      '&t=' + encodeURIComponent(data.token);
-      }
-    }
-  }catch(e){ console.warn('[ro bill link] threw', e); }
-  // UPI fallback (tap/scan) if shop has a UPI id set
-  try{
-    if(s.upi){
-      const am = parseFloat(grandTotal||0).toFixed(2);
-      out.payUrl = 'upi://pay?pa=' + encodeURIComponent(s.upi) +
-                   '&pn=' + encodeURIComponent((s.name||'Shop').replace(/[^\w\s]/g,'').slice(0,40)) +
-                   '&am=' + am + '&cu=INR' +
-                   '&tn=' + encodeURIComponent(('Bill '+(invNo||'')).slice(0,40));
-    }
-  }catch(_){}
-  return out;
-}
-
-// ── Short, crisp WhatsApp bill message ────────────────────────────
-// Compact on purpose: shop name, invoice, total, one tappable link,
-// UPI id, thanks. No per-line item dump, no long tax breakdown.
-function roBuildWAMsg(o){
-  const s = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
-  const isPaid  = (s.plan||'free') !== 'free';
-  const isHindi = (localStorage.getItem('sbp_lang')||'en') === 'hi';
-  const RS = '\u20b9';
-  const CK = String.fromCodePoint(0x2713);
-  const L = isHindi
-    ? { thanks:'धन्यवाद! फिर आइए।', viewPay:'बिल देखें / भुगतान करें', upi:'UPI', total:'कुल' }
-    : { thanks:'Thank you! Visit again.', viewPay:'View bill / Pay', upi:'Pay via UPI', total:'Total' };
-
-  let msg = `*${s.name || 'ShopBill Pro'}*`;
-  if(o.custName && o.custName !== 'Walk-in') msg += `\nHi ${o.custName} 👋`;
-  msg += `\n${o.invNo}  ·  ${L.total}: *${RS}${parseFloat(o.grand||0).toFixed(2)}*`;
-  if(o.billUrl) msg += `\n\n${CK} ${L.viewPay}:\n${o.billUrl}`;
-  if(s.upi)     msg += `\n${L.upi}: ${s.upi}`;
-  msg += `\n\n${L.thanks}`;
-  if(!isPaid) msg += `\n_ShopBill Pro_`;
-  return msg;
-}
-
-// Fire the WhatsApp share if a valid number is present. Non-fatal:
-// any failure just skips the send (bill is already saved).
-function roSendWA(custWA, msg){
-  try{
-    const wa = String(custWA||'').replace(/\D/g,'').slice(-10);
-    if(wa.length < 10) return false;
-    window.open('https://wa.me/91' + wa + '?text=' + encodeURIComponent(msg), '_blank');
-    return true;
-  }catch(e){ console.warn('[ro WA send]', e); return false; }
-}
-
 // ─────────────────────────────────────────────────────────────────
 async function confirmAndSaveBill(){
   const next = document.getElementById('bw-btn-next');
@@ -4400,16 +4062,6 @@ async function confirmAndSaveBill(){
       server_name:    (_order && _order.server_name) ? _order.server_name : null,
       notes:          '',
     };
-        // --- SAFE E-INVOICING INJECTION START ---
-    if (billData.customer_gstin && billData.customer_gstin.length === 15) {
-        try {
-            const eInv = await window.EInvoiceEngine.process(billData, _bwItemsCache, window._shop || {});
-            billData.irn = eInv.irn || null; billData.ack_no = eInv.ack_no || null;
-            billData.ack_date = eInv.ack_date || null; billData.signed_qr = eInv.signed_qr || null;
-            billData.e_invoice_status = eInv.status; billData.e_invoice_error = eInv.error || null;
-        } catch(e) { console.warn('E-Invoice failed', e); }
-    }
-    // --- SAFE E-INVOICING INJECTION END ---
     const { data: bill, error: bErr } = await _sb.from('bills').insert(billData).select().single();
     if(bErr) throw new Error('Bill insert: ' + bErr.message);
 
@@ -4466,25 +4118,6 @@ async function confirmAndSaveBill(){
         await _sb.rpc('sbp_tables_free', { p_shop_id: _shopId, p_table_id: _tableId });
       } catch(e){ console.warn('[tables_free]', e); }
     }
-
-    // 8. WhatsApp the bill — same hosted link + pay flow as POS/manual.
-    //    Sends when the customer has a number AND either the WA toggle is
-    //    on OR there's nothing to print. Non-fatal: bill is already saved.
-    try {
-      const waDigits = String(custWA||'').replace(/\D/g,'').slice(-10);
-      const waPref   = localStorage.getItem('sbp_auto_wa') !== '0'; // default ON
-      if(waDigits.length >= 10 && waPref){
-        const links = await roAttachBillLink(bill.id, _bwTotals.grand, invNo);
-        const msg   = roBuildWAMsg({
-          invNo:    invNo,
-          grand:    _bwTotals.grand,
-          custName: custName,
-          billUrl:  links.billUrl,
-          payUrl:   links.payUrl,
-        });
-        roSendWA(custWA, msg);
-      }
-    } catch(e){ console.warn('[ro WA]', e); }
 
     // Auto-print receipt before redirecting (default ON for paid + credit).
     const printOn = document.getElementById('bw-print-on-save')?.checked;
@@ -4963,829 +4596,6 @@ async function voidOrder(){
 
 // ── Boot ──────────────────────────────────────────────────────────
 init().catch(e => { console.error(e); toast('Error loading running order','e'); });
-</script>
-
-<!-- v7: Split Bill Modal -->
-<div class="v7-modal" id="split-modal">
-  <div class="v7-modal-card">
-    <div class="v7-modal-h">
-      <div class="v7-modal-t">✂️ <span class="lang-en">Split Bill</span><span class="lang-hi">बिल बांटें</span></div>
-      <button class="v7-modal-x" onclick="closeSplitModal()">✕</button>
-    </div>
-    <div class="v7-info" id="split-summary"><span class="lang-en">Loading...</span><span class="lang-hi">लोड हो रहा है...</span></div>
-
-    <!-- Mode picker -->
-    <div class="v7-mode-grid">
-      <button type="button" class="v7-mode-btn" onclick="setSplitMode('equal')">
-        <span class="v7-mode-em">➗</span>
-        <span class="v7-mode-lbl"><span class="lang-en">Equal</span><span class="lang-hi">बराबर</span></span>
-      </button>
-      <button type="button" class="v7-mode-btn" onclick="setSplitMode('custom')">
-        <span class="v7-mode-em">💰</span>
-        <span class="v7-mode-lbl"><span class="lang-en">Custom</span><span class="lang-hi">कस्टम</span></span>
-      </button>
-      <button type="button" class="v7-mode-btn" onclick="setSplitMode('item')">
-        <span class="v7-mode-em">🍽️</span>
-        <span class="v7-mode-lbl"><span class="lang-en">By Item</span><span class="lang-hi">आइटम से</span></span>
-      </button>
-    </div>
-
-    <!-- EQUAL mode -->
-    <div id="split-mode-equal" style="display:none">
-      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px"><span class="lang-en">Split into how many?</span><span class="lang-hi">कितने में?</span></label>
-      <input type="number" id="split-equal-n" class="v7-input" min="2" max="50" value="2" onchange="updateSplitEqualPreview()" oninput="updateSplitEqualPreview()">
-      <div id="split-equal-preview" style="font-size:13px;color:var(--t2,#6b7280);margin-bottom:6px"></div>
-    </div>
-
-    <!-- CUSTOM mode -->
-    <div id="split-mode-custom" style="display:none">
-      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px"><span class="lang-en">Number of people</span><span class="lang-hi">लोगों की संख्या</span></label>
-      <input type="number" id="split-custom-n" class="v7-input" min="2" max="50" value="2" onchange="buildCustomAmountInputs()" oninput="buildCustomAmountInputs()">
-      <div id="split-custom-list" class="v7-people-list"></div>
-      <div class="v7-total-line"><span><span class="lang-en">Sum entered</span><span class="lang-hi">कुल भरा</span></span><span id="split-custom-sum">₹0</span></div>
-      <div class="v7-total-line grand"><span><span class="lang-en">Bill total</span><span class="lang-hi">बिल कुल</span></span><span id="split-custom-target">₹0</span></div>
-      <div class="v7-warn" id="split-custom-warn"></div>
-    </div>
-
-    <!-- BY ITEM mode -->
-    <div id="split-mode-item" style="display:none">
-      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px"><span class="lang-en">Number of people</span><span class="lang-hi">लोगों की संख्या</span></label>
-      <input type="number" id="split-item-n" class="v7-input" min="2" max="20" value="2" onchange="buildItemAssignInputs()" oninput="buildItemAssignInputs()">
-      <div style="font-size:11.5px;color:var(--t2,#6b7280);margin-bottom:8px"><span class="lang-en">Assign each item to a person:</span><span class="lang-hi">हर आइटम किसका है:</span></div>
-      <div id="split-item-list"></div>
-      <div class="v7-warn" id="split-item-warn"></div>
-    </div>
-
-    <div class="v7-actions">
-      <button class="v7-btn v7-btn-cancel" onclick="closeSplitModal()"><span class="lang-en">Cancel</span><span class="lang-hi">रद्द</span></button>
-      <button class="v7-btn v7-btn-go" id="split-confirm-btn" onclick="goToConfirmStage()" disabled><span class="lang-en">Next →</span><span class="lang-hi">आगे →</span></button>
-    </div>
-  </div>
-</div>
-
-<!-- v7.1: Sequential per-split confirm modal -->
-<div class="v7-modal" id="split-confirm-modal">
-  <div class="v7-modal-card">
-    <div class="v7-modal-h">
-      <div class="v7-modal-t" id="sc-title">✂️ <span class="lang-en">Split 1 of 2</span><span class="lang-hi">बांट 1 / 2</span></div>
-      <button class="v7-modal-x" onclick="closeConfirmStage()">✕</button>
-    </div>
-
-    <div class="v7-progress" id="sc-progress"></div>
-
-    <div class="v7-confirm-summary">
-      <span id="sc-mode-label"></span>
-      <span class="v7-amt" id="sc-amt">₹0.00</span>
-    </div>
-
-    <div class="v7-confirm-items" id="sc-items" style="display:none"></div>
-
-    <label class="v7-label"><span class="lang-en">Customer Name</span><span class="lang-hi">ग्राहक</span> <span style="font-weight:400;color:var(--t2,#6b7280)">(<span class="lang-en">optional</span><span class="lang-hi">वैकल्पिक</span>)</span></label>
-    <input id="sc-name" class="v7-input" type="text" placeholder="Walk-in" oninput="onConfirmInputChange()">
-
-    <label class="v7-label"><span class="lang-en">Phone / WhatsApp</span><span class="lang-hi">फोन / WhatsApp</span> <span style="font-weight:400;color:var(--t2,#6b7280)">(<span class="lang-en">optional</span><span class="lang-hi">वैकल्पिक</span>)</span></label>
-    <input id="sc-phone" class="v7-input" type="tel" placeholder="9876543210" oninput="onConfirmInputChange()">
-
-    <label class="v7-label"><span class="lang-en">Payment Method</span><span class="lang-hi">भुगतान</span></label>
-    <div class="v7-pay-grid">
-      <button type="button" class="v7-pay-btn on" data-pay="Cash" onclick="setConfirmPay('Cash')">
-        <span class="v7-pay-em">💵</span>
-        <span><span class="lang-en">Cash</span><span class="lang-hi">नकद</span></span>
-      </button>
-      <button type="button" class="v7-pay-btn" data-pay="UPI" onclick="setConfirmPay('UPI')">
-        <span class="v7-pay-em">📱</span>
-        <span>UPI</span>
-      </button>
-      <button type="button" class="v7-pay-btn" data-pay="Card" onclick="setConfirmPay('Card')">
-        <span class="v7-pay-em">💳</span>
-        <span><span class="lang-en">Card</span><span class="lang-hi">कार्ड</span></span>
-      </button>
-      <button type="button" class="v7-pay-btn" data-pay="Credit" onclick="setConfirmPay('Credit')">
-        <span class="v7-pay-em">📒</span>
-        <span><span class="lang-en">Credit</span><span class="lang-hi">उधार</span></span>
-      </button>
-    </div>
-    <div class="v7-credit-note" id="sc-credit-warn" style="display:none">⚠️ <span class="lang-en">Credit needs a customer name</span><span class="lang-hi">उधार के लिए नाम वाध्य है</span></div>
-
-    <div class="v7-actions">
-      <button class="v7-btn v7-btn-cancel" id="sc-back" onclick="navConfirm(-1)"><span class="lang-en">← Back</span><span class="lang-hi">← पीछे</span></button>
-      <button class="v7-btn v7-btn-go" id="sc-next" onclick="navConfirm(1)"><span class="lang-en">Next →</span><span class="lang-hi">आगे →</span></button>
-    </div>
-  </div>
-</div>
-
-<!-- v7: Merge / Move Modal -->
-<div class="v7-modal" id="merge-modal">
-  <div class="v7-modal-card">
-    <div class="v7-modal-h">
-      <div class="v7-modal-t">🔀 <span class="lang-en">Merge or Move Items</span><span class="lang-hi">मर्ज / मूव</span></div>
-      <button class="v7-modal-x" onclick="closeMergeModal()">✕</button>
-    </div>
-
-    <!-- Tab picker -->
-    <div class="v7-mode-grid" style="grid-template-columns:1fr 1fr">
-      <button type="button" class="v7-mode-btn" onclick="setMergeMode('all')">
-        <span class="v7-mode-em">📦</span>
-        <span class="v7-mode-lbl"><span class="lang-en">Merge ALL into...</span><span class="lang-hi">सब मर्ज करें</span></span>
-      </button>
-      <button type="button" class="v7-mode-btn" onclick="setMergeMode('some')">
-        <span class="v7-mode-em">✂️</span>
-        <span class="v7-mode-lbl"><span class="lang-en">Move SOME items</span><span class="lang-hi">कुछ मूव करें</span></span>
-      </button>
-    </div>
-
-    <div id="merge-mode-all" style="display:none">
-      <div class="v7-info"><span class="lang-en">All items will move into the target table. This table becomes free.</span><span class="lang-hi">सारे आइटम दूसरी टेबल पर जाएंगे, यह फ्री हो जाएगी</span></div>
-      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px"><span class="lang-en">Merge into table:</span><span class="lang-hi">किस टेबल में:</span></label>
-      <select id="merge-all-target" class="v7-input">
-        <option value="">— <span class="lang-en">Select target table</span><span class="lang-hi">टेबल चुनें</span> —</option>
-      </select>
-    </div>
-
-    <div id="merge-mode-some" style="display:none">
-      <div class="v7-info"><span class="lang-en">Pick items to move and a target table. This table stays open.</span><span class="lang-hi">आइटम चुनें और टेबल चुनें — यह टेबल खुली रहेगी</span></div>
-      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px"><span class="lang-en">Items to move:</span><span class="lang-hi">कौनसे आइटम:</span></label>
-      <div id="merge-some-items" style="max-height:200px;overflow:auto;margin-bottom:10px"></div>
-      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px"><span class="lang-en">Move to table:</span><span class="lang-hi">किस टेबल में:</span></label>
-      <select id="merge-some-target" class="v7-input">
-        <option value="">— <span class="lang-en">Select target table</span><span class="lang-hi">टेबल चुनें</span> —</option>
-      </select>
-    </div>
-
-    <div class="v7-actions">
-      <button class="v7-btn v7-btn-cancel" onclick="closeMergeModal()"><span class="lang-en">Cancel</span><span class="lang-hi">रद्द</span></button>
-      <button class="v7-btn v7-btn-go" id="merge-confirm-btn" onclick="doMerge()" disabled><span class="lang-en">Confirm</span><span class="lang-hi">कन्फर्म</span></button>
-    </div>
-  </div>
-</div>
-
-<!-- v7: Split/Merge JS -->
-<script>
-// v7 — Bill Split + Table Merge
-// Uses: window._sb, _shopId, _order (current running order)
-// RPCs: sbp_ro_split_equal, sbp_ro_split_custom, sbp_ro_split_by_item,
-//       sbp_ro_merge_into, sbp_ro_move_item, sbp_ro_list_open
-
-(function(){
-'use strict';
-
-// === Helpers ===
-function _ord(){ return (typeof _order !== 'undefined') ? _order : null; }
-function _shop(){ return (typeof _shopId !== 'undefined' && _shopId) ? _shopId : (localStorage.getItem('sbp_shop_id')||''); }
-function _items(){
-  var o = _ord();
-  if(!o || !Array.isArray(o.items)) return [];
-  return o.items.filter(function(x){ return x && !x.voided; });
-}
-function _itemTotal(it){
-  var q = Number(it.qty || it.q || 1);
-  var p = Number(it.price || it.rate || it.r || 0);
-  var g = Number(it.gst_rate || 0);
-  var sub = q * p;
-  return sub + (sub * g / 100);
-}
-function _orderTotal(){
-  return _items().reduce(function(s, it){ return s + _itemTotal(it); }, 0);
-}
-function _itemId(it){ return it.item_id || it.id || null; }
-function _itemName(it){ return it.name || it.item_name || it.nm || 'Item'; }
-function _fINR(n){ return '₹' + Number(n||0).toFixed(2); }
-function _esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-
-// === SPLIT modal ===
-let _splitMode = null;
-
-window.openSplitModal = function(){
-  var ord = _ord();
-  if(!ord || !ord.id){ alert('No active running order'); return; }
-  var items = _items();
-  if(items.length === 0){ alert('No items to split'); return; }
-  var total = _orderTotal();
-  if(total <= 0){ alert('Nothing to split (total is zero)'); return; }
-
-  document.getElementById('split-summary').innerHTML =
-    '<strong>T' + _esc(ord.table_number || '?') + '</strong> · ' +
-    items.length + ' item' + (items.length===1?'':'s') + ' · ' +
-    '<strong>' + _fINR(total) + '</strong> total';
-
-  // Reset state
-  _splitMode = null;
-  document.getElementById('split-mode-equal').style.display = 'none';
-  document.getElementById('split-mode-custom').style.display = 'none';
-  document.getElementById('split-mode-item').style.display = 'none';
-  document.getElementById('split-confirm-btn').disabled = true;
-  document.querySelectorAll('#split-modal .v7-mode-btn').forEach(function(b){ b.classList.remove('on'); });
-
-  document.getElementById('split-modal').classList.add('on');
-};
-window.closeSplitModal = function(){
-  document.getElementById('split-modal').classList.remove('on');
-};
-
-window.setSplitMode = function(mode){
-  _splitMode = mode;
-  document.getElementById('split-mode-equal').style.display  = mode==='equal'  ? '' : 'none';
-  document.getElementById('split-mode-custom').style.display = mode==='custom' ? '' : 'none';
-  document.getElementById('split-mode-item').style.display   = mode==='item'   ? '' : 'none';
-  document.getElementById('split-confirm-btn').disabled = false;
-
-  // Highlight active mode button
-  var modeBtns = document.querySelectorAll('#split-modal .v7-mode-btn');
-  var idxMap = {'equal':0,'custom':1,'item':2};
-  modeBtns.forEach(function(b,i){ b.classList.toggle('on', i === idxMap[mode]); });
-
-  // Initialize the active mode's UI
-  if(mode === 'equal'){
-    document.getElementById('split-equal-n').value = '2';
-    updateSplitEqualPreview();
-  } else if(mode === 'custom'){
-    document.getElementById('split-custom-n').value = '2';
-    buildCustomAmountInputs();
-  } else if(mode === 'item'){
-    document.getElementById('split-item-n').value = '2';
-    buildItemAssignInputs();
-  }
-};
-
-window.updateSplitEqualPreview = function(){
-  var n = parseInt(document.getElementById('split-equal-n').value, 10) || 0;
-  var total = _orderTotal();
-  var preview = document.getElementById('split-equal-preview');
-  if(n < 2){
-    preview.innerHTML = '<span style="color:#ef4444">Min 2 people</span>';
-    document.getElementById('split-confirm-btn').disabled = true;
-    return;
-  }
-  if(n > 50){
-    preview.innerHTML = '<span style="color:#ef4444">Max 50 splits</span>';
-    document.getElementById('split-confirm-btn').disabled = true;
-    return;
-  }
-  var per = total / n;
-  preview.innerHTML = 'Each person pays approximately <strong>' + _fINR(per) + '</strong>. ' +
-                       '<span style="font-size:11px;opacity:.7">Last split absorbs paise round-off.</span>';
-  document.getElementById('split-confirm-btn').disabled = false;
-};
-
-window.buildCustomAmountInputs = function(){
-  var n = parseInt(document.getElementById('split-custom-n').value, 10) || 0;
-  var total = _orderTotal();
-  var list = document.getElementById('split-custom-list');
-
-  document.getElementById('split-custom-target').textContent = _fINR(total);
-
-  if(n < 2 || n > 50){
-    list.innerHTML = '';
-    document.getElementById('split-custom-warn').textContent = 'Need 2-50 people';
-    document.getElementById('split-custom-warn').classList.add('on');
-    document.getElementById('split-confirm-btn').disabled = true;
-    return;
-  }
-
-  var even = Math.floor((total / n) * 100) / 100;
-  var html = '';
-  for(var i = 0; i < n; i++){
-    html += '<div class="v7-row">' +
-              '<span class="v7-row-name">Person ' + (i+1) + '</span>' +
-              '<input type="number" class="v7-row-pick" data-idx="' + i + '" min="0" step="0.01" value="' + even.toFixed(2) + '" oninput="updateCustomSum()" style="width:90px">' +
-            '</div>';
-  }
-  list.innerHTML = html;
-  updateCustomSum();
-};
-
-window.updateCustomSum = function(){
-  var total = _orderTotal();
-  var sum = 0;
-  document.querySelectorAll('#split-custom-list input').forEach(function(i){
-    sum += Number(i.value || 0);
-  });
-  sum = Math.round(sum * 100) / 100;
-  document.getElementById('split-custom-sum').textContent = _fINR(sum);
-  var diff = Math.abs(sum - total);
-  var warn = document.getElementById('split-custom-warn');
-  if(diff > 0.01){
-    warn.textContent = 'Difference: ' + _fINR(sum - total) + ' — amounts must sum to ' + _fINR(total);
-    warn.classList.add('on');
-    document.getElementById('split-confirm-btn').disabled = true;
-  } else {
-    warn.textContent = '';
-    warn.classList.remove('on');
-    document.getElementById('split-confirm-btn').disabled = false;
-  }
-};
-
-window.buildItemAssignInputs = function(){
-  var n = parseInt(document.getElementById('split-item-n').value, 10) || 0;
-  var list = document.getElementById('split-item-list');
-  var items = _items();
-
-  if(n < 2 || n > 20){
-    list.innerHTML = '';
-    document.getElementById('split-item-warn').textContent = 'Need 2-20 people';
-    document.getElementById('split-item-warn').classList.add('on');
-    document.getElementById('split-confirm-btn').disabled = true;
-    return;
-  }
-
-  // For each item with an item_id, render a row with a person picker
-  var html = '';
-  items.forEach(function(it, idx){
-    var iid = _itemId(it);
-    if(!iid){ return; }  // skip items without stable id (legacy)
-    var qty = Number(it.qty || it.q || 1);
-    var lineTot = _itemTotal(it);
-    var options = '';
-    for(var p = 1; p <= n; p++){
-      options += '<option value="' + p + '"' + (p===1?' selected':'') + '>P' + p + '</option>';
-    }
-    html += '<div class="v7-row">' +
-              '<span class="v7-row-name">' + _esc(_itemName(it)) + ' <span style="opacity:.6;font-weight:400">×' + qty + '</span></span>' +
-              '<span class="v7-row-amt">' + _fINR(lineTot) + '</span>' +
-              '<select class="v7-row-pick" data-iid="' + _esc(iid) + '">' + options + '</select>' +
-            '</div>';
-  });
-
-  if(!html){
-    list.innerHTML = '<div style="padding:14px;text-align:center;color:#ef4444;font-size:12.5px">No item-id stamped items found. Send to kitchen at least once first.</div>';
-    document.getElementById('split-confirm-btn').disabled = true;
-    return;
-  }
-
-  list.innerHTML = html;
-  document.getElementById('split-item-warn').classList.remove('on');
-  document.getElementById('split-confirm-btn').disabled = false;
-};
-
-window.goToConfirmStage = function(){
-  // Stage 1 -> Stage 2: build _splitFlow.splits[] with computed amounts and prefilled customer.
-  var ord = _ord();
-  if(!ord || !ord.id){ alert('No order'); return; }
-  if(!_splitMode){ alert('Pick a split mode first'); return; }
-
-  // Compute totals once for the running order
-  var totals = (typeof _orderTotals === 'function') ? _orderTotals() : null;
-  var grand = totals ? Number(totals.grand || 0) : 0;
-  if(!grand){
-    // Fall back: sum items locally if helper missing
-    var items = (ord.items || []).filter(function(it){ return !it.voided; });
-    items.forEach(function(it){
-      var q = Number(it.qty || it.q || 1);
-      var r = Number(it.price || it.rate || it.r || 0);
-      var gr = Number(it.gst_rate || 0);
-      var lt = Number(it.line_total != null ? it.line_total : q*r);
-      var g  = (it.gst_amount != null) ? Number(it.gst_amount)
-             : (it.lineGST   != null) ? Number(it.lineGST)
-             :                          (lt * gr / 100);
-      grand += lt + g;
-    });
-  }
-  grand = Math.round(grand * 100) / 100;
-
-  var splits = [];
-  if(_splitMode === 'equal'){
-    var n = parseInt(document.getElementById('split-equal-n').value, 10);
-    if(!(n >= 2) || n > 50){ alert('Enter 2 to 50 ways'); return; }
-    var per = Math.round((grand / n) * 100) / 100;
-    var last = Math.round((grand - per * (n - 1)) * 100) / 100;
-    for(var i = 0; i < n; i++){
-      splits.push({
-        kind: 'equal',
-        amount: (i === n - 1) ? last : per,
-        label: 'Equal share (' + (i+1) + ' of ' + n + ')',
-        customer_name: '',
-        customer_phone: '',
-        payment_mode: 'Cash'
-      });
-    }
-  } else if(_splitMode === 'custom'){
-    var amts = [];
-    document.querySelectorAll('#split-custom-list input').forEach(function(inp){
-      amts.push(Number(inp.value || 0));
-    });
-    if(amts.length < 2){ alert('Need at least 2 amounts'); return; }
-    var sum = amts.reduce(function(a,b){ return a+b; }, 0);
-    if(Math.abs(sum - grand) > 0.01){
-      alert('Amounts (₹' + sum.toFixed(2) + ') must equal total (₹' + grand.toFixed(2) + ')');
-      return;
-    }
-    for(var j = 0; j < amts.length; j++){
-      splits.push({
-        kind: 'custom',
-        amount: Math.round(amts[j] * 100) / 100,
-        label: 'Custom share (' + (j+1) + ' of ' + amts.length + ')',
-        customer_name: '',
-        customer_phone: '',
-        payment_mode: 'Cash'
-      });
-    }
-  } else if(_splitMode === 'item'){
-    var nPeople = parseInt(document.getElementById('split-item-n').value, 10);
-    var groups = [];
-    for(var p = 0; p < nPeople; p++){
-      groups.push({ label: 'Person ' + (p+1), item_ids: [], items_preview: [], subtotal: 0, gst: 0 });
-    }
-    var itemMap = {};
-    (ord.items || []).forEach(function(it){
-      var iid = it.item_id || it.id;
-      if(iid) itemMap[iid] = it;
-    });
-    document.querySelectorAll('#split-item-list select').forEach(function(s){
-      var iid = s.getAttribute('data-iid');
-      var idx = parseInt(s.value, 10);
-      if(iid && idx >= 1 && idx <= nPeople){
-        groups[idx-1].item_ids.push(iid);
-        var it = itemMap[iid];
-        if(it){
-          var q = Number(it.qty || it.q || 1);
-          var r = Number(it.price || it.rate || it.r || 0);
-          var gr = Number(it.gst_rate || 0);
-          var lt = Number(it.line_total != null ? it.line_total : q*r);
-          var g  = (it.gst_amount != null) ? Number(it.gst_amount)
-                 : (it.lineGST   != null) ? Number(it.lineGST)
-                 :                          (lt * gr / 100);
-          groups[idx-1].subtotal += lt;
-          groups[idx-1].gst      += g;
-          groups[idx-1].items_preview.push({
-            name: it.name || it.item_name || it.nm || 'Item',
-            qty: q, total: lt + g
-          });
-        }
-      }
-    });
-    var nonEmpty = groups.filter(function(g){ return g.item_ids.length > 0; });
-    if(nonEmpty.length < 2){
-      alert('Assign items to at least 2 people');
-      return;
-    }
-    for(var k = 0; k < nonEmpty.length; k++){
-      var gp = nonEmpty[k];
-      splits.push({
-        kind: 'item',
-        amount: Math.round((gp.subtotal + gp.gst) * 100) / 100,
-        label: gp.label + ' (' + (k+1) + ' of ' + nonEmpty.length + ')',
-        item_ids: gp.item_ids,
-        items_preview: gp.items_preview,
-        customer_name: '',
-        customer_phone: '',
-        payment_mode: 'Cash'
-      });
-    }
-  }
-
-  if(!splits.length){ alert('No splits built'); return; }
-
-  // Prefill split 1 with RO customer if attached
-  if(ord.cust_name)  splits[0].customer_name  = ord.cust_name;
-  if(ord.cust_phone) splits[0].customer_phone = ord.cust_phone;
-
-  _splitFlow = { mode: _splitMode, n: splits.length, splits: splits, idx: 0 };
-  closeSplitModal();
-  document.getElementById('split-confirm-modal').classList.add('on');
-  renderConfirmStage();
-};
-
-window.closeConfirmStage = function(){
-  document.getElementById('split-confirm-modal').classList.remove('on');
-  _splitFlow = null;
-};
-
-window.renderConfirmStage = function(){
-  if(!_splitFlow) return;
-  var sp = _splitFlow.splits[_splitFlow.idx];
-  var idx = _splitFlow.idx, n = _splitFlow.n;
-
-  var titleEn = 'Split ' + (idx+1) + ' of ' + n;
-  var titleHi = 'बांट ' + (idx+1) + ' / ' + n;
-  document.getElementById('sc-title').innerHTML =
-    '✂️ <span class="lang-en">' + titleEn + '</span><span class="lang-hi">' + titleHi + '</span>';
-
-  var prog = '';
-  for(var i = 0; i < n; i++){
-    var cls = (i < idx) ? 'v7-dot done' : (i === idx ? 'v7-dot active' : 'v7-dot');
-    prog += '<span class="' + cls + '"></span>';
-  }
-  document.getElementById('sc-progress').innerHTML = prog;
-
-  var modeLbl = sp.kind === 'equal'  ? 'Equal share'
-              : sp.kind === 'custom' ? 'Custom share'
-              :                        sp.label.replace(/ \(\d+ of \d+\)$/,'');
-  document.getElementById('sc-mode-label').textContent = modeLbl;
-  document.getElementById('sc-amt').textContent = '₹' + Number(sp.amount).toFixed(2);
-
-  var itemsEl = document.getElementById('sc-items');
-  if(sp.kind === 'item' && sp.items_preview && sp.items_preview.length){
-    var html = '';
-    sp.items_preview.forEach(function(it){
-      html += '<div class="v7-ci-row"><span>' + (it.name || '') + ' ×' + (it.qty || 1) + '</span><span>₹' + Number(it.total||0).toFixed(2) + '</span></div>';
-    });
-    itemsEl.innerHTML = html;
-    itemsEl.style.display = '';
-  } else {
-    itemsEl.style.display = 'none';
-  }
-
-  document.getElementById('sc-name').value  = sp.customer_name  || '';
-  document.getElementById('sc-phone').value = sp.customer_phone || '';
-
-  document.querySelectorAll('#split-confirm-modal .v7-pay-btn').forEach(function(b){
-    b.classList.toggle('on', b.getAttribute('data-pay') === sp.payment_mode);
-  });
-
-  document.getElementById('sc-back').disabled = (idx === 0);
-  document.getElementById('sc-back').style.opacity = (idx === 0) ? '.4' : '1';
-
-  var nextBtn = document.getElementById('sc-next');
-  if(idx === n - 1){
-    nextBtn.innerHTML = '<span class="lang-en">✓ Confirm All</span><span class="lang-hi">✓ पुष्टि करें</span>';
-  } else {
-    nextBtn.innerHTML = '<span class="lang-en">Next →</span><span class="lang-hi">आगे →</span>';
-  }
-
-  onConfirmInputChange();
-};
-
-window.setConfirmPay = function(mode){
-  if(!_splitFlow) return;
-  _splitFlow.splits[_splitFlow.idx].payment_mode = mode;
-  document.querySelectorAll('#split-confirm-modal .v7-pay-btn').forEach(function(b){
-    b.classList.toggle('on', b.getAttribute('data-pay') === mode);
-  });
-  onConfirmInputChange();
-};
-
-window.onConfirmInputChange = function(){
-  if(!_splitFlow) return;
-  var name = document.getElementById('sc-name').value.trim();
-  var pay  = _splitFlow.splits[_splitFlow.idx].payment_mode;
-  var warn = document.getElementById('sc-credit-warn');
-  var nextBtn = document.getElementById('sc-next');
-  if(pay === 'Credit' && !name){
-    warn.style.display = '';
-    nextBtn.disabled = true;
-  } else {
-    warn.style.display = 'none';
-    nextBtn.disabled = false;
-  }
-};
-
-window.navConfirm = function(direction){
-  if(!_splitFlow) return;
-  var sp = _splitFlow.splits[_splitFlow.idx];
-  sp.customer_name  = document.getElementById('sc-name').value.trim();
-  sp.customer_phone = document.getElementById('sc-phone').value.trim();
-  if(sp.payment_mode === 'Credit' && !sp.customer_name){
-    alert('Credit splits need a customer name');
-    return;
-  }
-  var newIdx = _splitFlow.idx + direction;
-  if(newIdx < 0) return;
-  if(newIdx >= _splitFlow.n){
-    commitSplit();
-    return;
-  }
-  _splitFlow.idx = newIdx;
-  renderConfirmStage();
-};
-
-window.commitSplit = async function(){
-  if(!_splitFlow) return;
-  var ord = _ord();
-  if(!ord || !ord.id){ alert('No order'); return; }
-  var btn = document.getElementById('sc-next');
-  btn.disabled = true;
-  btn.textContent = 'Working...';
-
-  try {
-    var data, error;
-    if(_splitFlow.mode === 'equal'){
-      var p_splits = _splitFlow.splits.map(function(s){
-        return {
-          customer_name:  s.customer_name || null,
-          customer_phone: s.customer_phone || null,
-          payment_mode:   s.payment_mode || 'Cash'
-        };
-      });
-      var resp = await window._sb.rpc('sbp_ro_split_equal', {
-        p_order_id: ord.id,
-        p_n_ways: _splitFlow.n,
-        p_splits: p_splits,
-        p_payment_mode: 'Cash'
-      });
-      data = resp.data; error = resp.error;
-    } else if(_splitFlow.mode === 'custom'){
-      var p_amounts = _splitFlow.splits.map(function(s){
-        return {
-          amount: s.amount,
-          customer_name:  s.customer_name || null,
-          customer_phone: s.customer_phone || null,
-          payment_mode:   s.payment_mode || 'Cash'
-        };
-      });
-      var resp2 = await window._sb.rpc('sbp_ro_split_custom', {
-        p_order_id: ord.id,
-        p_amounts: p_amounts,
-        p_payment_mode: 'Cash'
-      });
-      data = resp2.data; error = resp2.error;
-    } else if(_splitFlow.mode === 'item'){
-      var p_groups = _splitFlow.splits.map(function(s){
-        return {
-          label: s.label.replace(/ \(\d+ of \d+\)$/, ''),
-          item_ids: s.item_ids,
-          customer_name:  s.customer_name || null,
-          customer_phone: s.customer_phone || null,
-          payment_mode:   s.payment_mode || 'Cash'
-        };
-      });
-      var resp3 = await window._sb.rpc('sbp_ro_split_by_item', {
-        p_order_id: ord.id,
-        p_groups: p_groups,
-        p_payment_mode: 'Cash'
-      });
-      data = resp3.data; error = resp3.error;
-    }
-
-    if(error){ throw new Error(error.message || 'RPC failed'); }
-    if(!data || !data.ok){
-      var msg = (data && (data.message || data.error)) || 'Split failed';
-      if(data && data.split_index){ msg += ' (split ' + data.split_index + ')'; }
-      throw new Error(msg);
-    }
-
-    closeConfirmStage();
-    alert('Split successful! ' + data.n_ways + ' bills created.\n\nReturning to tables.');
-    setTimeout(function(){ window.location.href = 'tables.html'; }, 300);
-
-  } catch(e){
-    alert('Split failed: ' + e.message);
-    btn.disabled = false;
-    btn.innerHTML = '<span class="lang-en">✓ Confirm All</span><span class="lang-hi">✓ पुष्टि</span>';
-  }
-};
-
-// v7.1 state object - Stage-2 sequential confirm flow
-var _splitFlow = null;
-
-// === MERGE / MOVE modal ===
-let _mergeMode = null;
-let _openOrders = [];
-
-window.openMergeModal = async function(){
-  var ord = _ord();
-  if(!ord || !ord.id){ alert('No active running order'); return; }
-
-  // Reset state
-  _mergeMode = null;
-  document.getElementById('merge-mode-all').style.display = 'none';
-  document.getElementById('merge-mode-some').style.display = 'none';
-  document.getElementById('merge-confirm-btn').disabled = true;
-  document.querySelectorAll('#merge-modal .v7-mode-btn').forEach(function(b){ b.classList.remove('on'); });
-
-  document.getElementById('merge-modal').classList.add('on');
-
-  // Load other open ROs for target picker
-  try {
-    var resp = await window._sb.rpc('sbp_ro_list_open', { p_shop_id: _shop() });
-    if(resp.error || !resp.data || !resp.data.ok){
-      throw new Error((resp.error && resp.error.message) || (resp.data && resp.data.error) || 'load_failed');
-    }
-    _openOrders = (resp.data.orders || []).filter(function(o){ return o.order_id !== ord.id; });
-  } catch(e){
-    _openOrders = [];
-    console.warn('[merge] could not load open orders:', e);
-  }
-
-  // Populate target dropdowns
-  var targetOptions = '<option value="">— Select target table —</option>' +
-    _openOrders.map(function(o){
-      return '<option value="' + _esc(o.order_id) + '">T' + _esc(o.table_number) +
-             ' (' + (o.item_count||0) + ' items)</option>';
-    }).join('');
-  document.getElementById('merge-all-target').innerHTML = targetOptions;
-  document.getElementById('merge-some-target').innerHTML = targetOptions;
-
-  if(_openOrders.length === 0){
-    document.getElementById('merge-all-target').innerHTML += '<option disabled>No other open tables</option>';
-    document.getElementById('merge-some-target').innerHTML += '<option disabled>No other open tables</option>';
-  }
-};
-
-window.closeMergeModal = function(){
-  document.getElementById('merge-modal').classList.remove('on');
-};
-
-window.setMergeMode = function(mode){
-  _mergeMode = mode;
-  document.getElementById('merge-mode-all').style.display  = mode==='all'  ? '' : 'none';
-  document.getElementById('merge-mode-some').style.display = mode==='some' ? '' : 'none';
-  document.getElementById('merge-confirm-btn').disabled = false;
-
-  var modeBtns = document.querySelectorAll('#merge-modal .v7-mode-btn');
-  modeBtns.forEach(function(b,i){ b.classList.toggle('on', (mode==='all' && i===0) || (mode==='some' && i===1)); });
-
-  if(mode === 'some'){ buildMergeSomeItems(); }
-};
-
-function buildMergeSomeItems(){
-  var box = document.getElementById('merge-some-items');
-  var items = _items();
-  var html = '';
-  items.forEach(function(it){
-    var iid = _itemId(it);
-    if(!iid){ return; }
-    var qty = Number(it.qty || it.q || 1);
-    var lineTot = _itemTotal(it);
-    html += '<label class="v7-item-pick">' +
-              '<input type="checkbox" data-iid="' + _esc(iid) + '">' +
-              '<span style="flex:1">' + _esc(_itemName(it)) + ' <span style="opacity:.6">×' + qty + '</span></span>' +
-              '<span style="font-weight:700">' + _fINR(lineTot) + '</span>' +
-            '</label>';
-  });
-  if(!html){
-    html = '<div style="padding:14px;text-align:center;color:#ef4444;font-size:12.5px">No item-id stamped items.</div>';
-  }
-  box.innerHTML = html;
-}
-
-window.doMerge = async function(){
-  var ord = _ord();
-  if(!ord || !ord.id){ alert('No order'); return; }
-  var btn = document.getElementById('merge-confirm-btn');
-  btn.disabled = true;
-  btn.textContent = 'Working...';
-
-  try {
-    if(_mergeMode === 'all'){
-      var dest = document.getElementById('merge-all-target').value;
-      if(!dest){ throw new Error('Pick a target table'); }
-      var resp = await window._sb.rpc('sbp_ro_merge_into', {
-        p_source_order_id: ord.id, p_dest_order_id: dest
-      });
-      if(resp.error){ throw new Error(resp.error.message); }
-      if(!resp.data || !resp.data.ok){ throw new Error((resp.data && (resp.data.message||resp.data.error)) || 'merge_failed'); }
-      closeMergeModal();
-      alert('Merged into T' + (resp.data.dest_table || '?') + '. This table is now free.');
-      setTimeout(function(){ window.location.href = 'tables.html'; }, 300);
-    } else if(_mergeMode === 'some'){
-      var dest2 = document.getElementById('merge-some-target').value;
-      if(!dest2){ throw new Error('Pick a target table'); }
-      var iids = [];
-      document.querySelectorAll('#merge-some-items input:checked').forEach(function(c){
-        iids.push(c.getAttribute('data-iid'));
-      });
-      if(iids.length === 0){ throw new Error('Select at least one item to move'); }
-
-      // Move one at a time (server RPC moves single item per call — chain them)
-      var moved = 0;
-      for(var i = 0; i < iids.length; i++){
-        var r = await window._sb.rpc('sbp_ro_move_item', {
-          p_source_order_id: ord.id, p_dest_order_id: dest2, p_item_id: iids[i]
-        });
-        if(r.error){ throw new Error('Move failed on item ' + (i+1) + ': ' + r.error.message); }
-        if(!r.data || !r.data.ok){ throw new Error('Move failed on item ' + (i+1) + ': ' + ((r.data && (r.data.message||r.data.error)) || 'unknown')); }
-        moved++;
-      }
-
-      closeMergeModal();
-      alert(moved + ' item(s) moved. Refreshing order...');
-      // Refresh the current order display
-      if(typeof refreshOrder === 'function'){ refreshOrder(); } else { location.reload(); }
-    }
-  } catch(e){
-    alert('Failed: ' + e.message);
-    btn.disabled = false;
-    btn.innerHTML = '<span class="lang-en">Confirm</span><span class="lang-hi">कन्फर्म</span>';
-  }
-};
-
-// === Enable Split/Merge buttons when there are items ===
-// The 'split-btn' is disabled until there are items in the order. Watch the
-// existing bill-btn for enabled state and mirror it.
-function _watchBillBtn(){
-  var src = document.getElementById('bill-btn');
-  var splitBtn = document.getElementById('split-btn');
-  var splitBtnMobile = document.getElementById('split-btn-mobile');
-  if(!src) return;
-  var sync = function(){
-    var enabled = !src.disabled;
-    if(splitBtn) splitBtn.disabled = !enabled;
-    if(splitBtnMobile) splitBtnMobile.disabled = !enabled;
-  };
-  sync();
-  // Watch attribute changes via MutationObserver
-  if(window.MutationObserver){
-    new MutationObserver(sync).observe(src, { attributes: true, attributeFilter: ['disabled'] });
-  } else {
-    setInterval(sync, 1000);
-  }
-}
-if(document.readyState === 'loading'){
-  document.addEventListener('DOMContentLoaded', _watchBillBtn);
-} else {
-  setTimeout(_watchBillBtn, 500);
-}
-})();
 </script>
 </body>
 </html>

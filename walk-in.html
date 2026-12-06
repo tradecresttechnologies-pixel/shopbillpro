@@ -135,32 +135,20 @@ html[lang="hi"] .lang-en{display:none!important}
   padding:10px 13px;border-radius:11px;cursor:pointer;
   text-decoration:none;color:var(--t2);
   font-size:13.5px;font-weight:600;letter-spacing:-.1px;
-  transition:background .18s cubic-bezier(.4,0,.2,1),
-             color .18s cubic-bezier(.4,0,.2,1),
-             transform .15s cubic-bezier(.4,0,.2,1);
+  transition:background .16s ease,color .16s ease,transform .12s ease;
   white-space:nowrap;border:none;background:none;width:100%;
-  will-change:transform;
 }
 .dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
-.dsb-item:active{transform:scale(.97)}
-.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
+.dsb-item:active{transform:scale(.985)}
 .dsb-item.active{
   background: color-mix(in srgb, var(--acc) 14%, transparent);
-  color:var(--acc);
-}
-.dsb-item::before{
-  content:"";position:absolute;left:-10px;top:50%;
-  width:3px;height:62%;
-  transform:translateY(-50%) scaleY(0);
-  transform-origin:center;
-  background:var(--acc);border-radius:0 3px 3px 0;
-  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
-  opacity:0;
-  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+  color:var(--acc);font-weight:700;
 }
 .dsb-item.active::before{
-  transform:translateY(-50%) scaleY(1);
-  opacity:1;
+  content:"";position:absolute;left:-10px;top:50%;
+  width:3px;height:62%;transform:translateY(-50%);
+  background:var(--acc);border-radius:0 3px 3px 0;
+  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
 }
 .dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
 .dsb-item.fab-sb{
@@ -773,38 +761,6 @@ function onFieldChange(){
 // ════════════════════════════════════════════════════════════════════
 // Submit
 // ════════════════════════════════════════════════════════════════════
-
-// ── AUTO-SAVE CUSTOMER (injected fix) ──
-async function sbpAutoSaveCustomer(name, phone, gstin) {
-  if (!name || !name.trim()) return null;
-  const cleanName = name.trim();
-  const cleanPhone = (phone || '').replace(/\D/g, '').slice(-10);
-  const custs = JSON.parse(localStorage.getItem('sbp_customers') || '[]');
-  let existing = custs.find(c => (c.name||'').toLowerCase().trim() === cleanName.toLowerCase());
-  if (!existing && cleanPhone.length >= 10)
-    existing = custs.find(c => String(c.whatsapp||c.phone||'').replace(/\D/g,'').slice(-10) === cleanPhone);
-  if (existing) return existing;
-  const shopId = localStorage.getItem('sbp_shop_id');
-  const newC = {
-    shop_id: shopId, name: cleanName,
-    whatsapp: cleanPhone || '', phone: cleanPhone || '',
-    email: '', address: '', gstin: '',
-    customer_type: 'Regular', balance: 0
-  };
-  let saved = null;
-  if (navigator.onLine && shopId && typeof _sb !== 'undefined' && _sb) {
-    try {
-      const { data, error } = await _sb.from('customers').insert(newC).select().single();
-      if (!error && data) saved = data;
-    } catch(e) {}
-  }
-  if (!saved) saved = { ...newC, id: 'local_' + Date.now() + Math.random().toString(36).slice(2,7) };
-  custs.unshift(saved);
-  localStorage.setItem('sbp_customers', JSON.stringify(custs));
-  console.log('[AutoSaveCust] Saved from walk-in:', cleanName);
-  return saved;
-}
-
 async function submitWalkin(){
   if(_saving) return;
   if(!_selectedRoom){ toast('Pick a room first', 'e'); return; }
@@ -862,12 +818,6 @@ async function submitWalkin(){
     }
 
     _lastBookingId = data.booking_id;
-    // AUTO-SAVE CUSTOMER after successful check-in
-    try {
-      const _wiName = $('#g-name').value.trim();
-      const _wiPhone = $('#g-phone').value.trim() || $('#g-wa').value.trim();
-      if (_wiName) await sbpAutoSaveCustomer(_wiName, _wiPhone, '');
-    } catch(e) {}
     showSuccess(data);
 
   } catch(e){

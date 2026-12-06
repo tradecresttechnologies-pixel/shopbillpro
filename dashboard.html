@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<script>window.dataLayer = window.dataLayer || [];</script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -56,7 +55,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script>
 const SB_URL='https://jfqeirfrkjdkqqixivru.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
-const _sb=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
+const _sb=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
 
 // ── Plan Helper ──
 
@@ -517,32 +516,20 @@ body{background:var(--bg);color:var(--text)}@media(max-width:1023px){body{overfl
   padding:10px 13px;border-radius:11px;cursor:pointer;
   text-decoration:none;color:var(--t2);
   font-size:13.5px;font-weight:600;letter-spacing:-.1px;
-  transition:background .18s cubic-bezier(.4,0,.2,1),
-             color .18s cubic-bezier(.4,0,.2,1),
-             transform .15s cubic-bezier(.4,0,.2,1);
+  transition:background .16s ease,color .16s ease,transform .12s ease;
   white-space:nowrap;border:none;background:none;width:100%;
-  will-change:transform;
 }
 .dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
-.dsb-item:active{transform:scale(.97)}
-.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
+.dsb-item:active{transform:scale(.985)}
 .dsb-item.active{
   background: color-mix(in srgb, var(--acc) 14%, transparent);
-  color:var(--acc);
-}
-.dsb-item::before{
-  content:"";position:absolute;left:-10px;top:50%;
-  width:3px;height:62%;
-  transform:translateY(-50%) scaleY(0);
-  transform-origin:center;
-  background:var(--acc);border-radius:0 3px 3px 0;
-  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
-  opacity:0;
-  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+  color:var(--acc);font-weight:700;
 }
 .dsb-item.active::before{
-  transform:translateY(-50%) scaleY(1);
-  opacity:1;
+  content:"";position:absolute;left:-10px;top:50%;
+  width:3px;height:62%;transform:translateY(-50%);
+  background:var(--acc);border-radius:0 3px 3px 0;
+  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
 }
 .dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
 .dsb-item.fab-sb{
@@ -673,102 +660,14 @@ html,body{height:100%;overflow:hidden}
   #app{margin-left:220px!important;max-width:calc(100vw - 220px)!important;width:calc(100vw - 220px)!important}
   .bnav{display:none!important}
 }
-
-/* ===== PWA INSTALL BANNER (added: clear app-download option) ===== */
-#sbp-install-banner{
-  display:none;align-items:center;gap:14px;
-  margin:0;padding:13px 18px;
-  background:linear-gradient(135deg, color-mix(in srgb, var(--acc) 16%, var(--surf)),
-                                     color-mix(in srgb, var(--acc) 6%, var(--surf)));
-  border-bottom:1px solid color-mix(in srgb, var(--acc) 35%, transparent);
-  color:var(--text);font-size:13.5px;font-weight:600;
-}
-#sbp-install-banner.show{display:flex}
-#sbp-install-banner .sib-ic{
-  font-size:22px;width:30px;text-align:center;flex-shrink:0;
-}
-#sbp-install-banner .sib-txt{flex:1;min-width:0;line-height:1.35}
-#sbp-install-banner .sib-txt small{
-  display:block;font-weight:500;color:var(--t2);font-size:11.5px;margin-top:1px;
-}
-#sbp-install-banner .sib-cta{
-  flex-shrink:0;padding:8px 16px;border-radius:9px;border:none;cursor:pointer;
-  background:linear-gradient(135deg,var(--acc),#FF8A00);color:#0A0E1A;
-  font-size:13px;font-weight:800;letter-spacing:.2px;
-  transition:filter .15s ease,transform .15s cubic-bezier(.4,0,.2,1);
-}
-#sbp-install-banner .sib-cta:hover{filter:brightness(1.06)}
-#sbp-install-banner .sib-cta:active{transform:scale(.97)}
-#sbp-install-banner .sib-x{
-  flex-shrink:0;width:30px;height:30px;border:none;cursor:pointer;
-  background:transparent;color:var(--t2);font-size:18px;border-radius:8px;
-  display:flex;align-items:center;justify-content:center;
-  transition:background .15s ease;
-}
-#sbp-install-banner .sib-x:hover{background:color-mix(in srgb, var(--t3) 20%, transparent)}
-#sbp-ios-sheet{
-  display:none;position:fixed;inset:0;z-index:9999;
-  background:rgba(0,0,0,.55);align-items:flex-end;justify-content:center;
-}
-#sbp-ios-sheet.show{display:flex}
-#sbp-ios-sheet .ios-card{
-  background:var(--surf);color:var(--text);
-  width:100%;max-width:460px;border-radius:18px 18px 0 0;
-  padding:22px 22px calc(22px + env(safe-area-inset-bottom));
-  border:1px solid var(--bord);
-}
-#sbp-ios-sheet h3{margin:0 0 6px;font-size:17px;font-weight:800}
-#sbp-ios-sheet p{margin:8px 0;font-size:14px;color:var(--t2);line-height:1.5}
-#sbp-ios-sheet .ios-step{
-  display:flex;align-items:center;gap:10px;margin:10px 0;font-size:14px;
-}
-#sbp-ios-sheet .ios-step b{color:var(--acc)}
-#sbp-ios-sheet .ios-done{
-  margin-top:16px;width:100%;padding:12px;border:none;border-radius:11px;
-  background:var(--surf2);color:var(--text);font-weight:700;cursor:pointer;font-size:14px;
-}
-@media(min-width:560px){
-  #sbp-ios-sheet{align-items:center}
-  #sbp-ios-sheet .ios-card{border-radius:18px;margin:0 16px}
-}
-/* ===== /PWA INSTALL BANNER ===== */
 </style>
 <link rel="stylesheet" href="fix.css">
-<style id="force-hd-css">
-.dsb-brand { font-weight: 900 !important; font-size: 18px !important; background: linear-gradient(90deg, #F5A623, #FF8A00) !important; -webkit-background-clip: text !important; -webkit-text-fill-color: transparent !important; text-shadow: 0px 2px 5px rgba(245, 166, 35, 0.4) !important; }
-:root { --text: #111111 !important; --t2: #444444 !important; --t3: #666666 !important; }
-h1, h2, h3, h4, .sc-val, .scard-title { color: #000000 !important; font-weight: 800 !important; }
-.sc-lb, .sc-sub, .stat-title { color: #333333 !important; font-weight: 700 !important; opacity: 1 !important; }
-.dsb-item, .ni-lb, .ni { color: #222222 !important; font-weight: 600 !important; }
-</style>
 </head>
 <body>
 <div id="app">
 
   <!-- Offline Bar -->
   <div id="offline-bar"></div>
-<!-- PWA install banner: clear download/install option for all users -->
-<div id="sbp-install-banner" role="region" aria-label="Install app">
-  <span class="sib-ic">⬇️</span>
-  <div class="sib-txt">
-    <span class="lang-en">Install ShopBill Pro on your device</span><span class="lang-hi">अपने डिवाइस पर ShopBill Pro इंस्टॉल करें</span>
-    <small><span class="lang-en">Faster access, works offline, full-screen — like a real app.</span><span class="lang-hi">तेज़ एक्सेस, ऑफ़लाइन चलता है।</span></small>
-  </div>
-  <button class="sib-cta" id="sbp-install-go" type="button">
-    <span class="lang-en">Install App</span><span class="lang-hi">इंस्टॉल करें</span>
-  </button>
-  <button class="sib-x" id="sbp-install-x" type="button" aria-label="Dismiss">×</button>
-</div>
-<div id="sbp-ios-sheet" role="dialog" aria-modal="true">
-  <div class="ios-card">
-    <h3><span class="lang-en">Add to Home Screen</span><span class="lang-hi">होम स्क्रीन पर जोड़ें</span></h3>
-    <p><span class="lang-en">Install ShopBill Pro for app-like, full-screen access:</span><span class="lang-hi">ShopBill Pro को इंस्टॉल करने के लिए:</span></p>
-    <div class="ios-step">1️⃣ <span class="lang-en">Tap the <b>Share</b> button in Safari</span><span class="lang-hi">Safari में <b>Share</b> बटन दबाएं</span></div>
-    <div class="ios-step">2️⃣ <span class="lang-en">Choose <b>Add to Home Screen</b></span><span class="lang-hi"><b>Add to Home Screen</b> चुनें</span></div>
-    <div class="ios-step">3️⃣ <span class="lang-en">Tap <b>Add</b> — done!</span><span class="lang-hi"><b>Add</b> दबाएं — हो गया!</span></div>
-    <button class="ios-done" id="sbp-ios-done" type="button"><span class="lang-en">Got it</span><span class="lang-hi">ठीक है</span></button>
-  </div>
-</div>
 
   <!-- Top Bar -->
   <div class="topbar">
@@ -1664,25 +1563,36 @@ function showPlanBanner() {
   if (statsGrid) statsGrid.parentNode.insertBefore(banner, statsGrid);
 }
 
-/* ══ Service Worker Registration (v1.6.0 minimal-PWA-enable, 27-May-26)
-   Replaced the 12-May-26 kill-switch SW. The new SW is pass-through —
-   no caching at all — so the v1.4.0 staleness bugs cannot recur. The
-   SW exists solely to satisfy Chrome's PWA install eligibility check
-   (an active SW with a fetch handler is required for the omnibox
-   "Install app" icon and beforeinstallprompt to fire).
+/* ══ Service Worker Cleanup (was: Registration) ══════════════════════
+   Batch 12-May-26 — SW disabled. The earlier SW (v1.4.0) caused stale
+   asset bugs and the v1.5.0 kill-switch + register combo created an
+   infinite reload loop. We no longer register any SW. This block just
+   cleans up: unregisters any leftover SW from prior versions and
+   wipes all SW caches. Runs once per page load — after the first
+   load, getRegistrations() returns empty and this becomes a no-op.
 
-   See service-worker.js for the full rationale and history.
-
-   Offline support is still handled at the app layer via localStorage
-   cache of shop/customers/bills/products. If we ever want real
-   SW-level offline caching, do it as a deliberate v1.7+ with explicit
-   versioning + kill-switch fallback.
+   Offline support is handled at the app layer via localStorage cache
+   of shop/customers/bills/products. If we ever need real SW caching
+   again, we add it back as a deliberate strategy with versioning.
 ═══════════════════════════════════════════════════════════════════════ */
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function(){
-    navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
-      .then(function(reg){ console.log('[App] SW registered:', reg.scope); })
-      .catch(function(err){ console.warn('[App] SW registration failed:', err); });
+  window.addEventListener('load', async () => {
+    try {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const reg of regs) {
+        await reg.unregister();
+        console.log('[App] SW cleanup — unregistered:', reg.scope);
+      }
+      if (window.caches) {
+        const cs = await caches.keys();
+        for (const c of cs) {
+          await caches.delete(c);
+          console.log('[App] SW cleanup — deleted cache:', c);
+        }
+      }
+    } catch (e) {
+      console.warn('[App] SW cleanup failed (non-fatal):', e);
+    }
   });
 }
 
@@ -1759,76 +1669,5 @@ function renderBizAlerts() {
 </script>
 <!-- BATCH 1B-E-FIX: restore beta banner wiring (lost in 1B-E Combined merge) -->
 <script src="lib/beta-banner.js"></script>
-
-<script>
-/* PWA install banner logic. Real one-tap install via beforeinstallprompt
-   (Chrome/Edge/Android/desktop); iOS Safari gets Add-to-Home instructions
-   (Apple exposes no install API). Hidden if already installed. Dismiss is
-   session-only -> reappears next login until the app is actually installed. */
-(function(){
-  var banner=document.getElementById('sbp-install-banner');
-  if(!banner) return;
-  var goBtn=document.getElementById('sbp-install-go');
-  var xBtn=document.getElementById('sbp-install-x');
-  var iosSheet=document.getElementById('sbp-ios-sheet');
-  var iosDone=document.getElementById('sbp-ios-done');
-  var deferredPrompt=null;
-
-  function isStandalone(){
-    return window.matchMedia('(display-mode: standalone)').matches
-      || window.navigator.standalone===true
-      || document.referrer.indexOf('android-app://')===0;
-  }
-  function isIOS(){
-    return /iphone|ipad|ipod/i.test(navigator.userAgent)
-      && !window.MSStream;
-  }
-  var dismissed=function(){
-    try{return sessionStorage.getItem('sbp_install_dismissed')==='1';}catch(e){return false;}
-  };
-  function show(){ if(!isStandalone() && !dismissed()) banner.classList.add('show'); }
-  function hide(){ banner.classList.remove('show'); }
-
-  // Already installed -> never show.
-  if(isStandalone()){ return; }
-
-  // Chrome/Edge/Android/desktop: capture the install prompt.
-  window.addEventListener('beforeinstallprompt', function(e){
-    e.preventDefault();
-    deferredPrompt=e;
-    show();
-  });
-
-  // iOS: no event ever fires -> show banner with instructions path.
-  if(isIOS()){ show(); }
-
-  goBtn.addEventListener('click', function(){
-    if(deferredPrompt){
-      deferredPrompt.prompt();
-      deferredPrompt.userChoice.then(function(c){
-        if(c && c.outcome==='accepted'){ hide(); }
-        deferredPrompt=null;
-      });
-    } else if(isIOS()){
-      iosSheet.classList.add('show');
-    } else {
-      // Fallback (rare): browser didn't fire the event yet.
-      iosSheet.classList.add('show');
-    }
-  });
-
-  xBtn.addEventListener('click', function(){
-    hide();
-    try{ sessionStorage.setItem('sbp_install_dismissed','1'); }catch(e){}
-  });
-  if(iosDone){ iosDone.addEventListener('click', function(){ iosSheet.classList.remove('show'); }); }
-  if(iosSheet){ iosSheet.addEventListener('click', function(e){ if(e.target===iosSheet) iosSheet.classList.remove('show'); }); }
-
-  // Successful install -> hide for good this session.
-  window.addEventListener('appinstalled', function(){ hide();
-    try{ sessionStorage.setItem('sbp_install_dismissed','1'); }catch(e){}
-  });
-})();
-</script>
 </body>
 </html>

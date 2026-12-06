@@ -1,10 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script src="lib/auth-guard.js"></script>
-<script>window.dataLayer = window.dataLayer || [];</script>
 <script>
-// FIX — Pre-paint theme application (eliminates dark→light flash)
+// FIX â€” Pre-paint theme application (eliminates darkâ†’light flash)
 (function(){
   try {
     var t = localStorage.getItem('sbp_theme');
@@ -19,14 +18,14 @@
 <meta name="theme-color" content="#F5A623">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>ShopBill Pro — Settings</title>
+<title>ShopBill Pro â€” Settings</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
 <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192x192.png">
 <link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Noto+Sans:wght@300;400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
-// FIX #3 — IST-aware date (UTC toISOString shifts -5:30 in India)
+// FIX #3 â€” IST-aware date (UTC toISOString shifts -5:30 in India)
 function sbpToday(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function sbpYM(){return sbpToday().slice(0,7);}
 function sbpY(){return sbpToday().slice(0,4);}
@@ -43,9 +42,9 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script>
 const SB_URL='https://jfqeirfrkjdkqqixivru.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
-const _sb = window._sb || supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}}); if(!window._sb) window._sb = _sb;
+const _sb=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
 
-// FIX — Unified plan check (was missing — caused multiple ReferenceErrors)
+// FIX â€” Unified plan check (was missing â€” caused multiple ReferenceErrors)
 function _sbpPlanInfo(){
   const s=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   let plan=(s.plan||'free').toLowerCase();
@@ -58,7 +57,7 @@ function isPro(){const p=_sbpPlanInfo().plan;return p==='pro'||p==='business';}
 function isBiz(){return _sbpPlanInfo().plan==='business';}
 function isFree(){return _sbpPlanInfo().plan==='free';}
 
-// FIX — getStorageInfo helper (referenced by updateStorageBadge)
+// FIX â€” getStorageInfo helper (referenced by updateStorageBadge)
 // Returns BOTH raw stats AND the display-ready fields that
 // updateStorageBadge expects (icon, label, sublabel, color, isPro).
 // Earlier the function returned only raw stats and updateStorageBadge
@@ -78,13 +77,13 @@ function getStorageInfo(){
   const usedKB = Math.round(total / 1024);
   const pct = Math.min(100, Math.round((usedKB / maxKB) * 100));
   const formatted = usedKB < 1024 ? usedKB + ' KB' : (usedKB/1024).toFixed(1) + ' MB';
-  // Resolve Pro/Free status — isPro() helper is global, defined in shared/auth.js
+  // Resolve Pro/Free status â€” isPro() helper is global, defined in shared/auth.js
   let pro = false;
   try { pro = (typeof isPro === 'function') ? !!isPro() : false; } catch(_) {}
   // Color thresholds (only meaningful for Free/Local mode):
-  //   < 60%  → green   (healthy)
-  //   60-80% → amber   (getting full)
-  //   > 80%  → red     (urgent — upgrade or backup)
+  //   < 60%  â†’ green   (healthy)
+  //   60-80% â†’ amber   (getting full)
+  //   > 80%  â†’ red     (urgent â€” upgrade or backup)
   // Pro/Cloud users always see green since storage is effectively unbounded
   const color = pro ? '#10B981' : (pct > 80 ? '#EF4444' : pct > 60 ? '#F5A623' : '#10B981');
   return {
@@ -96,34 +95,34 @@ function getStorageInfo(){
     formatted: formatted,
     // Display fields consumed by updateStorageBadge()
     isPro: pro,
-    icon: pro ? '☁️' : '📱',
+    icon: pro ? 'â˜ï¸' : 'ðŸ“±',
     label: pro ? 'Cloud Storage' : 'Local Storage',
     sublabel: pro
-      ? formatted + ' synced · Supabase Singapore'
-      : formatted + ' / ~5 MB · ' + pct + '% used',
+      ? formatted + ' synced Â· Supabase Singapore'
+      : formatted + ' / ~5 MB Â· ' + pct + '% used',
     color: color
   };
 }
 
-// FIX — syncNow stub (referenced by Sync Now button)
+// FIX â€” syncNow stub (referenced by Sync Now button)
 async function syncNow(){
   const btn = event && event.target;
-  if(btn) { btn.disabled = true; btn.textContent = '⏳ Syncing...'; }
+  if(btn) { btn.disabled = true; btn.textContent = 'â³ Syncing...'; }
   if(!navigator.onLine){
-    toast('🔴 No internet — cannot sync','e',3000);
-    if(btn) { btn.disabled = false; btn.textContent = '☁️ Sync Now'; }
+    toast('ðŸ”´ No internet â€” cannot sync','e',3000);
+    if(btn) { btn.disabled = false; btn.textContent = 'â˜ï¸ Sync Now'; }
     return;
   }
   if(!isPro()){
-    toast('☁️ Cloud sync is a Pro feature. Upgrade to enable automatic backups.','i',5000);
-    if(btn) { btn.disabled = false; btn.textContent = '☁️ Sync Now'; }
+    toast('â˜ï¸ Cloud sync is a Pro feature. Upgrade to enable automatic backups.','i',5000);
+    if(btn) { btn.disabled = false; btn.textContent = 'â˜ï¸ Sync Now'; }
     return;
   }
   try {
     const shopId = localStorage.getItem('sbp_shop_id');
     if(!shopId){
-      toast('❌ Shop not configured','e',3000);
-      if(btn) { btn.disabled = false; btn.textContent = '☁️ Sync Now'; }
+      toast('âŒ Shop not configured','e',3000);
+      if(btn) { btn.disabled = false; btn.textContent = 'â˜ï¸ Sync Now'; }
       return;
     }
     // Pull latest from Supabase and refresh local cache
@@ -135,13 +134,13 @@ async function syncNow(){
     if(billsRes.data) localStorage.setItem('sbp_bills', JSON.stringify(billsRes.data));
     if(custsRes.data) localStorage.setItem('sbp_customers', JSON.stringify(custsRes.data));
     if(prodsRes.data) localStorage.setItem('sbp_products', JSON.stringify(prodsRes.data));
-    toast('✅ Synced! '+(billsRes.data?.length||0)+' bills, '+(custsRes.data?.length||0)+' customers','s',3000);
+    toast('âœ… Synced! '+(billsRes.data?.length||0)+' bills, '+(custsRes.data?.length||0)+' customers','s',3000);
     if(typeof updateStorageBadge === 'function') updateStorageBadge();
   } catch(err){
     console.warn('Sync error:', err);
-    toast('❌ Sync failed: ' + (err.message || 'unknown error'), 'e', 4000);
+    toast('âŒ Sync failed: ' + (err.message || 'unknown error'), 'e', 4000);
   }
-  if(btn) { btn.disabled = false; btn.textContent = '☁️ Sync Now'; }
+  if(btn) { btn.disabled = false; btn.textContent = 'â˜ï¸ Sync Now'; }
 }
 window._sb=_sb;
 window.SBP=window.SBP||{};window.SBP.online=navigator.onLine;
@@ -150,7 +149,7 @@ window.addEventListener('offline',()=>{window.SBP.online=false});
 </script>
 <script>
 
-/* ══ Language System ══ */
+/* â•â• Language System â•â• */
 const TRANSLATIONS = {
   en: {
     'nav.home':'Home','nav.bills':'Bills','nav.customers':'Customers','nav.more':'More',
@@ -165,16 +164,16 @@ const TRANSLATIONS = {
     'stock.in':'Stock IN','stock.out':'Stock OUT','stock.set':'Set Stock',
   },
   hi: {
-    'nav.home':'होम','nav.bills':'बिल','nav.customers':'ग्राहक','nav.more':'अधिक',
-    'dash.title':'शॉपबिल प्रो','dash.today_sales':'आज की बिक्री','dash.total_bills':'कुल बिल',
-    'dash.outstanding':'बकाया','dash.gst_payable':'GST देय',
-    'dash.quick_actions':'त्वरित कार्य','dash.new_bill':'नया बिल','dash.pos':'POS',
-    'dash.recent_bills':'हाल के बिल','dash.top_customers':'शीर्ष ग्राहक',
-    'dash.good_morning':'शुभ प्रभात','dash.good_afternoon':'शुभ दोपहर','dash.good_evening':'शुभ संध्या',
-    'btn.save':'सहेजें','btn.cancel':'रद्द करें','btn.delete':'हटाएं','btn.edit':'संपादित करें',
-    'btn.add':'जोड़ें','btn.search':'खोजें','btn.export':'निर्यात','btn.print':'प्रिंट',
-    'status.paid':'भुगतान हो गया','status.pending':'लंबित','status.overdue':'अतिदेय','status.credit':'उधार',
-    'stock.in':'स्टॉक IN','stock.out':'स्टॉक OUT','stock.set':'स्टॉक सेट करें',
+    'nav.home':'à¤¹à¥‹à¤®','nav.bills':'à¤¬à¤¿à¤²','nav.customers':'à¤—à¥à¤°à¤¾à¤¹à¤•','nav.more':'à¤…à¤§à¤¿à¤•',
+    'dash.title':'à¤¶à¥‰à¤ªà¤¬à¤¿à¤² à¤ªà¥à¤°à¥‹','dash.today_sales':'à¤†à¤œ à¤•à¥€ à¤¬à¤¿à¤•à¥à¤°à¥€','dash.total_bills':'à¤•à¥à¤² à¤¬à¤¿à¤²',
+    'dash.outstanding':'à¤¬à¤•à¤¾à¤¯à¤¾','dash.gst_payable':'GST à¤¦à¥‡à¤¯',
+    'dash.quick_actions':'à¤¤à¥à¤µà¤°à¤¿à¤¤ à¤•à¤¾à¤°à¥à¤¯','dash.new_bill':'à¤¨à¤¯à¤¾ à¤¬à¤¿à¤²','dash.pos':'POS',
+    'dash.recent_bills':'à¤¹à¤¾à¤² à¤•à¥‡ à¤¬à¤¿à¤²','dash.top_customers':'à¤¶à¥€à¤°à¥à¤· à¤—à¥à¤°à¤¾à¤¹à¤•',
+    'dash.good_morning':'à¤¶à¥à¤­ à¤ªà¥à¤°à¤­à¤¾à¤¤','dash.good_afternoon':'à¤¶à¥à¤­ à¤¦à¥‹à¤ªà¤¹à¤°','dash.good_evening':'à¤¶à¥à¤­ à¤¸à¤‚à¤§à¥à¤¯à¤¾',
+    'btn.save':'à¤¸à¤¹à¥‡à¤œà¥‡à¤‚','btn.cancel':'à¤°à¤¦à¥à¤¦ à¤•à¤°à¥‡à¤‚','btn.delete':'à¤¹à¤Ÿà¤¾à¤à¤‚','btn.edit':'à¤¸à¤‚à¤ªà¤¾à¤¦à¤¿à¤¤ à¤•à¤°à¥‡à¤‚',
+    'btn.add':'à¤œà¥‹à¤¡à¤¼à¥‡à¤‚','btn.search':'à¤–à¥‹à¤œà¥‡à¤‚','btn.export':'à¤¨à¤¿à¤°à¥à¤¯à¤¾à¤¤','btn.print':'à¤ªà¥à¤°à¤¿à¤‚à¤Ÿ',
+    'status.paid':'à¤­à¥à¤—à¤¤à¤¾à¤¨ à¤¹à¥‹ à¤—à¤¯à¤¾','status.pending':'à¤²à¤‚à¤¬à¤¿à¤¤','status.overdue':'à¤…à¤¤à¤¿à¤¦à¥‡à¤¯','status.credit':'à¤‰à¤§à¤¾à¤°',
+    'stock.in':'à¤¸à¥à¤Ÿà¥‰à¤• IN','stock.out':'à¤¸à¥à¤Ÿà¥‰à¤• OUT','stock.set':'à¤¸à¥à¤Ÿà¥‰à¤• à¤¸à¥‡à¤Ÿ à¤•à¤°à¥‡à¤‚',
   }
 };
 
@@ -283,14 +282,14 @@ body{background:var(--bg);color:var(--text)}
 .btn-danger{width:100%;padding:12px;border-radius:var(--rs);background:rgba(239,68,68,.08);border:1.5px solid rgba(239,68,68,.2);color:var(--acc2);font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer;transition:var(--tr)}
 .btn-danger:active{background:rgba(239,68,68,.16)}
 
-/* ── Settings v2 — Modern/SaaS layout (12 May 2026, batch #4+5) ──
+/* â”€â”€ Settings v2 â€” Modern/SaaS layout (12 May 2026, batch #4+5) â”€â”€
    Refines existing menu-sec / menu-it classes for cleaner hierarchy,
    adds section-group wrappers with icon chips, supports 2-column grid
-   on desktop (≥1024px). Old menu-it onclick handlers continue to work
-   unchanged — this is a pure visual + structural refresh.
-   ─────────────────────────────────────────────────────────────── */
+   on desktop (â‰¥1024px). Old menu-it onclick handlers continue to work
+   unchanged â€” this is a pure visual + structural refresh.
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
-/* Section group — wraps a labeled cluster of menu-it cards */
+/* Section group â€” wraps a labeled cluster of menu-it cards */
 .sec-group{margin:0 14px 24px}
 .sec-group-hd{display:flex;align-items:center;gap:10px;padding:0 4px;margin-bottom:10px}
 .sec-group-ic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;background:var(--surf2);border:1px solid var(--bord)}
@@ -304,30 +303,30 @@ body{background:var(--bg);color:var(--text)}
 .sec-group .menu-it .mi-txt h4{font-size:13px;font-weight:600;letter-spacing:-.1px}
 .sec-group .menu-it .mi-txt p{font-size:11px;color:var(--t2);margin-top:1px;line-height:1.35}
 
-/* Pill badges next to menu-it titles (PRO/BIZ/NEW) — refined sizing */
+/* Pill badges next to menu-it titles (PRO/BIZ/NEW) â€” refined sizing */
 .sec-group .menu-it h4 .pill{display:inline-flex;align-items:center;font-size:9px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;letter-spacing:.3px;vertical-align:middle;line-height:1}
 .pill-pro{background:rgba(245,166,35,.18);color:var(--acc)}
 .pill-biz{background:linear-gradient(135deg,#8B5CF6,#3B82F6);color:#fff}
 .pill-new{background:linear-gradient(135deg,#10B981,#059669);color:#fff}
 
-/* Desktop 2-column grid for menu items within sections (≥1024px viewport) */
+/* Desktop 2-column grid for menu items within sections (â‰¥1024px viewport) */
 @media (min-width: 1024px) {
   .sec-group-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .sec-group-grid .menu-it{margin-bottom:0}
 }
 
-/* Modernized Profile header — flatter, less gradient, more typography */
+/* Modernized Profile header â€” flatter, less gradient, more typography */
 .prof-hd-v2{display:flex;align-items:center;gap:14px;padding:20px 14px 16px;border-bottom:1px solid var(--bord)}
 .prof-hd-v2 .prof-pic{width:48px;height:48px;border-radius:14px;font-size:22px;background:linear-gradient(135deg,var(--acc),#FF8A00)}
 .prof-hd-v2 .prof-nm{font-size:17px;font-weight:800;letter-spacing:-.2px}
 .prof-hd-v2 .prof-shop{font-size:12px;color:var(--t2);margin-top:2px}
 .prof-hd-v2 .prof-badge{font-size:10px;padding:2px 8px;border-radius:6px;margin-top:6px}
 
-/* Storage card — flat surface, clean type */
+/* Storage card â€” flat surface, clean type */
 .storage-card{margin:0 14px 14px;padding:14px;background:var(--surf);border:1px solid var(--bord);border-radius:12px}
 .storage-card-hd{font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.7px;margin-bottom:8px}
 
-/* Logout block — give it some breathing room */
+/* Logout block â€” give it some breathing room */
 .logout-block{padding:8px 14px 0;margin-bottom:14px}
 
 /* Subtle section divider for the lower (App + Plan + Data + About) area */
@@ -375,9 +374,9 @@ body{background:var(--bg);color:var(--text)}
 @keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 
 
-/* ══ Desktop Sidebar Layout ══ */
+/* â•â• Desktop Sidebar Layout â•â• */
 /* ============================================================
-   SIDEBAR REDESIGN v2 — rolled out (approved on dashboard).
+   SIDEBAR REDESIGN v2 â€” rolled out (approved on dashboard).
    Modern app aesthetic: no native scrollbar, accent-bar active
    state, smooth hover, polished header/footer. Pure CSS; engine,
    DOM, mobile drawer, and any per-page #dsb position override are
@@ -424,32 +423,20 @@ body{background:var(--bg);color:var(--text)}
   padding:10px 13px;border-radius:11px;cursor:pointer;
   text-decoration:none;color:var(--t2);
   font-size:13.5px;font-weight:600;letter-spacing:-.1px;
-  transition:background .18s cubic-bezier(.4,0,.2,1),
-             color .18s cubic-bezier(.4,0,.2,1),
-             transform .15s cubic-bezier(.4,0,.2,1);
+  transition:background .16s ease,color .16s ease,transform .12s ease;
   white-space:nowrap;border:none;background:none;width:100%;
-  will-change:transform;
 }
 .dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
-.dsb-item:active{transform:scale(.97)}
-.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
+.dsb-item:active{transform:scale(.985)}
 .dsb-item.active{
   background: color-mix(in srgb, var(--acc) 14%, transparent);
-  color:var(--acc);
-}
-.dsb-item::before{
-  content:"";position:absolute;left:-10px;top:50%;
-  width:3px;height:62%;
-  transform:translateY(-50%) scaleY(0);
-  transform-origin:center;
-  background:var(--acc);border-radius:0 3px 3px 0;
-  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
-  opacity:0;
-  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+  color:var(--acc);font-weight:700;
 }
 .dsb-item.active::before{
-  transform:translateY(-50%) scaleY(1);
-  opacity:1;
+  content:"";position:absolute;left:-10px;top:50%;
+  width:3px;height:62%;transform:translateY(-50%);
+  background:var(--acc);border-radius:0 3px 3px 0;
+  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
 }
 .dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
 .dsb-item.fab-sb{
@@ -515,7 +502,7 @@ body{background:var(--bg);color:var(--text)}
   #toast-container{left:calc(220px + 50%)!important;transform:translateX(-50%)}
 }
 
-/* ══ Mobile Clarity Fixes ══ */
+/* â•â• Mobile Clarity Fixes â•â• */
 @media(max-width:480px){
   /* Larger base font */
   body{font-size:14px}
@@ -565,7 +552,7 @@ body{background:var(--bg);color:var(--text)}
 
 
 
-/* ══ PWA SCROLL SYSTEM ══ */
+/* â•â• PWA SCROLL SYSTEM â•â• */
 html,body{height:100%;overflow:hidden}
 #app{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 .sb{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;overscroll-behavior:contain}
@@ -575,7 +562,7 @@ html,body{height:100%;overflow:hidden}
   .bnav{display:none!important}
 }
 
-/* ── BATCH 1B-F-Scale: Mobile Drawer (full menu, slides in from right) ── */
+/* â”€â”€ BATCH 1B-F-Scale: Mobile Drawer (full menu, slides in from right) â”€â”€ */
 .bnav-overlay{
   position:fixed;inset:0;background:rgba(0,0,0,.5);
   opacity:0;pointer-events:none;transition:opacity .25s ease;
@@ -651,23 +638,23 @@ html,body{height:100%;overflow:hidden}
 
   <div class="topbar">
     <div class="tb-l">
-      <div class="back-btn" onclick="goTo('dashboard.html')">←</div>
+      <div class="back-btn" onclick="goTo('dashboard.html')">â†</div>
       <div class="tb-title">Settings & More</div>
     </div>
     <div class="tb-r">
-      <div class="ic-btn" onclick="toggleTheme()" id="theme-btn">☀️</div>
+      <div class="ic-btn" onclick="toggleTheme()" id="theme-btn">â˜€ï¸</div>
     </div>
   </div>
 
   <div class="sb">
 
-    <!-- Profile Header (v2 — Modern/SaaS, flatter, cleaner type) -->
+    <!-- Profile Header (v2 â€” Modern/SaaS, flatter, cleaner type) -->
     <div class="prof-hd prof-hd-v2">
-      <div class="prof-pic" id="prof-pic">👑</div>
+      <div class="prof-pic" id="prof-pic">ðŸ‘‘</div>
       <div>
         <div class="prof-nm" id="prof-nm"></div>
-        <div class="prof-shop" id="prof-shop">ShopBill Pro · TradeCrest Technologies</div>
-        <div class="prof-badge" id="prof-badge">👑 Admin</div>
+        <div class="prof-shop" id="prof-shop">ShopBill Pro Â· TradeCrest Technologies</div>
+        <div class="prof-badge" id="prof-badge">ðŸ‘‘ Admin</div>
       </div>
     </div>
 
@@ -679,231 +666,177 @@ html,body{height:100%;overflow:hidden}
     <!-- BATCH PSP-MVP: Your Shop Website (Public Profile) -->
     <div style="padding:14px 14px 0">
       <div style="background:linear-gradient(135deg,rgba(245,166,35,.08),rgba(255,107,53,.06));border:1.5px solid rgba(245,166,35,.3);border-radius:14px;padding:14px;position:relative">
-        
+        <div style="position:absolute;top:10px;right:10px;font-size:9px;font-weight:800;background:linear-gradient(135deg,#10B981,#059669);color:#fff;border-radius:6px;padding:3px 7px;letter-spacing:.4px">NEW</div>
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-          <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#F5A623,#FF6B35);display:flex;align-items:center;justify-content:center;font-size:18px">🌐</div>
+          <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#F5A623,#FF6B35);display:flex;align-items:center;justify-content:center;font-size:18px">ðŸŒ</div>
           <div style="flex:1;min-width:0">
-            <div style="font-size:13px;font-weight:800;color:var(--text)"><span class="lang-en">Your Shop Website</span><span class="lang-hi">आपकी शॉप वेबसाइट</span></div>
-            <div style="font-size:11px;color:var(--t2)"><span class="lang-en">Share your free profile page on WhatsApp &amp; Instagram</span><span class="lang-hi">अपना मुफ्त पेज WhatsApp और Instagram पर शेयर करें</span></div>
+            <div style="font-size:13px;font-weight:800;color:var(--text)"><span class="lang-en">Your Shop Website</span><span class="lang-hi">à¤†à¤ªà¤•à¥€ à¤¶à¥‰à¤ª à¤µà¥‡à¤¬à¤¸à¤¾à¤‡à¤Ÿ</span></div>
+            <div style="font-size:11px;color:var(--t2)"><span class="lang-en">Share your free profile page on WhatsApp &amp; Instagram</span><span class="lang-hi">à¤…à¤ªà¤¨à¤¾ à¤®à¥à¤«à¥à¤¤ à¤ªà¥‡à¤œ WhatsApp à¤”à¤° Instagram à¤ªà¤° à¤¶à¥‡à¤¯à¤° à¤•à¤°à¥‡à¤‚</span></div>
           </div>
         </div>
         <div id="psp-url-row" style="display:none;background:var(--surf2);border:1px solid var(--bord);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:11px;color:var(--text);word-break:break-all;font-family:monospace"></div>
-        <div id="psp-loading-row" style="background:var(--surf2);border:1px dashed var(--bord);border-radius:10px;padding:10px;margin-bottom:8px;font-size:11px;color:var(--t2);text-align:center"><span class="lang-en">Loading your shop URL…</span><span class="lang-hi">आपका URL लोड हो रहा है…</span></div>
+        <div id="psp-loading-row" style="background:var(--surf2);border:1px dashed var(--bord);border-radius:10px;padding:10px;margin-bottom:8px;font-size:11px;color:var(--t2);text-align:center"><span class="lang-en">Loading your shop URLâ€¦</span><span class="lang-hi">à¤†à¤ªà¤•à¤¾ URL à¤²à¥‹à¤¡ à¤¹à¥‹ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</span></div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
           <button onclick="pspPreview()" style="background:var(--surf2);border:1px solid var(--bord);border-radius:10px;padding:9px 6px;color:var(--text);font-weight:600;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px">
-            <span style="font-size:14px">👁️</span><span><span class="lang-en">Preview</span><span class="lang-hi">देखें</span></span>
+            <span style="font-size:14px">ðŸ‘ï¸</span><span><span class="lang-en">Preview</span><span class="lang-hi">à¤¦à¥‡à¤–à¥‡à¤‚</span></span>
           </button>
           <button onclick="pspCopy()" style="background:var(--surf2);border:1px solid var(--bord);border-radius:10px;padding:9px 6px;color:var(--text);font-weight:600;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px">
-            <span style="font-size:14px">📋</span><span><span class="lang-en">Copy URL</span><span class="lang-hi">कॉपी</span></span>
+            <span style="font-size:14px">ðŸ“‹</span><span><span class="lang-en">Copy URL</span><span class="lang-hi">à¤•à¥‰à¤ªà¥€</span></span>
           </button>
           <button onclick="pspShareWa()" style="background:#25D366;border:1px solid #25D366;border-radius:10px;padding:9px 6px;color:#fff;font-weight:700;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px">
-            <span style="font-size:14px">💬</span><span><span class="lang-en">Share</span><span class="lang-hi">शेयर</span></span>
+            <span style="font-size:14px">ðŸ’¬</span><span><span class="lang-en">Share</span><span class="lang-hi">à¤¶à¥‡à¤¯à¤°</span></span>
           </button>
         </div>
       </div>
     </div>
 
-    <!-- ═══════════════════════════════════════════════════════════════
-         Shop Management — restructured into 5 logical sub-sections
+    <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+         Shop Management â€” restructured into 5 logical sub-sections
          (Batch #4+5, 12 May 2026). Each sec-group becomes a 2-column
-         grid on desktop (≥1024px) via .sec-group-grid. All onclick
+         grid on desktop (â‰¥1024px) via .sec-group-grid. All onclick
          handlers + IDs preserved exactly; only the wrapping HTML changed.
-    ═══════════════════════════════════════════════════════════════════ -->
+    â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
     <div style="padding-top:14px">
 
-      <!-- ─── Shop & Catalog ─── -->
+      <!-- â”€â”€â”€ Shop & Catalog â”€â”€â”€ -->
       <div class="sec-group">
         <div class="sec-group-hd">
-          <div class="sec-group-ic">🏪</div>
-          <div class="sec-group-t"><span class="lang-en">Shop &amp; Catalog</span><span class="lang-hi">शॉप व कैटलॉग</span></div>
+          <div class="sec-group-ic">ðŸª</div>
+          <div class="sec-group-t"><span class="lang-en">Shop &amp; Catalog</span><span class="lang-hi">à¤¶à¥‰à¤ª à¤µ à¤•à¥ˆà¤Ÿà¤²à¥‰à¤—</span></div>
         </div>
         <div class="sec-group-grid">
           <div class="menu-it" onclick="openModal('shop-settings-modal')">
-            <div class="mi-ic" style="background:rgba(245,166,35,.15)">🏪</div>
+            <div class="mi-ic" style="background:rgba(245,166,35,.15)">ðŸª</div>
             <div class="mi-txt"><h4>Shop Details</h4><p>Name, address, GSTIN, UPI ID</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="openChangeShopType()">
-            <div class="mi-ic" style="background:rgba(168,85,247,.15)">🔄</div>
-            <div class="mi-txt"><h4>Business Type <span id="bt-current-pill" style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:8px;margin-left:6px;background:var(--surf2);color:var(--t2);vertical-align:middle">…</span></h4><p id="bt-subtitle">Tap to change shop category. Once per day.</p></div>
-            <span class="mi-arr">›</span>
+            <div class="mi-ic" style="background:rgba(168,85,247,.15)">ðŸ”„</div>
+            <div class="mi-txt"><h4>Business Type <span id="bt-current-pill" style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:8px;margin-left:6px;background:var(--surf2);color:var(--t2);vertical-align:middle">â€¦</span></h4><p id="bt-subtitle">Tap to change shop category. Once per day.</p></div>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="goTo('stock.html')">
-            <div class="mi-ic" style="background:rgba(34,211,238,.15)">📦</div>
+            <div class="mi-ic" style="background:rgba(34,211,238,.15)">ðŸ“¦</div>
             <div class="mi-txt"><h4>Inventory &amp; Stock</h4><p>Products, POS catalogue, stock levels</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="goTo('services.html')">
-            <div class="mi-ic" style="background:rgba(168,85,247,.15)">✨</div>
-            <div class="mi-txt"><h4>Service Catalog<span class="pill pill-pro">PRO</span></h4><p>Services, prices, durations · auto-shows on shop site</p></div>
-            <span class="mi-arr">›</span>
+            <div class="mi-ic" style="background:rgba(168,85,247,.15)">âœ¨</div>
+            <div class="mi-txt"><h4>Service Catalog<span class="pill pill-pro">PRO</span></h4><p>Services, prices, durations Â· auto-shows on shop site</p></div>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="goTo('pos-admin.html')">
-            <div class="mi-ic" style="background:rgba(251,146,60,.15)">🏷️</div>
+            <div class="mi-ic" style="background:rgba(251,146,60,.15)">ðŸ·ï¸</div>
             <div class="mi-txt"><h4>POS Admin Panel</h4><p>Products, categories, bulk import</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
         </div>
       </div>
 
-      <!-- ─── Daily Operations ─── -->
+      <!-- â”€â”€â”€ Daily Operations â”€â”€â”€ -->
       <div class="sec-group">
         <div class="sec-group-hd">
-          <div class="sec-group-ic">⚡</div>
-          <div class="sec-group-t"><span class="lang-en">Daily Operations</span><span class="lang-hi">दैनिक संचालन</span></div>
+          <div class="sec-group-ic">âš¡</div>
+          <div class="sec-group-t"><span class="lang-en">Daily Operations</span><span class="lang-hi">à¤¦à¥ˆà¤¨à¤¿à¤• à¤¸à¤‚à¤šà¤¾à¤²à¤¨</span></div>
         </div>
         <div class="sec-group-grid">
           <div class="menu-it" onclick="goTo('appointments.html')">
-            <div class="mi-ic" style="background:rgba(139,92,246,.15)">📅</div>
-            <div class="mi-txt"><h4>Appointments</h4><p>Online booking · staff schedules · time-slot management</p></div>
-            <span class="mi-arr">›</span>
+            <div class="mi-ic" style="background:rgba(139,92,246,.15)">ðŸ“…</div>
+            <div class="mi-txt"><h4>Appointments<span class="pill pill-biz">BIZ</span></h4><p>Online booking Â· staff schedules Â· time-slot management</p></div>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="goTo('cash-register.html')">
-            <div class="mi-ic" style="background:rgba(34,197,94,.15)">🏦</div>
+            <div class="mi-ic" style="background:rgba(34,197,94,.15)">ðŸ¦</div>
             <div class="mi-txt"><h4>Cash Register</h4><p>Daily opening &amp; closing balance</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="goTo('recurring.html')">
-            <div class="mi-ic" style="background:rgba(6,182,212,.15)">🔄</div>
+            <div class="mi-ic" style="background:rgba(6,182,212,.15)">ðŸ”„</div>
             <div class="mi-txt"><h4>Recurring Bills</h4><p>Auto-generate monthly / periodic bills</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="goTo('supplier.html')">
-            <div class="mi-ic" style="background:rgba(251,146,60,.15)">🏭</div>
+            <div class="mi-ic" style="background:rgba(251,146,60,.15)">ðŸ­</div>
             <div class="mi-txt"><h4>Supplier Book</h4><p>Vendors, payables, payment tracking</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
         </div>
       </div>
 
-      <!-- ─── Reservations & Table Blocking (BIZ — added v6) ─── -->
-      <div class="sec-group" id="reservations-settings">
-        <div class="sec-group-hd">
-          <div class="sec-group-ic">📅</div>
-          <div class="sec-group-t"><span class="lang-en">Reservations</span><span class="lang-hi">आरक्षण</span></div>
-          <div class="sec-group-sub"><span class="lang-en">Table block window &amp; no-show timing</span><span class="lang-hi">टेबल ब्लॉक विंडो</span></div>
-        </div>
-        <div class="menu-it" style="flex-direction:column;align-items:stretch;gap:12px">
-          <div style="display:flex;align-items:center;gap:10px">
-            <div class="mi-ic" style="background:rgba(245,166,35,.18)">⏰</div>
-            <div class="mi-txt" style="flex:1">
-              <h4><span class="lang-en">Block table BEFORE arrival</span><span class="lang-hi">पहले से ब्लॉक करें</span></h4>
-              <p><span class="lang-en">Reserve the table this many minutes BEFORE the expected arrival time.</span><span class="lang-hi">अपेक्षित समय से इतने मिनट पहले टेबल आरक्षित करें</span></p>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px">
-              <input type="number" id="rsv-block-before" min="0" max="240" value="15"
-                style="width:64px;padding:8px 10px;border-radius:8px;border:1px solid var(--bord);background:var(--surf);color:var(--text);font:600 14px var(--font-h);text-align:center">
-              <span style="font-size:12px;color:var(--t2)">min</span>
-            </div>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px">
-            <div class="mi-ic" style="background:rgba(99,102,241,.18)">🕐</div>
-            <div class="mi-txt" style="flex:1">
-              <h4><span class="lang-en">Block table AFTER arrival</span><span class="lang-hi">बाद तक ब्लॉक रखें</span></h4>
-              <p><span class="lang-en">Keep the table blocked this many minutes AFTER the expected arrival time.</span><span class="lang-hi">अपेक्षित समय के इतने मिनट बाद तक टेबल ब्लॉक रहे</span></p>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px">
-              <input type="number" id="rsv-block-after" min="0" max="480" value="120"
-                style="width:64px;padding:8px 10px;border-radius:8px;border:1px solid var(--bord);background:var(--surf);color:var(--text);font:600 14px var(--font-h);text-align:center">
-              <span style="font-size:12px;color:var(--t2)">min</span>
-            </div>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px">
-            <div class="mi-ic" style="background:rgba(239,68,68,.18)">🚫</div>
-            <div class="mi-txt" style="flex:1">
-              <h4><span class="lang-en">Auto no-show release</span><span class="lang-hi">ऑटो रिलीज (नो-शो)</span></h4>
-              <p><span class="lang-en">Auto-mark as no-show this many minutes after arrival. Set 0 to disable.</span><span class="lang-hi">समय के इतने मिनट बाद ऑटो नो-शो; 0 = बंद</span></p>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px">
-              <input type="number" id="rsv-no-show" min="0" max="240" value="30"
-                style="width:64px;padding:8px 10px;border-radius:8px;border:1px solid var(--bord);background:var(--surf);color:var(--text);font:600 14px var(--font-h);text-align:center">
-              <span style="font-size:12px;color:var(--t2)">min</span>
-            </div>
-          </div>
-          <div style="display:flex;gap:8px;margin-top:4px">
-            <button type="button" onclick="saveReservationSettings()"
-              style="flex:1;padding:12px;background:var(--acc);color:#fff;border:0;border-radius:10px;font:700 14px var(--font-h);cursor:pointer">
-              <span class="lang-en">Save</span><span class="lang-hi">सेव करें</span>
-            </button>
-          </div>
-          <div id="rsv-save-msg" style="font-size:12px;color:var(--t2);text-align:center;min-height:16px"></div>
-        </div>
-      </div>
-
-      <!-- ─── Customer-Facing (id="website" fixes broken sidebar anchor) ─── -->
+      <!-- â”€â”€â”€ Customer-Facing (id="website" fixes broken sidebar anchor) â”€â”€â”€ -->
       <div class="sec-group" id="website">
         <div class="sec-group-hd">
-          <div class="sec-group-ic">📲</div>
-          <div class="sec-group-t"><span class="lang-en">Customer-Facing</span><span class="lang-hi">ग्राहक के लिए</span></div>
+          <div class="sec-group-ic">ðŸ“²</div>
+          <div class="sec-group-t"><span class="lang-en">Customer-Facing</span><span class="lang-hi">à¤—à¥à¤°à¤¾à¤¹à¤• à¤•à¥‡ à¤²à¤¿à¤</span></div>
         </div>
         <div class="sec-group-grid">
           <div class="menu-it" onclick="openWebsiteContentModal()">
-            <div class="mi-ic" style="background:rgba(99,102,241,.15)">🌐</div>
+            <div class="mi-ic" style="background:rgba(99,102,241,.15)">ðŸŒ</div>
             <div class="mi-txt"><h4>Website Content<span class="pill pill-pro">PRO</span></h4><p>About text, gallery photos for your shop website</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="goTo('wa-center.html')">
-            <div class="mi-ic" style="background:rgba(37,211,102,.15)">📲</div>
+            <div class="mi-ic" style="background:rgba(37,211,102,.15)">ðŸ“²</div>
             <div class="mi-txt"><h4>WhatsApp Center</h4><p>Message templates, quick &amp; bulk send</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
         </div>
       </div>
 
-      <!-- ─── Reports &amp; Compliance ─── -->
+      <!-- â”€â”€â”€ Reports &amp; Compliance â”€â”€â”€ -->
       <div class="sec-group">
         <div class="sec-group-hd">
-          <div class="sec-group-ic">📊</div>
-          <div class="sec-group-t"><span class="lang-en">Reports &amp; Compliance</span><span class="lang-hi">रिपोर्ट व अनुपालन</span></div>
+          <div class="sec-group-ic">ðŸ“Š</div>
+          <div class="sec-group-t"><span class="lang-en">Reports &amp; Compliance</span><span class="lang-hi">à¤°à¤¿à¤ªà¥‹à¤°à¥à¤Ÿ à¤µ à¤…à¤¨à¥à¤ªà¤¾à¤²à¤¨</span></div>
         </div>
         <div class="sec-group-grid">
           <div class="menu-it" onclick="goTo('reports.html')">
-            <div class="mi-ic" style="background:rgba(62,240,138,.15)">📊</div>
+            <div class="mi-ic" style="background:rgba(62,240,138,.15)">ðŸ“Š</div>
             <div class="mi-txt"><h4>Reports &amp; Analytics</h4><p>Sales, P&amp;L, GST summary</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="goTo('reports.html?tab=gst')">
-            <div class="mi-ic" style="background:rgba(245,200,66,.15)">🏛️</div>
+            <div class="mi-ic" style="background:rgba(245,200,66,.15)">ðŸ›ï¸</div>
             <div class="mi-txt"><h4>GST Records</h4><p>GSTR-1, GSTR-3B summary</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
         </div>
       </div>
 
-      <!-- ─── Team &amp; Security ─── -->
+      <!-- â”€â”€â”€ Team &amp; Security â”€â”€â”€ -->
       <div class="sec-group">
         <div class="sec-group-hd">
-          <div class="sec-group-ic">🔒</div>
-          <div class="sec-group-t"><span class="lang-en">Team &amp; Security</span><span class="lang-hi">टीम व सुरक्षा</span></div>
+          <div class="sec-group-ic">ðŸ”’</div>
+          <div class="sec-group-t"><span class="lang-en">Team &amp; Security</span><span class="lang-hi">à¤Ÿà¥€à¤® à¤µ à¤¸à¥à¤°à¤•à¥à¤·à¤¾</span></div>
         </div>
         <div class="sec-group-grid">
           <div class="menu-it" onclick="openStaffGated()">
-            <div class="mi-ic" style="background:rgba(139,92,246,.15)">👥</div>
+            <div class="mi-ic" style="background:rgba(139,92,246,.15)">ðŸ‘¥</div>
             <div class="mi-txt"><h4>Staff &amp; Roles</h4><p>Add staff, set permissions</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="goTo('authorized-users.html')">
-            <div class="mi-ic" style="background:rgba(245,166,35,.15)">🔒</div>
-            <div class="mi-txt"><h4>Authorized Users</h4><p>Manager PINs · authorize void / cancel / refund</p></div>
-            <span class="mi-arr">›</span>
+            <div class="mi-ic" style="background:rgba(245,166,35,.15)">ðŸ”’</div>
+            <div class="mi-txt"><h4>Authorized Users</h4><p>Manager PINs Â· authorize void / cancel / refund</p></div>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="goTo('audit-log.html')">
-            <div class="mi-ic" style="background:rgba(99,102,241,.15)">📋</div>
-            <div class="mi-txt"><h4>Audit Log</h4><p>Who did what · when · why</p></div>
-            <span class="mi-arr">›</span>
+            <div class="mi-ic" style="background:rgba(99,102,241,.15)">ðŸ“‹</div>
+            <div class="mi-txt"><h4>Audit Log</h4><p>Who did what Â· when Â· why</p></div>
+            <span class="mi-arr">â€º</span>
           </div>
         </div>
       </div>
 
-      <!-- ─── App Preferences ─── -->
+      <!-- â”€â”€â”€ App Preferences â”€â”€â”€ -->
       <div class="sec-group">
         <div class="sec-group-hd">
-          <div class="sec-group-ic">⚙️</div>
-          <div class="sec-group-t"><span class="lang-en">App Preferences</span><span class="lang-hi">ऐप वरीयताएं</span></div>
+          <div class="sec-group-ic">âš™ï¸</div>
+          <div class="sec-group-t"><span class="lang-en">App Preferences</span><span class="lang-hi">à¤à¤ª à¤µà¤°à¥€à¤¯à¤¤à¤¾à¤à¤‚</span></div>
         </div>
         <div class="sec-group-grid">
           <div class="menu-it" onclick="toggleTheme()">
-            <div class="mi-ic" style="background:rgba(245,166,35,.15)">🌙</div>
+            <div class="mi-ic" style="background:rgba(245,166,35,.15)">ðŸŒ™</div>
             <div class="mi-txt"><h4>Dark / Light Mode</h4><p>Switch app theme</p></div>
             <label class="toggle-sw" onclick="event.stopPropagation()">
               <input type="checkbox" id="theme-chk" onchange="toggleTheme()">
@@ -911,40 +844,40 @@ html,body{height:100%;overflow:hidden}
             </label>
           </div>
           <div class="menu-it" onclick="openModal('lang-modal')">
-            <div class="mi-ic" style="background:rgba(251,146,60,.15)">🌐</div>
-            <div class="mi-txt"><h4>Language / भाषा</h4><p>English / हिंदी</p></div>
-            <span class="mi-arr">›</span>
+            <div class="mi-ic" style="background:rgba(251,146,60,.15)">ðŸŒ</div>
+            <div class="mi-txt"><h4>Language / à¤­à¤¾à¤·à¤¾</h4><p>English / à¤¹à¤¿à¤‚à¤¦à¥€</p></div>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="openModal('session-modal')">
-            <div class="mi-ic" style="background:rgba(239,68,68,.15)">🔒</div>
+            <div class="mi-ic" style="background:rgba(239,68,68,.15)">ðŸ”’</div>
             <div class="mi-txt"><h4>Auto Logout</h4><p id="session-timeout-lbl">Session timeout: 30 min</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
           <!-- 022D Link Wiring: Legacy Manager PIN modal redirected to authorized-users.html -->
           <!-- The pin-modal still exists in DOM for backwards-compat but should not be opened anymore. -->
           <div class="menu-it" onclick="goTo('authorized-users.html')">
-            <div class="mi-ic" style="background:rgba(239,68,68,.15)">🔐</div>
+            <div class="mi-ic" style="background:rgba(239,68,68,.15)">ðŸ”</div>
             <div class="mi-txt"><h4>Manager PIN</h4><p id="pin-status-lbl">Manage cloud PINs &amp; authorization</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="openModal('font-modal')">
-            <div class="mi-ic" style="background:rgba(251,146,60,.15)">🎨</div>
+            <div class="mi-ic" style="background:rgba(251,146,60,.15)">ðŸŽ¨</div>
             <div class="mi-txt"><h4>Font &amp; Display Style</h4><p>Number style, font size &amp; family</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
         </div>
       </div>
 
-      <!-- ─── Bill Save Behavior (Printer + Auto-Send merged) ─── -->
+      <!-- â”€â”€â”€ Bill Save Behavior (Printer + Auto-Send merged) â”€â”€â”€ -->
       <div class="sec-group">
         <div class="sec-group-hd">
-          <div class="sec-group-ic">🖨️</div>
-          <div class="sec-group-t"><span class="lang-en">Bill Save Behavior</span><span class="lang-hi">बिल सेव व्यवहार</span></div>
-          <div class="sec-group-sub"><span class="lang-en">Print &amp; auto-send</span><span class="lang-hi">प्रिंट व ऑटो-सेंड</span></div>
+          <div class="sec-group-ic">ðŸ–¨ï¸</div>
+          <div class="sec-group-t"><span class="lang-en">Bill Save Behavior</span><span class="lang-hi">à¤¬à¤¿à¤² à¤¸à¥‡à¤µ à¤µà¥à¤¯à¤µà¤¹à¤¾à¤°</span></div>
+          <div class="sec-group-sub"><span class="lang-en">Print &amp; auto-send</span><span class="lang-hi">à¤ªà¥à¤°à¤¿à¤‚à¤Ÿ à¤µ à¤‘à¤Ÿà¥‹-à¤¸à¥‡à¤‚à¤¡</span></div>
         </div>
         <div class="sec-group-grid">
           <div class="menu-it" onclick="togglePrinterEnabled()">
-            <div class="mi-ic" style="background:rgba(6,182,212,.15)">🖨️</div>
+            <div class="mi-ic" style="background:rgba(6,182,212,.15)">ðŸ–¨ï¸</div>
             <div class="mi-txt"><h4>Enable Printing</h4><p id="printer-enabled-lbl">Auto-print when saving bill</p></div>
             <label class="toggle-sw" onclick="event.stopPropagation()">
               <input type="checkbox" id="printer-enabled-chk" onchange="togglePrinterEnabled()">
@@ -952,7 +885,7 @@ html,body{height:100%;overflow:hidden}
             </label>
           </div>
           <div class="menu-it" onclick="toggleAutoSend('wa')">
-            <div class="mi-ic" style="background:rgba(37,211,102,.15)">💬</div>
+            <div class="mi-ic" style="background:rgba(37,211,102,.15)">ðŸ’¬</div>
             <div class="mi-txt"><h4>Auto-send WhatsApp</h4><p>Open WhatsApp with bill text after saving (POS &amp; Manual)</p></div>
             <label class="toggle-sw" onclick="event.stopPropagation()">
               <input type="checkbox" id="auto-wa-chk" onchange="toggleAutoSend('wa')">
@@ -960,7 +893,7 @@ html,body{height:100%;overflow:hidden}
             </label>
           </div>
           <div class="menu-it" onclick="toggleAutoSend('pdf')">
-            <div class="mi-ic" style="background:rgba(245,166,35,.15)">📎</div>
+            <div class="mi-ic" style="background:rgba(245,166,35,.15)">ðŸ“Ž</div>
             <div class="mi-txt"><h4>Auto-download PDF</h4><p>Generate &amp; download PDF bill on save (POS only)</p></div>
             <label class="toggle-sw" onclick="event.stopPropagation()">
               <input type="checkbox" id="auto-pdf-chk" onchange="toggleAutoSend('pdf')">
@@ -968,7 +901,7 @@ html,body{height:100%;overflow:hidden}
             </label>
           </div>
           <div class="menu-it" onclick="toggleAutoSend('print')">
-            <div class="mi-ic" style="background:rgba(6,182,212,.15)">🖨️</div>
+            <div class="mi-ic" style="background:rgba(6,182,212,.15)">ðŸ–¨ï¸</div>
             <div class="mi-txt"><h4>Auto-print</h4><p>Send bill to printer immediately after save (POS only)</p></div>
             <label class="toggle-sw" onclick="event.stopPropagation()">
               <input type="checkbox" id="auto-print-chk" onchange="toggleAutoSend('print')">
@@ -977,33 +910,33 @@ html,body{height:100%;overflow:hidden}
           </div>
         </div>
 
-        <!-- Printer Type Selection — full-width below the grid (only shows when printing enabled) -->
+        <!-- Printer Type Selection â€” full-width below the grid (only shows when printing enabled) -->
         <div id="printer-type-section" style="padding:12px 14px;display:none;margin-top:8px;background:var(--surf);border:1px solid var(--bord);border-radius:10px">
           <div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">Select Printer Type</div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px" id="printer-type-grid">
             <div class="printer-type-btn" data-type="58mm" onclick="setPrinterType('58mm',this)">
-              <div style="font-size:22px;margin-bottom:4px">🧾</div>
+              <div style="font-size:22px;margin-bottom:4px">ðŸ§¾</div>
               <div style="font-size:11px;font-weight:800;color:var(--text)">58mm</div>
               <div style="font-size:9px;color:var(--t2);margin-top:2px">Thermal</div>
             </div>
             <div class="printer-type-btn" data-type="80mm" onclick="setPrinterType('80mm',this)">
-              <div style="font-size:22px;margin-bottom:4px">🧾</div>
+              <div style="font-size:22px;margin-bottom:4px">ðŸ§¾</div>
               <div style="font-size:11px;font-weight:800;color:var(--text)">80mm</div>
               <div style="font-size:9px;color:var(--t2);margin-top:2px">Thermal</div>
             </div>
             <div class="printer-type-btn" data-type="a4" onclick="setPrinterType('a4',this)">
-              <div style="font-size:22px;margin-bottom:4px">📄</div>
+              <div style="font-size:22px;margin-bottom:4px">ðŸ“„</div>
               <div style="font-size:11px;font-weight:800;color:var(--text)">A4</div>
               <div style="font-size:9px;color:var(--t2);margin-top:2px">Standard</div>
             </div>
           </div>
           <div style="margin-top:10px;font-size:11px;color:var(--t2)">
-            💡 <span id="printer-tip-text">Billing page will show only one Print button matching your printer type.</span>
+            ðŸ’¡ <span id="printer-tip-text">Billing page will show only one Print button matching your printer type.</span>
           </div>
         </div>
 
         <div style="margin-top:10px;font-size:11px;color:var(--t2);background:var(--surf2);border-radius:10px;padding:9px 12px;border:1px solid var(--bord)">
-          💡 <span class="lang-en">Auto-send is skipped automatically if customer has no phone number saved.</span><span class="lang-hi">यदि ग्राहक का फ़ोन नंबर सेव नहीं है तो ऑटो-सेंड स्किप होगा।</span>
+          ðŸ’¡ <span class="lang-en">Auto-send is skipped automatically if customer has no phone number saved.</span><span class="lang-hi">à¤¯à¤¦à¤¿ à¤—à¥à¤°à¤¾à¤¹à¤• à¤•à¤¾ à¤«à¤¼à¥‹à¤¨ à¤¨à¤‚à¤¬à¤° à¤¸à¥‡à¤µ à¤¨à¤¹à¥€à¤‚ à¤¹à¥ˆ à¤¤à¥‹ à¤‘à¤Ÿà¥‹-à¤¸à¥‡à¤‚à¤¡ à¤¸à¥à¤•à¤¿à¤ª à¤¹à¥‹à¤—à¤¾à¥¤</span>
         </div>
       </div>
 
@@ -1011,19 +944,19 @@ html,body{height:100%;overflow:hidden}
       <!-- Visual divider before the lower utility section -->
       <div class="set-divider"></div>
 
-      <!-- ─── Your Plan (id="plan-section" PRESERVED for dashboard banner link) ─── -->
+      <!-- â”€â”€â”€ Your Plan (id="plan-section" PRESERVED for dashboard banner link) â”€â”€â”€ -->
       <div class="sec-group" id="plan-section">
         <div class="sec-group-hd">
-          <div class="sec-group-ic">💎</div>
-          <div class="sec-group-t"><span class="lang-en">Your Plan</span><span class="lang-hi">आपका प्लान</span></div>
+          <div class="sec-group-ic">ðŸ’Ž</div>
+          <div class="sec-group-t"><span class="lang-en">Your Plan</span><span class="lang-hi">à¤†à¤ªà¤•à¤¾ à¤ªà¥à¤²à¤¾à¤¨</span></div>
         </div>
-        <!-- id="upgrade" — anchor target for in-app "Upgrade" links -->
+        <!-- id="upgrade" â€” anchor target for in-app "Upgrade" links -->
         <div id="plan-card" style="margin:0;background:linear-gradient(135deg,rgba(245,166,35,.15),rgba(255,138,0,.1));border:1.5px solid rgba(245,166,35,.35);border-radius:16px;padding:18px 16px">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-            <div style="font-size:28px" id="plan-icon">⚡</div>
+            <div style="font-size:28px" id="plan-icon">âš¡</div>
             <div>
               <div style="font-family:var(--font-h);font-size:16px;font-weight:800" id="plan-name">Free Plan</div>
-              <div style="font-size:12px;color:var(--t2)" id="plan-status">Unlimited bills · Free forever</div>
+              <div style="font-size:12px;color:var(--t2)" id="plan-status">Unlimited bills Â· Free forever</div>
             </div>
             <div style="margin-left:auto">
               <span id="plan-badge" style="background:rgba(245,166,35,.2);color:var(--acc);border:1px solid rgba(245,166,35,.4);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:700">FREE</span>
@@ -1040,59 +973,59 @@ html,body{height:100%;overflow:hidden}
           </div>
           <!-- id="upgrade" anchor so settings.html#upgrade scrolls/highlights this button -->
           <button id="upgrade-btn" name="upgrade" onclick="openUpgradeModal()" style="width:100%;padding:12px;border-radius:12px;background:linear-gradient(135deg,#F5A623,#FF8A00);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer">
-            🚀 Upgrade to Pro — ₹99/month
+            ðŸš€ Upgrade to Pro â€” â‚¹99/month
           </button>
           <a id="upgrade" style="display:block;height:0;overflow:hidden" aria-hidden="true"></a>
         </div>
       </div>
 
-      <!-- ─── Data &amp; Cloud ─── -->
+      <!-- â”€â”€â”€ Data &amp; Cloud â”€â”€â”€ -->
       <div class="sec-group">
         <div class="sec-group-hd">
-          <div class="sec-group-ic">☁️</div>
-          <div class="sec-group-t"><span class="lang-en">Data &amp; Cloud</span><span class="lang-hi">डेटा व क्लाउड</span></div>
+          <div class="sec-group-ic">â˜ï¸</div>
+          <div class="sec-group-t"><span class="lang-en">Data &amp; Cloud</span><span class="lang-hi">à¤¡à¥‡à¤Ÿà¤¾ à¤µ à¤•à¥à¤²à¤¾à¤‰à¤¡</span></div>
         </div>
-        <!-- Storage Location card — flat, clean. Bug fixed: getStorageInfo now returns icon/label/sublabel/color. -->
+        <!-- Storage Location card â€” flat, clean. Bug fixed: getStorageInfo now returns icon/label/sublabel/color. -->
         <div class="storage-card" style="margin:0 0 8px">
-          <div class="storage-card-hd"><span class="lang-en">Data Storage Location</span><span class="lang-hi">डेटा संग्रहण</span></div>
+          <div class="storage-card-hd"><span class="lang-en">Data Storage Location</span><span class="lang-hi">à¤¡à¥‡à¤Ÿà¤¾ à¤¸à¤‚à¤—à¥à¤°à¤¹à¤£</span></div>
           <div id="storage-location-badge" style="margin-bottom:6px"></div>
           <div id="storage-location-detail" style="font-size:11px;color:var(--t2)"></div>
         </div>
         <div class="sec-group-grid">
           <div class="menu-it" onclick="openSyncModal()">
-            <div class="mi-ic" style="background:rgba(34,197,94,.15)">☁️</div>
-            <div class="mi-txt"><h4>Cloud Sync Status</h4><p>Supabase · Singapore region</p></div>
-            <div class="mi-badge on" id="sync-badge">🟢 Live</div>
+            <div class="mi-ic" style="background:rgba(34,197,94,.15)">â˜ï¸</div>
+            <div class="mi-txt"><h4>Cloud Sync Status</h4><p>Supabase Â· Singapore region</p></div>
+            <div class="mi-badge on" id="sync-badge">ðŸŸ¢ Live</div>
           </div>
           <div class="menu-it" onclick="exportAllData()">
-            <div class="mi-ic" style="background:rgba(62,240,138,.15)">💾</div>
+            <div class="mi-ic" style="background:rgba(62,240,138,.15)">ðŸ’¾</div>
             <div class="mi-txt"><h4>Backup Data</h4><p>Download all data as JSON file</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="importData()">
-            <div class="mi-ic" style="background:rgba(34,211,238,.15)">📂</div>
+            <div class="mi-ic" style="background:rgba(34,211,238,.15)">ðŸ“‚</div>
             <div class="mi-txt"><h4>Restore Data</h4><p>Restore from backup file</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
         </div>
       </div>
 
-      <!-- ─── About ─── -->
+      <!-- â”€â”€â”€ About â”€â”€â”€ -->
       <div class="sec-group">
         <div class="sec-group-hd">
-          <div class="sec-group-ic">ℹ️</div>
-          <div class="sec-group-t"><span class="lang-en">About</span><span class="lang-hi">जानकारी</span></div>
+          <div class="sec-group-ic">â„¹ï¸</div>
+          <div class="sec-group-t"><span class="lang-en">About</span><span class="lang-hi">à¤œà¤¾à¤¨à¤•à¤¾à¤°à¥€</span></div>
         </div>
         <div class="sec-group-grid">
           <div class="menu-it" onclick="sendFeedback()">
-            <div class="mi-ic" style="background:rgba(37,211,102,.15)">📲</div>
+            <div class="mi-ic" style="background:rgba(37,211,102,.15)">ðŸ“²</div>
             <div class="mi-txt"><h4>Send Feedback</h4><p>Share your suggestions via WhatsApp</p></div>
-            <span class="mi-arr">›</span>
+            <span class="mi-arr">â€º</span>
           </div>
           <div class="menu-it" onclick="openAboutModal()">
-            <div class="mi-ic" style="background:rgba(245,166,35,.15)">ℹ️</div>
-            <div class="mi-txt"><h4>About ShopBill Pro</h4><p>Version 1.0 · March 2026</p></div>
-            <span class="mi-arr">›</span>
+            <div class="mi-ic" style="background:rgba(245,166,35,.15)">â„¹ï¸</div>
+            <div class="mi-txt"><h4>About ShopBill Pro</h4><p>Version 1.0 Â· March 2026</p></div>
+            <span class="mi-arr">â€º</span>
           </div>
         </div>
       </div>
@@ -1100,15 +1033,15 @@ html,body{height:100%;overflow:hidden}
 
       <!-- Logout -->
       <div class="logout-block">
-        <button class="btn-danger" onclick="doLogout()">🚪 <span class="lang-en">Logout from ShopBill Pro</span><span class="lang-hi">शॉपबिल प्रो से लॉगआउट</span></button>
+        <button class="btn-danger" onclick="doLogout()">ðŸšª <span class="lang-en">Logout from ShopBill Pro</span><span class="lang-hi">à¤¶à¥‰à¤ªà¤¬à¤¿à¤² à¤ªà¥à¤°à¥‹ à¤¸à¥‡ à¤²à¥‰à¤—à¤†à¤‰à¤Ÿ</span></button>
       </div>
 
       <!-- Version footer -->
       <div class="version-footer">
         <div style="font-family:var(--font-h);font-size:14px;font-weight:700">ShopBill Pro</div>
-        <div style="font-size:11px;color:var(--t2);margin-top:3px">Version 1.0 · Cloud Edition · March 2026</div>
+        <div style="font-size:11px;color:var(--t2);margin-top:3px">Version 1.0 Â· Cloud Edition Â· March 2026</div>
         <div style="font-size:11px;color:var(--acc);margin-top:3px;font-weight:600">TradeCrest Technologies Pvt. Ltd.</div>
-        <div style="font-size:10px;color:var(--t3);margin-top:2px">© 2026 All Rights Reserved · 🇮🇳 Made in India</div>
+        <div style="font-size:10px;color:var(--t3);margin-top:2px">Â© 2026 All Rights Reserved Â· ðŸ‡®ðŸ‡³ Made in India</div>
       </div>
       <div class="spacer"></div>
     </div>
@@ -1127,7 +1060,7 @@ html,body{height:100%;overflow:hidden}
 <div class="overlay" id="shop-settings-modal">
   <div class="sheet">
     <div class="handle"></div>
-    <div class="sheet-title">🏪 Shop Details</div>
+    <div class="sheet-title">ðŸª Shop Details</div>
     <div class="ff"><label>Shop / Business Name *</label><input type="text" id="ss-name" placeholder="Your shop name"></div>
     <div class="ff"><label>Tagline / Description</label><input type="text" id="ss-tag" placeholder="e.g. Wholesale Grocery Supplier"></div>
     <div class="row2">
@@ -1151,7 +1084,7 @@ html,body{height:100%;overflow:hidden}
       <div class="ff"><label>Invoice Prefix</label><input type="text" id="ss-prefix" placeholder="INV" maxlength="6"></div>
       <div class="ff"><label>Invoice Start No.</label><input type="number" id="ss-counter" placeholder="1" min="1"></div>
     </div>
-    <button class="btn-pri" onclick="saveShopSettings()">✅ Save Shop Details</button>
+    <button class="btn-pri" onclick="saveShopSettings()">âœ… Save Shop Details</button>
     <button class="btn-sec" onclick="closeModal('shop-settings-modal')" style="margin-top:8px">Cancel</button>
     <div style="height:8px"></div>
   </div>
@@ -1161,16 +1094,16 @@ html,body{height:100%;overflow:hidden}
 <div class="overlay" id="lang-modal">
   <div class="sheet">
     <div class="handle"></div>
-    <div class="sheet-title">🌐 Language / भाषा</div>
+    <div class="sheet-title">ðŸŒ Language / à¤­à¤¾à¤·à¤¾</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
       <div class="pm-card on" id="lang-en-card" onclick="setLang('en',this)">
-        <div class="pm-card-ic">🇬🇧</div>
+        <div class="pm-card-ic">ðŸ‡¬ðŸ‡§</div>
         <div class="pm-card-t">English</div>
         <div class="pm-card-s">English language</div>
       </div>
       <div class="pm-card" id="lang-hi-card" onclick="setLang('hi',this)">
-        <div class="pm-card-ic">🇮🇳</div>
-        <div class="pm-card-t">हिंदी</div>
+        <div class="pm-card-ic">ðŸ‡®ðŸ‡³</div>
+        <div class="pm-card-t">à¤¹à¤¿à¤‚à¤¦à¥€</div>
         <div class="pm-card-s">Hindi language</div>
       </div>
     </div>
@@ -1183,34 +1116,34 @@ html,body{height:100%;overflow:hidden}
 <div class="overlay" id="website-content-modal">
   <div class="sheet" style="max-width:520px">
     <div class="handle"></div>
-    <div class="sheet-title">🌐 Website Content</div>
+    <div class="sheet-title">ðŸŒ Website Content</div>
     <div style="font-size:12px;color:var(--t2);margin-bottom:14px">
       <span class="lang-en">Customize what appears on your public shop page at <code id="wc-shop-url" style="color:var(--acc);font-size:11px"></code></span>
-      <span class="lang-hi">अपने शॉप पेज पर क्या दिखे, कस्टमाइज़ करें।</span>
+      <span class="lang-hi">à¤…à¤ªà¤¨à¥‡ à¤¶à¥‰à¤ª à¤ªà¥‡à¤œ à¤ªà¤° à¤•à¥à¤¯à¤¾ à¤¦à¤¿à¤–à¥‡, à¤•à¤¸à¥à¤Ÿà¤®à¤¾à¤‡à¤œà¤¼ à¤•à¤°à¥‡à¤‚à¥¤</span>
     </div>
 
     <!-- Plan-locked notice -->
     <div id="wc-locked-notice" style="display:none;background:rgba(245,166,35,.12);border:1px solid rgba(245,166,35,.3);border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px">
-      🔒 <strong>Pro feature.</strong> <span class="lang-en">Upgrade to Pro / Business to customize your shop website.</span><span class="lang-hi">Pro/Business में अपग्रेड करें।</span>
+      ðŸ”’ <strong>Pro feature.</strong> <span class="lang-en">Upgrade to Pro / Business to customize your shop website.</span><span class="lang-hi">Pro/Business à¤®à¥‡à¤‚ à¤…à¤ªà¤—à¥à¤°à¥‡à¤¡ à¤•à¤°à¥‡à¤‚à¥¤</span>
     </div>
 
     <div class="ff">
-      <label><span class="lang-en">About Us (paragraph)</span><span class="lang-hi">हमारे बारे में</span></label>
-      <textarea id="wc-about" rows="4" maxlength="800" placeholder="Tell visitors about your shop, history, what makes you special…" style="width:100%;padding:10px 12px;background:var(--surf);border:1px solid var(--bord);border-radius:10px;color:var(--text);font-size:14px;font-family:inherit;resize:vertical"></textarea>
+      <label><span class="lang-en">About Us (paragraph)</span><span class="lang-hi">à¤¹à¤®à¤¾à¤°à¥‡ à¤¬à¤¾à¤°à¥‡ à¤®à¥‡à¤‚</span></label>
+      <textarea id="wc-about" rows="4" maxlength="800" placeholder="Tell visitors about your shop, history, what makes you specialâ€¦" style="width:100%;padding:10px 12px;background:var(--surf);border:1px solid var(--bord);border-radius:10px;color:var(--text);font-size:14px;font-family:inherit;resize:vertical"></textarea>
       <div style="font-size:10px;color:var(--t2);margin-top:3px"><span id="wc-about-count">0</span> / 800</div>
     </div>
 
     <div class="ff">
-      <label><span class="lang-en">Gallery Image URLs (one per line, max 6)</span><span class="lang-hi">गैलरी छवि URLs (हर लाइन एक, अधिकतम 6)</span></label>
+      <label><span class="lang-en">Gallery Image URLs (one per line, max 6)</span><span class="lang-hi">à¤—à¥ˆà¤²à¤°à¥€ à¤›à¤µà¤¿ URLs (à¤¹à¤° à¤²à¤¾à¤‡à¤¨ à¤à¤•, à¤…à¤§à¤¿à¤•à¤¤à¤® 6)</span></label>
       <textarea id="wc-gallery" rows="5" placeholder="https://example.com/photo1.jpg&#10;https://example.com/photo2.jpg" style="width:100%;padding:10px 12px;background:var(--surf);border:1px solid var(--bord);border-radius:10px;color:var(--text);font-size:13px;font-family:monospace;resize:vertical"></textarea>
       <div style="font-size:10px;color:var(--t2);margin-top:3px">
-        💡 <span class="lang-en">Tip: Upload photos to Imgur / Google Photos / WhatsApp link, paste public URLs here.</span>
-        <span class="lang-hi">फोटो को Imgur / Google Photos पर अपलोड करें, public URL यहां पेस्ट करें।</span>
+        ðŸ’¡ <span class="lang-en">Tip: Upload photos to Imgur / Google Photos / WhatsApp link, paste public URLs here.</span>
+        <span class="lang-hi">à¤«à¥‹à¤Ÿà¥‹ à¤•à¥‹ Imgur / Google Photos à¤ªà¤° à¤…à¤ªà¤²à¥‹à¤¡ à¤•à¤°à¥‡à¤‚, public URL à¤¯à¤¹à¤¾à¤‚ à¤ªà¥‡à¤¸à¥à¤Ÿ à¤•à¤°à¥‡à¤‚à¥¤</span>
       </div>
     </div>
 
-    <button class="btn-pri" onclick="saveWebsiteContent()" id="wc-save-btn" style="width:100%;margin-bottom:8px">💾 Save Content</button>
-    <button class="btn-sec" onclick="window.open(document.getElementById('wc-shop-url').textContent.trim(),'_blank')" style="width:100%;margin-bottom:8px">👁️ Preview Live Page</button>
+    <button class="btn-pri" onclick="saveWebsiteContent()" id="wc-save-btn" style="width:100%;margin-bottom:8px">ðŸ’¾ Save Content</button>
+    <button class="btn-sec" onclick="window.open(document.getElementById('wc-shop-url').textContent.trim(),'_blank')" style="width:100%;margin-bottom:8px">ðŸ‘ï¸ Preview Live Page</button>
     <button class="btn-sec" onclick="closeModal('website-content-modal')" style="width:100%">Close</button>
     <div style="height:8px"></div>
   </div>
@@ -1220,13 +1153,13 @@ html,body{height:100%;overflow:hidden}
 <div class="overlay" id="session-modal">
   <div class="sheet">
     <div class="handle"></div>
-    <div class="sheet-title">🔒 Auto Logout Settings</div>
+    <div class="sheet-title">ðŸ”’ Auto Logout Settings</div>
     <div style="font-size:12px;color:var(--t2);margin-bottom:14px">App will auto logout after selected period of inactivity for security</div>
     <div class="pm-grid">
-      <div class="pm-card" id="sess-15"  onclick="setSessionTimeout(15,this)"><div class="pm-card-ic">⚡</div><div class="pm-card-t">15 min</div><div class="pm-card-s">High Security</div></div>
-      <div class="pm-card on" id="sess-30" onclick="setSessionTimeout(30,this)"><div class="pm-card-ic">🕐</div><div class="pm-card-t">30 min</div><div class="pm-card-s">Recommended</div></div>
-      <div class="pm-card" id="sess-60"  onclick="setSessionTimeout(60,this)"><div class="pm-card-ic">🕑</div><div class="pm-card-t">1 hour</div><div class="pm-card-s">Normal</div></div>
-      <div class="pm-card" id="sess-480" onclick="setSessionTimeout(480,this)"><div class="pm-card-ic">🌙</div><div class="pm-card-t">8 hours</div><div class="pm-card-s">Low Security</div></div>
+      <div class="pm-card" id="sess-15"  onclick="setSessionTimeout(15,this)"><div class="pm-card-ic">âš¡</div><div class="pm-card-t">15 min</div><div class="pm-card-s">High Security</div></div>
+      <div class="pm-card on" id="sess-30" onclick="setSessionTimeout(30,this)"><div class="pm-card-ic">ðŸ•</div><div class="pm-card-t">30 min</div><div class="pm-card-s">Recommended</div></div>
+      <div class="pm-card" id="sess-60"  onclick="setSessionTimeout(60,this)"><div class="pm-card-ic">ðŸ•‘</div><div class="pm-card-t">1 hour</div><div class="pm-card-s">Normal</div></div>
+      <div class="pm-card" id="sess-480" onclick="setSessionTimeout(480,this)"><div class="pm-card-ic">ðŸŒ™</div><div class="pm-card-t">8 hours</div><div class="pm-card-s">Low Security</div></div>
     </div>
     <button class="btn-sec" onclick="closeModal('session-modal')">Close</button>
     <div style="height:8px"></div>
@@ -1237,7 +1170,7 @@ html,body{height:100%;overflow:hidden}
 <div class="overlay" id="pin-modal">
   <div class="sheet">
     <div class="handle"></div>
-    <div class="sheet-title">🔐 Manager PIN Settings</div>
+    <div class="sheet-title">ðŸ” Manager PIN Settings</div>
     <div style="font-size:12px;color:var(--t2);margin-bottom:14px;line-height:1.6">
       Manager PIN is required for sensitive actions like <strong style="color:var(--acc2)">Void Bill</strong>, 
       <strong style="color:var(--acc2)">Delete Bill</strong>, <strong style="color:var(--acc2)">Void Item</strong>, 
@@ -1262,16 +1195,16 @@ html,body{height:100%;overflow:hidden}
           style="width:100%;padding:12px;border-radius:10px;border:1.5px solid var(--bord);background:var(--surf);color:var(--text);font-size:18px;text-align:center;letter-spacing:8px;outline:none;font-family:var(--font-h);-webkit-text-security:disc">
       </div>
       <div id="pin-change-error" style="font-size:11px;color:var(--acc2);margin-bottom:8px;min-height:16px"></div>
-      <button onclick="changeManagerPIN()" style="width:100%;padding:13px;border-radius:10px;background:linear-gradient(135deg,var(--acc),#FF8A00);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer">🔐 Update PIN</button>
+      <button onclick="changeManagerPIN()" style="width:100%;padding:13px;border-radius:10px;background:linear-gradient(135deg,var(--acc),#FF8A00);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer">ðŸ” Update PIN</button>
     </div>
 
     <div style="background:rgba(245,166,35,.06);border:1px solid rgba(245,166,35,.15);border-radius:10px;padding:12px;margin-bottom:14px">
-      <div style="font-size:11px;font-weight:700;color:var(--acc);margin-bottom:4px">⚠️ Important</div>
+      <div style="font-size:11px;font-weight:700;color:var(--acc);margin-bottom:4px">âš ï¸ Important</div>
       <div style="font-size:11px;color:var(--t2);line-height:1.6">
-        • Default PIN is <strong style="color:var(--text)">1234</strong> — change it immediately<br>
-        • Share PIN only with Managers/Owners<br>
-        • All void/delete actions are logged in audit trail<br>
-        • PIN protects against accidental or unauthorized changes
+        â€¢ Default PIN is <strong style="color:var(--text)">1234</strong> â€” change it immediately<br>
+        â€¢ Share PIN only with Managers/Owners<br>
+        â€¢ All void/delete actions are logged in audit trail<br>
+        â€¢ PIN protects against accidental or unauthorized changes
       </div>
     </div>
 
@@ -1284,13 +1217,13 @@ html,body{height:100%;overflow:hidden}
 <div class="overlay" id="font-modal">
   <div class="sheet">
     <div class="handle"></div>
-    <div class="sheet-title">🎨 Font & Display Style</div>
+    <div class="sheet-title">ðŸŽ¨ Font & Display Style</div>
     <div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Number / Digit Style</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px" id="digit-style-grid">
-      <div class="pm-card on" onclick="setDigitStyle('default',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700">₹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Default</div></div>
-      <div class="pm-card"    onclick="setDigitStyle('mono',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700;font-family:'Courier New',monospace">₹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Monospace</div></div>
-      <div class="pm-card"    onclick="setDigitStyle('rounded',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700;font-family:'DM Sans',sans-serif">₹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Rounded</div></div>
-      <div class="pm-card"    onclick="setDigitStyle('sharp',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:800;font-family:'Outfit',sans-serif;letter-spacing:1px">₹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Sharp Outfit</div></div>
+      <div class="pm-card on" onclick="setDigitStyle('default',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700">â‚¹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Default</div></div>
+      <div class="pm-card"    onclick="setDigitStyle('mono',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700;font-family:'Courier New',monospace">â‚¹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Monospace</div></div>
+      <div class="pm-card"    onclick="setDigitStyle('rounded',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700;font-family:'DM Sans',sans-serif">â‚¹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Rounded</div></div>
+      <div class="pm-card"    onclick="setDigitStyle('sharp',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:800;font-family:'Outfit',sans-serif;letter-spacing:1px">â‚¹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Sharp Outfit</div></div>
     </div>
     <div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Font Size</div>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
@@ -1301,9 +1234,9 @@ html,body{height:100%;overflow:hidden}
     </div>
     <div style="background:var(--surf2);border-radius:var(--rs);padding:12px;margin-bottom:14px">
       <div style="font-size:11px;color:var(--t2);margin-bottom:6px">Preview</div>
-      <div id="font-preview" style="font-size:15px;font-weight:700">₹4,672.25 — Today's Sales</div>
+      <div id="font-preview" style="font-size:15px;font-weight:700">â‚¹4,672.25 â€” Today's Sales</div>
     </div>
-    <button class="btn-pri" onclick="applyFontSettings()">✅ Apply Style</button>
+    <button class="btn-pri" onclick="applyFontSettings()">âœ… Apply Style</button>
     <button class="btn-sec" onclick="closeModal('font-modal')" style="margin-top:8px">Cancel</button>
     <div style="height:8px"></div>
   </div>
@@ -1313,49 +1246,49 @@ html,body{height:100%;overflow:hidden}
 <div class="overlay" id="sync-modal">
   <div class="sheet">
     <div class="handle"></div>
-    <div class="sheet-title">☁️ Cloud Sync Status</div>
+    <div class="sheet-title">â˜ï¸ Cloud Sync Status</div>
     <div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:var(--rs);padding:14px;margin-bottom:14px">
-      <div style="font-size:13px;font-weight:700;color:var(--acc3);margin-bottom:6px">✅ Supabase Connected</div>
-      <div style="font-size:11px;color:var(--t2);line-height:1.8">Project: <strong style="color:var(--text)">jfqeirfrkjdkqqixivru</strong><br>Region: <strong style="color:var(--text)">Singapore (ap-southeast-1)</strong><br>Status: <strong style="color:var(--acc3)">🟢 Active</strong><br>Security: <strong style="color:var(--text)">Row Level Security Enabled</strong></div>
+      <div style="font-size:13px;font-weight:700;color:var(--acc3);margin-bottom:6px">âœ… Supabase Connected</div>
+      <div style="font-size:11px;color:var(--t2);line-height:1.8">Project: <strong style="color:var(--text)">jfqeirfrkjdkqqixivru</strong><br>Region: <strong style="color:var(--text)">Singapore (ap-southeast-1)</strong><br>Status: <strong style="color:var(--acc3)">ðŸŸ¢ Active</strong><br>Security: <strong style="color:var(--text)">Row Level Security Enabled</strong></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px" id="sync-stats">
       <div style="background:var(--surf2);border-radius:var(--rs);padding:12px;text-align:center">
-        <div style="font-size:20px">👥</div><div style="font-family:var(--font-h);font-size:16px;font-weight:800;margin-top:4px" id="sync-custs">—</div><div style="font-size:10px;color:var(--t2)">Customers</div>
+        <div style="font-size:20px">ðŸ‘¥</div><div style="font-family:var(--font-h);font-size:16px;font-weight:800;margin-top:4px" id="sync-custs">â€”</div><div style="font-size:10px;color:var(--t2)">Customers</div>
       </div>
       <div style="background:var(--surf2);border-radius:var(--rs);padding:12px;text-align:center">
-        <div style="font-size:20px">🧾</div><div style="font-family:var(--font-h);font-size:16px;font-weight:800;margin-top:4px" id="sync-bills">—</div><div style="font-size:10px;color:var(--t2)">Bills</div>
+        <div style="font-size:20px">ðŸ§¾</div><div style="font-family:var(--font-h);font-size:16px;font-weight:800;margin-top:4px" id="sync-bills">â€”</div><div style="font-size:10px;color:var(--t2)">Bills</div>
       </div>
     </div>
-    <button class="btn-pri" onclick="forceSyncNow()">🔄 Sync Now</button>
+    <button class="btn-pri" onclick="forceSyncNow()">ðŸ”„ Sync Now</button>
     <button class="btn-sec" onclick="closeModal('sync-modal')" style="margin-top:8px">Close</button>
     <div style="height:8px"></div>
   </div>
 </div>
 
-<!-- Staff Modal — REMOVED (consolidated into team.html). openStaffGated() now redirects to team.html -->
+<!-- Staff Modal â€” REMOVED (consolidated into team.html). openStaffGated() now redirects to team.html -->
 
 
 <div id="toast-container"></div>
 <input type="file" id="import-file" accept=".json" style="display:none" onchange="processImport(this)">
 
 <script>
-// Supabase client loaded from supabase.js — _sb is available globally
+// Supabase client loaded from supabase.js â€” _sb is available globally
 
 let _shop=null,_shopId=null,_user=null;
 let _theme=localStorage.getItem('sbp_theme')||'dark';
-// FIX — Pre-paint profile fields from localStorage so user doesn't see "Loading..." flash
+// FIX â€” Pre-paint profile fields from localStorage so user doesn't see "Loading..." flash
 (function() {
   try {
     const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
     const isStaff = localStorage.getItem('sbp_is_staff') === '1';
     const role = localStorage.getItem('sbp_role') || (isStaff ? 'Cashier' : 'Admin');
     const name = (shop.owner_name) || localStorage.getItem('sbp_user_name') || 'User';
-    const roleIcons = {Admin:'👑',Owner:'🏪',Manager:'🎯',Cashier:'💰',Viewer:'👁️',Staff:'👤'};
+    const roleIcons = {Admin:'ðŸ‘‘',Owner:'ðŸª',Manager:'ðŸŽ¯',Cashier:'ðŸ’°',Viewer:'ðŸ‘ï¸',Staff:'ðŸ‘¤'};
     function _applyProfile(){
       const pn = document.getElementById('prof-nm'); if(pn && !pn.textContent.trim()) pn.textContent = name;
       const ps = document.getElementById('prof-shop'); if(ps && !ps.textContent.trim()) ps.textContent = shop.name || 'Your Shop';
-      const pp = document.getElementById('prof-pic'); if(pp && !pp.textContent.trim()) pp.textContent = roleIcons[role] || '👤';
-      const pb = document.getElementById('prof-badge'); if(pb && !pb.textContent.trim()) pb.textContent = (roleIcons[role]||'👤')+' '+role;
+      const pp = document.getElementById('prof-pic'); if(pp && !pp.textContent.trim()) pp.textContent = roleIcons[role] || 'ðŸ‘¤';
+      const pb = document.getElementById('prof-badge'); if(pb && !pb.textContent.trim()) pb.textContent = (roleIcons[role]||'ðŸ‘¤')+' '+role;
     }
     if(document.readyState === 'loading'){
       document.addEventListener('DOMContentLoaded', _applyProfile);
@@ -1376,7 +1309,7 @@ function _resetTimer(){clearTimeout(_actTimer);localStorage.setItem('sbp_last_ac
 
 function goTo(p){window.location.href=p}
 
-// Gated navigation — Business plan only pages
+// Gated navigation â€” Business plan only pages
 function gatedGoTo(page, featureName){
   const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   const plan=shop.plan||'free';
@@ -1394,7 +1327,7 @@ function gatedGoTo(page, featureName){
     const isHindi=(localStorage.getItem('sbp_lang')||'en')==='hi';
     modal.innerHTML=`
       <div style="background:var(--surf,#1C1C28);border-radius:20px;padding:28px 24px;max-width:340px;width:100%;text-align:center">
-        <div style="font-size:44px;margin-bottom:12px">🔒</div>
+        <div style="font-size:44px;margin-bottom:12px">ðŸ”’</div>
         <div style="font-family:'Outfit',sans-serif;font-size:18px;font-weight:800;margin-bottom:6px;color:var(--text,#F0EFF8)">${featureName}</div>
         <div style="font-size:11px;font-weight:700;background:linear-gradient(135deg,#F59E0B,#EF4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:12px;letter-spacing:.5px">BUSINESS PLAN FEATURE</div>
         <div style="font-size:13px;color:var(--t2,#8A8AA8);line-height:1.6;margin-bottom:20px">
@@ -1404,10 +1337,10 @@ function gatedGoTo(page, featureName){
         </div>
         <div style="display:flex;flex-direction:column;gap:8px">
           <button onclick="goTo('subscription.html')" style="padding:13px;border-radius:12px;background:linear-gradient(135deg,#F5A623,#FF8A00);border:none;color:#0A0E1A;font-family:'Outfit',sans-serif;font-size:14px;font-weight:800;cursor:pointer">
-            🚀 ${isHindi?'अपग्रेड करें — ₹199/month':'Upgrade to Business — ₹199/month'}
+            ðŸš€ ${isHindi?'à¤…à¤ªà¤—à¥à¤°à¥‡à¤¡ à¤•à¤°à¥‡à¤‚ â€” â‚¹199/month':'Upgrade to Business â€” â‚¹199/month'}
           </button>
           <button onclick="document.getElementById('biz-upgrade-modal').style.display='none'" style="padding:10px;border-radius:10px;border:1.5px solid var(--bord,#2A2A3A);background:transparent;color:var(--t2,#8A8AA8);font-family:'Outfit',sans-serif;font-size:12px;font-weight:700;cursor:pointer">
-            ${isHindi?'बाद में':'Maybe Later'}
+            ${isHindi?'à¤¬à¤¾à¤¦ à¤®à¥‡à¤‚':'Maybe Later'}
           </button>
         </div>
       </div>`;
@@ -1416,9 +1349,9 @@ function gatedGoTo(page, featureName){
   }
 }
 
-// ══════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // PRINTER SETTINGS
-// ══════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 function loadPrinterSettings(){
   const enabled=localStorage.getItem('sbp_printer_enabled')==='true';
   const type=localStorage.getItem('sbp_printer_type')||'a4';
@@ -1443,7 +1376,7 @@ function togglePrinterEnabled(){
   if(sec) sec.style.display=enabled?'block':'none';
   const type=localStorage.getItem('sbp_printer_type')||'a4';
   updatePrinterLbl(enabled,type);
-  toast(enabled?'🖨️ Printing enabled':'🖨️ Printing disabled','s');
+  toast(enabled?'ðŸ–¨ï¸ Printing enabled':'ðŸ–¨ï¸ Printing disabled','s');
 }
 
 function setPrinterType(type, el){
@@ -1453,13 +1386,13 @@ function setPrinterType(type, el){
   const enabled=localStorage.getItem('sbp_printer_enabled')==='true';
   updatePrinterLbl(enabled, type);
   const tips={
-    '58mm':'Billing page will show 🧾 58mm thermal print button only.',
-    '80mm':'Billing page will show 🧾 80mm thermal print button only.',
-    'a4':'Billing page will show 🖨️ A4 standard print button only.'
+    '58mm':'Billing page will show ðŸ§¾ 58mm thermal print button only.',
+    '80mm':'Billing page will show ðŸ§¾ 80mm thermal print button only.',
+    'a4':'Billing page will show ðŸ–¨ï¸ A4 standard print button only.'
   };
   const tipEl=document.getElementById('printer-tip-text');
   if(tipEl) tipEl.textContent=tips[type]||'';
-  toast('🖨️ Printer set to '+type.toUpperCase(),'s');
+  toast('ðŸ–¨ï¸ Printer set to '+type.toUpperCase(),'s');
 }
 
 function updatePrinterLbl(enabled, type){
@@ -1469,13 +1402,13 @@ function updatePrinterLbl(enabled, type){
   lbl.textContent=enabled?('Printer: '+(typeNames[type]||type)):'Tap to enable printing';
 }
 
-// ── Auto-Send on Bill Save preferences ──
+// â”€â”€ Auto-Send on Bill Save preferences â”€â”€
 function toggleAutoSend(key){
   const chk=document.getElementById('auto-'+key+'-chk');
   if(!chk) return;
   localStorage.setItem('sbp_auto_'+key, chk.checked?'1':'0');
   const labels={wa:'WhatsApp auto-send',pdf:'PDF auto-download',print:'Auto-print'};
-  toast((chk.checked?'✅ ':'⛔ ')+labels[key]+(chk.checked?' enabled':' disabled'),'s');
+  toast((chk.checked?'âœ… ':'â›” ')+labels[key]+(chk.checked?' enabled':' disabled'),'s');
 }
 function loadAutoSendSettings(){
   ['wa','pdf','print'].forEach(k=>{
@@ -1484,11 +1417,11 @@ function loadAutoSendSettings(){
   });
 }
 function toast(msg,type='',dur=3000){const c=document.getElementById('toast-container');const t=document.createElement('div');t.className='toast'+(type?' '+type:'');t.textContent=msg;c.appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transition='.2s';setTimeout(()=>t.remove(),220);},dur)}
-function toggleTheme(){_theme=_theme==='dark'?'light':'dark';localStorage.setItem('sbp_theme',_theme);document.documentElement.setAttribute('data-theme',_theme==='light'?'light':'');document.getElementById('theme-btn').textContent=_theme==='light'?'🌙':'☀️';document.getElementById('theme-chk').checked=_theme==='light'}
+function toggleTheme(){_theme=_theme==='dark'?'light':'dark';localStorage.setItem('sbp_theme',_theme);document.documentElement.setAttribute('data-theme',_theme==='light'?'light':'');document.getElementById('theme-btn').textContent=_theme==='light'?'ðŸŒ™':'â˜€ï¸';document.getElementById('theme-chk').checked=_theme==='light'}
 function openModal(id){const el=document.getElementById(id);if(id==='sync-modal')updateSyncStats();el.classList.add('open');el.style.display='flex';el.addEventListener('click',e=>{if(e.target===el)closeModal(id);},{once:true})}
 function closeModal(id){const el=document.getElementById(id);el.classList.remove('open');el.style.display='none'}
 
-// ── Website Content Editor (010_service_catalog) ──
+// â”€â”€ Website Content Editor (010_service_catalog) â”€â”€
 async function openWebsiteContentModal(){
   if(!_shop || !_shop.id){ toast('Shop not loaded','e'); return; }
 
@@ -1526,7 +1459,7 @@ async function openWebsiteContentModal(){
 
 async function saveWebsiteContent(){
   if(!_shop || !_shop.id) return;
-  if(typeof isPro === 'function' && !isPro()){ toast('🔒 Pro feature','e'); return; }
+  if(typeof isPro === 'function' && !isPro()){ toast('ðŸ”’ Pro feature','e'); return; }
 
   const aboutText = document.getElementById('wc-about').value.trim();
   const galleryRaw = document.getElementById('wc-gallery').value;
@@ -1538,7 +1471,7 @@ async function saveWebsiteContent(){
     .slice(0, 6);
 
   const btn = document.getElementById('wc-save-btn');
-  if(btn){ btn.disabled = true; btn.textContent = '⏳ Saving…'; }
+  if(btn){ btn.disabled = true; btn.textContent = 'â³ Savingâ€¦'; }
 
   try {
     // Use existing sbp_update_website_content RPC from 008_public_shop_page
@@ -1550,16 +1483,16 @@ async function saveWebsiteContent(){
     if (error) throw error;
     if (!data || !data.ok) throw new Error((data && data.error) || 'Save failed');
 
-    toast('✅ Website content updated','s');
-    if(btn){ btn.disabled = false; btn.textContent = '💾 Save Content'; }
+    toast('âœ… Website content updated','s');
+    if(btn){ btn.disabled = false; btn.textContent = 'ðŸ’¾ Save Content'; }
     closeModal('website-content-modal');
   } catch(e) {
-    if(btn){ btn.disabled = false; btn.textContent = '💾 Save Content'; }
-    toast('❌ ' + (e.message || 'Save failed'), 'e');
+    if(btn){ btn.disabled = false; btn.textContent = 'ðŸ’¾ Save Content'; }
+    toast('âŒ ' + (e.message || 'Save failed'), 'e');
   }
 }
 
-// ── Shop Settings ──
+// â”€â”€ Shop Settings â”€â”€
 function fillShopForm(){
   if(!_shop)return;
   const fields=['name','tag','owner','phone','wa','email','addr','city','pin','gstin','upi','prefix'];
@@ -1585,7 +1518,7 @@ async function saveShopSettings(){
     invoice_counter:parseInt(document.getElementById('ss-counter').value)||1
   };
 
-  const btn=event.target;btn.disabled=true;btn.textContent='⏳ Saving...';
+  const btn=event.target;btn.disabled=true;btn.textContent='â³ Saving...';
 
   try{
     if(navigator.onLine&&_shopId){
@@ -1597,23 +1530,23 @@ async function saveShopSettings(){
     // Update profile display
     document.getElementById('prof-nm').textContent=updates.owner_name||updates.name;
     document.getElementById('prof-shop').textContent=updates.name;
-    toast('✅ Shop details saved!','s');
-  }catch(err){toast('❌ '+err.message,'e')}finally{btn.disabled=false;btn.textContent='✅ Save Shop Details'}
+    toast('âœ… Shop details saved!','s');
+  }catch(err){toast('âŒ '+err.message,'e')}finally{btn.disabled=false;btn.textContent='âœ… Save Shop Details'}
 }
 
-// ── Language ──
+// â”€â”€ Language â”€â”€
 function setLang(lang,el){
   _lang=lang;
   localStorage.setItem('sbp_lang',lang);
   document.querySelectorAll('#lang-en-card,#lang-hi-card').forEach(c=>c.classList.remove('on'));
   el.classList.add('on');
-  toast(lang==='hi'?'🇮🇳 हिंदी चुनी गई':'🇬🇧 English selected');
+  toast(lang==='hi'?'ðŸ‡®ðŸ‡³ à¤¹à¤¿à¤‚à¤¦à¥€ à¤šà¥à¤¨à¥€ à¤—à¤ˆ':'ðŸ‡¬ðŸ‡§ English selected');
   closeModal('lang-modal');
   // Reload page to apply language across all text
   setTimeout(()=>{ window.location.reload(); }, 800);
 }
 
-// ── Session Timeout ──
+// â”€â”€ Session Timeout â”€â”€
 function setSessionTimeout(mins,el){
   _sessionTimeout=mins;
   localStorage.setItem('sbp_session_timeout',mins.toString());
@@ -1621,11 +1554,11 @@ function setSessionTimeout(mins,el){
   el.classList.add('on');
   document.getElementById('session-timeout-lbl').textContent='Session timeout: '+(mins>=60?(mins/60)+'hr':mins+'min');
   _resetTimer();
-  toast('✅ Session timeout: '+(mins>=60?(mins/60)+' hour':mins+' min'),'s');
+  toast('âœ… Session timeout: '+(mins>=60?(mins/60)+' hour':mins+' min'),'s');
   setTimeout(()=>closeModal('session-modal'),600);
 }
 
-// ── Manager PIN ──
+// â”€â”€ Manager PIN â”€â”€
 function changeManagerPIN(){
   const errEl=document.getElementById('pin-change-error');
   const current=document.getElementById('pin-current').value;
@@ -1636,23 +1569,23 @@ function changeManagerPIN(){
   errEl.textContent='';
 
   if(current!==storedPIN){
-    errEl.textContent='❌ Current PIN is wrong';
+    errEl.textContent='âŒ Current PIN is wrong';
     return;
   }
   if(!newPin||newPin.length<4){
-    errEl.textContent='❌ New PIN must be at least 4 digits';
+    errEl.textContent='âŒ New PIN must be at least 4 digits';
     return;
   }
   if(!/^\d+$/.test(newPin)){
-    errEl.textContent='❌ PIN must contain only numbers';
+    errEl.textContent='âŒ PIN must contain only numbers';
     return;
   }
   if(newPin!==confirm){
-    errEl.textContent='❌ New PIN and confirmation don\'t match';
+    errEl.textContent='âŒ New PIN and confirmation don\'t match';
     return;
   }
   if(newPin===storedPIN){
-    errEl.textContent='❌ New PIN must be different from current';
+    errEl.textContent='âŒ New PIN must be different from current';
     return;
   }
 
@@ -1660,7 +1593,7 @@ function changeManagerPIN(){
   document.getElementById('pin-current').value='';
   document.getElementById('pin-new').value='';
   document.getElementById('pin-confirm').value='';
-  toast('🔐 Manager PIN updated successfully!','s');
+  toast('ðŸ” Manager PIN updated successfully!','s');
 
   // Log audit
   const log=JSON.parse(localStorage.getItem('sbp_audit_log')||'[]');
@@ -1671,7 +1604,7 @@ function changeManagerPIN(){
   setTimeout(()=>closeModal('pin-modal'),600);
 }
 
-// ── Font Settings ──
+// â”€â”€ Font Settings â”€â”€
 let _curDigitStyle='default',_curFontSize=15;
 function setDigitStyle(style,el){
   _curDigitStyle=style;
@@ -1695,14 +1628,14 @@ function applyFontSettings(silent){
   localStorage.setItem('sbp_font_size',_curFontSize.toString());
   if(!silent){
     closeModal('font-modal');
-    toast('✅ Display style applied!','s');
+    toast('âœ… Display style applied!','s');
   }
 }
 function loadFontSettings(){
   const ds=localStorage.getItem('sbp_digit_style');
   const fs=localStorage.getItem('sbp_font_size');
   // The pre-body inline script already injected the <style> override.
-  // Just sync in-memory vars so the UI controls match — do NOT re-run applyFontSettings
+  // Just sync in-memory vars so the UI controls match â€” do NOT re-run applyFontSettings
   // (re-injecting the same style forces a reflow and causes a visible blink/jank).
   if(ds) _curDigitStyle=ds;
   if(fs) _curFontSize=parseInt(fs);
@@ -1710,7 +1643,7 @@ function loadFontSettings(){
   document.getElementById('font-size-lbl').textContent=_curFontSize+'px';
 }
 
-// ── Sync ──
+// â”€â”€ Sync â”€â”€
 function updateSyncStats(){
   const custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]').length;
   const bills=JSON.parse(localStorage.getItem('sbp_bills')||'[]').length;
@@ -1720,16 +1653,16 @@ function updateSyncStats(){
 
 async function forceSyncNow(){
   if(!navigator.onLine){toast('No internet connection','e');return}
-  toast('⏳ Syncing...','i');
+  toast('â³ Syncing...','i');
   try{
     const bills=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
     const custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
     const prods=JSON.parse(localStorage.getItem('sbp_products')||'[]');
-    toast('☁️ Cloud data up to date!','s');
-  }catch(err){toast('❌ Sync error: '+err.message,'e')}
+    toast('â˜ï¸ Cloud data up to date!','s');
+  }catch(err){toast('âŒ Sync error: '+err.message,'e')}
 }
 
-// ── Export/Import ──
+// â”€â”€ Export/Import â”€â”€
 function exportAllData(){
   const data={
     shop:JSON.parse(localStorage.getItem('sbp_shop')||'{}'),
@@ -1743,7 +1676,7 @@ function exportAllData(){
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='shopbillpro_backup_'+sbpToday()+'.json';a.click();
-  toast('💾 Data exported!','s');
+  toast('ðŸ’¾ Data exported!','s');
 }
 
 function importData(){document.getElementById('import-file').click()}
@@ -1759,14 +1692,14 @@ function processImport(input){
       if(data.products)localStorage.setItem('sbp_products',JSON.stringify(data.products));
       if(data.expenses)localStorage.setItem('sbp_expenses',JSON.stringify(data.expenses));
       if(data.shop)localStorage.setItem('sbp_shop',JSON.stringify(data.shop));
-      toast('✅ Data restored! Please refresh the app.','s',5000);
-    }catch(err){toast('❌ Invalid backup file','e')}
+      toast('âœ… Data restored! Please refresh the app.','s',5000);
+    }catch(err){toast('âŒ Invalid backup file','e')}
   };
   reader.readAsText(file);
   input.value='';
 }
 
-// ── Staff ──
+// â”€â”€ Staff â”€â”€
 function renderStaff(){
   const el=document.getElementById('staff-list');
   if(!_staffMembers.length){el.innerHTML='<div style="text-align:center;padding:20px;color:var(--t2);font-size:12px">No staff added yet.<br>Add staff to give them limited access.</div>';return}
@@ -1776,11 +1709,11 @@ function renderStaff(){
       <div style="width:36px;height:36px;border-radius:10px;background:${roles[s.role]||'var(--acc)'};color:#fff;font-family:var(--font-h);font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">${s.name[0].toUpperCase()}</div>
       <div style="flex:1;min-width:0">
         <div style="font-weight:700;font-size:13px">${s.name}</div>
-        <div style="font-size:11px;color:var(--t2);margin-top:1px">${s.email} · <span style="color:${roles[s.role]||'var(--acc)'};font-weight:700">${s.role}</span></div>
+        <div style="font-size:11px;color:var(--t2);margin-top:1px">${s.email} Â· <span style="color:${roles[s.role]||'var(--acc)'};font-weight:700">${s.role}</span></div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0">
         <div style="font-size:11px;padding:3px 8px;border-radius:20px;background:${s.active!==false?'rgba(16,185,129,.1)':'rgba(239,68,68,.1)'};color:${s.active!==false?'var(--acc3)':'var(--acc2)'};border:1px solid ${s.active!==false?'rgba(16,185,129,.2)':'rgba(239,68,68,.2)'};cursor:pointer" onclick="toggleStaff(${i})">${s.active!==false?'Active':'Inactive'}</div>
-        <div style="font-size:11px;padding:3px 8px;border-radius:20px;background:rgba(239,68,68,.1);color:var(--acc2);border:1px solid rgba(239,68,68,.2);cursor:pointer" onclick="removeStaff(${i})">🗑️</div>
+        <div style="font-size:11px;padding:3px 8px;border-radius:20px;background:rgba(239,68,68,.1);color:var(--acc2);border:1px solid rgba(239,68,68,.2);cursor:pointer" onclick="removeStaff(${i})">ðŸ—‘ï¸</div>
       </div>
     </div>`).join('');
 }
@@ -1813,26 +1746,26 @@ function addStaff(){
   if(phone){
     const num=phone.replace(/\D/g,'');
     if(num.length>=10){
-      const msg=`🧾 *ShopBill Pro — Staff Login*\n\nHello ${name}!\nYou have been added as *${role}*.\n\n📧 Login: ${email}\n🔑 Password: (as shared)\n\n🌐 Open: app.shopbillpro.in\n\n_ShopBill Pro · TradeCrest Technologies_`;
+      const msg=`ðŸ§¾ *ShopBill Pro â€” Staff Login*\n\nHello ${name}!\nYou have been added as *${role}*.\n\nðŸ“§ Login: ${email}\nðŸ”‘ Password: (as shared)\n\nðŸŒ Open: app.shopbillpro.in\n\n_ShopBill Pro Â· TradeCrest Technologies_`;
       window.open('https://wa.me/91'+String(num).replace(/\D/g,'').slice(-10)+'?text='+encodeURIComponent(msg),'_blank');
     }
   }
   closeModal('add-staff-modal');
   setTimeout(()=>openModal('staff-modal'),300);
-  toast('✅ '+name+' added as '+role,'s');
+  toast('âœ… '+name+' added as '+role,'s');
 }
 
-function toggleStaff(idx){_staffMembers[idx].active=!_staffMembers[idx].active;localStorage.setItem('sbp_staff',JSON.stringify(_staffMembers));renderStaff();toast(_staffMembers[idx].active?'✅ Staff activated':'🔒 Staff deactivated')}
-function removeStaff(idx){if(!confirm('Remove '+_staffMembers[idx].name+'?'))return;_staffMembers.splice(idx,1);localStorage.setItem('sbp_staff',JSON.stringify(_staffMembers));renderStaff();toast('🗑️ Staff removed')}
+function toggleStaff(idx){_staffMembers[idx].active=!_staffMembers[idx].active;localStorage.setItem('sbp_staff',JSON.stringify(_staffMembers));renderStaff();toast(_staffMembers[idx].active?'âœ… Staff activated':'ðŸ”’ Staff deactivated')}
+function removeStaff(idx){if(!confirm('Remove '+_staffMembers[idx].name+'?'))return;_staffMembers.splice(idx,1);localStorage.setItem('sbp_staff',JSON.stringify(_staffMembers));renderStaff();toast('ðŸ—‘ï¸ Staff removed')}
 
-// ── Feedback ──
+// â”€â”€ Feedback â”€â”€
 function sendFeedback(){
-  const msg=`Hello ShopBill Pro Team! 👋\n\nI have some feedback about the app:\n\n[Your feedback here]\n\nApp Version: 1.0\n_Sent from ShopBill Pro_`;
+  const msg=`Hello ShopBill Pro Team! ðŸ‘‹\n\nI have some feedback about the app:\n\n[Your feedback here]\n\nApp Version: 1.0\n_Sent from ShopBill Pro_`;
   window.open('https://wa.me/91'+('YOUR_SUPPORT_NUMBER').replace(/\D/g,'')+`?text=${encodeURIComponent(msg)}`,'_blank');
-  toast('📲 Opening WhatsApp...','s');
+  toast('ðŸ“² Opening WhatsApp...','s');
 }
 
-// ── Logout ──
+// â”€â”€ Logout â”€â”€
 async function doLogout(){
   if(!confirm('Logout from ShopBill Pro?\n\nYour data is synced to cloud and will be here when you log back in.'))return;
   await _sb.auth.signOut();
@@ -1840,9 +1773,9 @@ async function doLogout(){
   window.location.href='index.html';
 }
 
-// ── Init ──
+// â”€â”€ Init â”€â”€
 async function init(){
-  if(_theme==='light'){document.documentElement.setAttribute('data-theme','light');document.getElementById('theme-btn').textContent='🌙';document.getElementById('theme-chk').checked=true}
+  if(_theme==='light'){document.documentElement.setAttribute('data-theme','light');document.getElementById('theme-btn').textContent='ðŸŒ™';document.getElementById('theme-chk').checked=true}
   if(_lang==='hi'){document.getElementById('lang-en-card').classList.remove('on');document.getElementById('lang-hi-card').classList.add('on')}
 
   const{data:{session}}=await _sb.auth.getSession();
@@ -1854,9 +1787,9 @@ async function init(){
   _shopId=localStorage.getItem('sbp_shop_id');
   _shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
 
-  // ── FIX (BugBatch 16-May): robust shop-id recovery ───────────────
+  // â”€â”€ FIX (BugBatch 16-May): robust shop-id recovery â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Symptom this fixes: partial sbp_shop cache (has name, no id) +
-  // sbp_shop_id never written → Change Business Type failed with
+  // sbp_shop_id never written â†’ Change Business Type failed with
   // "Not logged in or no shop selected" and the website card stayed
   // stuck on "Loading your shop URL...". init() previously never
   // recovered the id (only refreshShopPlan did, and it isn't called
@@ -1879,14 +1812,14 @@ async function init(){
     } catch(e){ console.warn('[init] shop-id recovery failed:', e); }
   }
 
-  // ── FIX (16-May): self-heal a logged-in-but-shopless account ──────
+  // â”€â”€ FIX (16-May): self-heal a logged-in-but-shopless account â”€â”€â”€â”€â”€â”€
   // Root cause (separate from the recovery above): signup DEFERS shop
   // creation when email confirmation is on, or when the signup-time
   // insert fails. The user can still end up authenticated and inside
-  // the app with NO shops row at all — so the cloud fetch above finds
+  // the app with NO shops row at all â€” so the cloud fetch above finds
   // nothing and every shop-id resolver shows "Not logged in or no
   // shop selected" / "Loading your shop URL...". (This was previously
-  // masked by the cross-account data leak — before that fix a prior
+  // masked by the cross-account data leak â€” before that fix a prior
   // account's cached shop wrongly filled in here.)
   // We complete shop creation from the pending-shop buffer, falling
   // back to the signup metadata persisted on auth.users (which also
@@ -1900,7 +1833,7 @@ async function init(){
       if(hasIntent){
         // RLS-proof, idempotent server-side ensure (migration 070).
         const { data: es, error: esErr } = await _sb.rpc('sbp_ensure_shop', {
-          p_shop_name:  (pend && pend.name)       || meta.shop      || meta.name || 'My Shop',
+          p_shop_name:  (pend && pend.name)       || meta.shop      || null,
           p_owner_name: (pend && pend.owner_name) || meta.name       || null,
           p_phone:      (pend && pend.phone)      || meta.phone      || null,
           p_shop_type:  (pend && pend.shop_type)  || meta.shop_type  || null
@@ -1911,7 +1844,7 @@ async function init(){
           localStorage.setItem('sbp_shop', JSON.stringify(_shop));
           localStorage.setItem('sbp_shop_id', _shopId);
           localStorage.removeItem('sbp_pending_shop');
-          if(window.toast && es.created) toast('✅ Shop setup completed — reloading…', 's', 2500);
+          if(window.toast && es.created) toast('âœ… Shop setup completed â€” reloadingâ€¦', 's', 2500);
           // shop_type may have changed what the sidebar should show;
           // reload so the vertical sidebar renders correctly.
           if(es.created){ setTimeout(function(){ window.location.reload(); }, 1500); }
@@ -1925,20 +1858,20 @@ async function init(){
   window._shopId = _shopId || null;
   window.SBP = window.SBP || {};
   window.SBP.shopId = _shopId || null;
-  // ─────────────────────────────────────────────────────────────────
+  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   _resetTimer();
 
-  // Profile — show LOGGED-IN user, not shop owner
+  // Profile â€” show LOGGED-IN user, not shop owner
   const meta=_user.user_metadata||{};
   const isStaff=localStorage.getItem('sbp_is_staff')==='1';
   const name=meta.name||(isStaff?'Staff':_shop.owner_name)||'User';
   const role=localStorage.getItem('sbp_role')||(isStaff?'Cashier':'Admin');
-  const roleIcons={Admin:'👑',Owner:'🏪',Manager:'🎯',Cashier:'💰',Viewer:'👁️',Staff:'👤'};
-  document.getElementById('prof-pic').textContent=roleIcons[role]||'👤';
+  const roleIcons={Admin:'ðŸ‘‘',Owner:'ðŸª',Manager:'ðŸŽ¯',Cashier:'ðŸ’°',Viewer:'ðŸ‘ï¸',Staff:'ðŸ‘¤'};
+  document.getElementById('prof-pic').textContent=roleIcons[role]||'ðŸ‘¤';
   document.getElementById('prof-nm').textContent=name;
   document.getElementById('prof-shop').textContent=_shop.name||'Your Shop';
-  document.getElementById('prof-badge').textContent=(roleIcons[role]||'👤')+' '+role;
+  document.getElementById('prof-badge').textContent=(roleIcons[role]||'ðŸ‘¤')+' '+role;
 
   // Set session timeout display
   const timeouts={15:'sess-15',30:'sess-30',60:'sess-60',480:'sess-480'};
@@ -1953,10 +1886,10 @@ async function init(){
   // Fill shop form
   fillShopForm();
 
-  // Check online status — FIX use unified isPro() (handles business plan too)
-  if(!navigator.onLine){document.getElementById('sync-badge').textContent='🔴 Offline';document.getElementById('sync-badge').className='mi-badge off';}
-  else if(isPro()){document.getElementById('sync-badge').textContent='🟢 Live';document.getElementById('sync-badge').className='mi-badge on';}
-  else{document.getElementById('sync-badge').textContent='💾 Local';document.getElementById('sync-badge').className='mi-badge';}
+  // Check online status â€” FIX use unified isPro() (handles business plan too)
+  if(!navigator.onLine){document.getElementById('sync-badge').textContent='ðŸ”´ Offline';document.getElementById('sync-badge').className='mi-badge off';}
+  else if(isPro()){document.getElementById('sync-badge').textContent='ðŸŸ¢ Live';document.getElementById('sync-badge').className='mi-badge on';}
+  else{document.getElementById('sync-badge').textContent='ðŸ’¾ Local';document.getElementById('sync-badge').className='mi-badge';}
   
   // Load plan info
   loadPlanInfo();
@@ -1964,27 +1897,27 @@ async function init(){
 
 init();
 
-/* ══ Desktop Sidebar ══ */
+/* â•â• Desktop Sidebar â•â• */
 (function(){
   if(window.innerWidth<1024||window.SBPSidebar)return;/* BATCH 1B-C/F-Scale: bail if lib is loaded */
   var page=(window.location.pathname.split('/').pop()||'dashboard.html');
   var nav=[
-    {ic:'🏠',lb:'Dashboard',    url:'dashboard.html'},
-    {ic:'🧾',lb:'New Bill',     url:'billing.html',    fab:true},
-    {ic:'📋',lb:'Bills',        url:'bills.html'},
-    {ic:'👥',lb:'Customers',    url:'customers.html'},
-    {ic:'📦',lb:'Inventory',    url:'stock.html'},
-    {ic:'📊',lb:'Reports',      url:'reports.html'},
-    {ic:'🛒',lb:'POS Admin',    url:'pos-admin.html'},
-    {ic:'💬',lb:'WhatsApp',     url:'wa-center.html'},
-    {ic:'📢',lb:'Marketing',url:'marketing.html'},
-    {ic:'💰',lb:'Cash Register',url:'cash-register.html'},
-    {ic:'🚚',lb:'Suppliers',    url:'supplier.html'},
-    {ic:'🔄',lb:'Recurring',    url:'recurring.html'},
+    {ic:'ðŸ ',lb:'Dashboard',    url:'dashboard.html'},
+    {ic:'ðŸ§¾',lb:'New Bill',     url:'billing.html',    fab:true},
+    {ic:'ðŸ“‹',lb:'Bills',        url:'bills.html'},
+    {ic:'ðŸ‘¥',lb:'Customers',    url:'customers.html'},
+    {ic:'ðŸ“¦',lb:'Inventory',    url:'stock.html'},
+    {ic:'ðŸ“Š',lb:'Reports',      url:'reports.html'},
+    {ic:'ðŸ›’',lb:'POS Admin',    url:'pos-admin.html'},
+    {ic:'ðŸ’¬',lb:'WhatsApp',     url:'wa-center.html'},
+    {ic:'ðŸ“¢',lb:'Marketing',url:'marketing.html'},
+    {ic:'ðŸ’°',lb:'Cash Register',url:'cash-register.html'},
+    {ic:'ðŸšš',lb:'Suppliers',    url:'supplier.html'},
+    {ic:'ðŸ”„',lb:'Recurring',    url:'recurring.html'},
     // Hotel-polish: Bill Templates removed from sidebar nav (page kept on disk).
-    {ic:'👥',lb:'Team & Users', url:'team.html'},
-    {ic:'🚀',lb:'Plans & Pricing',url:'subscription.html'},
-    {ic:'⚙️',lb:'Settings',     url:'settings.html'},
+    {ic:'ðŸ‘¥',lb:'Team & Users', url:'team.html'},
+    {ic:'ðŸš€',lb:'Plans & Pricing',url:'subscription.html'},
+    {ic:'âš™ï¸',lb:'Settings',     url:'settings.html'},
   ];
   var sb=document.createElement('div');
   sb.id='dsb';
@@ -1995,15 +1928,15 @@ init();
       return '<a class="'+cls+'" href="'+n.url+'"><span class="dsb-ic">'+n.ic+'</span><span>'+n.lb+'</span></a>';
     }).join('')
     +'</div>'
-    +'<div class="dsb-footer"><button class="dsb-item" id="dsb-logout-btn"><span class="dsb-ic">🚪</span><span>Logout</span></button><div class="dsb-ver">ShopBill Pro v1.0</div></div>';
+    +'<div class="dsb-footer"><button class="dsb-item" id="dsb-logout-btn"><span class="dsb-ic">ðŸšª</span><span>Logout</span></button><div class="dsb-ver">ShopBill Pro v1.0</div></div>';
   document.body.prepend(sb);
 })();
 
-/* ══ Plan Display ══ */
+/* â•â• Plan Display â•â• */
 function loadPlanInfo() {
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
   let plan = (shop.plan || 'free').toLowerCase();
-  if(plan === 'enterprise') plan = 'business';  // FIX — normalize legacy name
+  if(plan === 'enterprise') plan = 'business';  // FIX â€” normalize legacy name
   const isProLocal = plan === 'pro' || plan === 'business';
   const isBizLocal = plan === 'business';
   const bills = JSON.parse(localStorage.getItem('sbp_bills') || '[]');
@@ -2012,10 +1945,10 @@ function loadPlanInfo() {
   const limit = 999999; // Unlimited
   const pct = Math.min(100, Math.round((count/limit)*100));
 
-  document.getElementById('plan-icon').textContent = isBizLocal?'🏭':plan==='pro'?'💎':'⚡';
+  document.getElementById('plan-icon').textContent = isBizLocal?'ðŸ­':plan==='pro'?'ðŸ’Ž':'âš¡';
   const planLabel = isBizLocal?'Business Plan':plan==='pro'?'Pro Plan':'Free Plan';
   document.getElementById('plan-name').textContent = planLabel;
-  const planStatus = isBizLocal?'Multi-user · Advanced insights · Priority support':plan==='pro'?'Cloud backup · Smart insights · No watermark':'Unlimited bills · Local storage · Free forever';
+  const planStatus = isBizLocal?'Multi-user Â· Advanced insights Â· Priority support':plan==='pro'?'Cloud backup Â· Smart insights Â· No watermark':'Unlimited bills Â· Local storage Â· Free forever';
   document.getElementById('plan-status').textContent = planStatus;
   document.getElementById('plan-badge').textContent = isBizLocal?'BUSINESS':plan==='pro'?'PRO':'FREE';
   document.getElementById('plan-badge').style.background = isProLocal ? 'rgba(16,185,129,.2)' : 'rgba(245,166,35,.2)';
@@ -2024,8 +1957,8 @@ function loadPlanInfo() {
   document.getElementById('bill-progress').style.width = '100%';
   document.getElementById('bill-progress').style.background = pct >= 90 ? 'linear-gradient(90deg,#EF4444,#F97316)' : 'linear-gradient(90deg,var(--acc),#FF8A00)';
   const btn = document.getElementById('upgrade-btn');
-  if (isBizLocal) { btn.textContent = '🏭 Business Plan Active'; btn.style.background = 'rgba(245,158,11,.1)'; btn.style.border = '1px solid rgba(245,158,11,.3)'; btn.style.color = '#F59E0B'; btn.onclick = null; }
-  else if (isProLocal) { btn.textContent = '✅ Pro Plan Active'; btn.style.background = 'rgba(16,185,129,.15)'; btn.style.border = '1px solid rgba(16,185,129,.3)'; btn.style.color = 'var(--acc3)'; btn.onclick = null; }
+  if (isBizLocal) { btn.textContent = 'ðŸ­ Business Plan Active'; btn.style.background = 'rgba(245,158,11,.1)'; btn.style.border = '1px solid rgba(245,158,11,.3)'; btn.style.color = '#F59E0B'; btn.onclick = null; }
+  else if (isProLocal) { btn.textContent = 'âœ… Pro Plan Active'; btn.style.background = 'rgba(16,185,129,.15)'; btn.style.border = '1px solid rgba(16,185,129,.3)'; btn.style.color = 'var(--acc3)'; btn.onclick = null; }
 }
 
 function openUpgradeModal() {
@@ -2040,43 +1973,43 @@ function openUpgradeModal() {
       <div style="background:var(--surf);border-radius:24px 24px 0 0;width:100%;max-width:520px;overflow:hidden">
         <!-- Header -->
         <div style="background:linear-gradient(135deg,#F5A623,#FF8A00,#D4890A);padding:28px 20px 24px;text-align:center;position:relative">
-          <button onclick="document.getElementById('upgrade-flow-modal').style.display='none'" style="position:absolute;top:14px;right:14px;background:rgba(255,255,255,.2);border:none;color:#fff;width:30px;height:30px;border-radius:50%;font-size:15px;cursor:pointer">✕</button>
-          <div style="font-size:42px;margin-bottom:10px">🚀</div>
+          <button onclick="document.getElementById('upgrade-flow-modal').style.display='none'" style="position:absolute;top:14px;right:14px;background:rgba(255,255,255,.2);border:none;color:#fff;width:30px;height:30px;border-radius:50%;font-size:15px;cursor:pointer">âœ•</button>
+          <div style="font-size:42px;margin-bottom:10px">ðŸš€</div>
           <div style="font-family:var(--font-h);font-size:21px;font-weight:900;color:#fff;margin-bottom:6px">
-            ${hi ? 'ShopBill Pro में अपग्रेड करें' : 'Upgrade to ShopBill Pro'}
+            ${hi ? 'ShopBill Pro à¤®à¥‡à¤‚ à¤…à¤ªà¤—à¥à¤°à¥‡à¤¡ à¤•à¤°à¥‡à¤‚' : 'Upgrade to ShopBill Pro'}
           </div>
           <div style="font-size:13px;color:rgba(255,255,255,.85)">
-            ${hi ? '₹99 से कम में अपना पूरा बिज़नेस संभालो' : 'Run your entire business for less than ₹99'}
+            ${hi ? 'â‚¹99 à¤¸à¥‡ à¤•à¤® à¤®à¥‡à¤‚ à¤…à¤ªà¤¨à¤¾ à¤ªà¥‚à¤°à¤¾ à¤¬à¤¿à¤œà¤¼à¤¨à¥‡à¤¸ à¤¸à¤‚à¤­à¤¾à¤²à¥‹' : 'Run your entire business for less than â‚¹99'}
           </div>
         </div>
         <!-- Free vs Pro comparison -->
         <div style="padding:16px 20px 8px">
           <div style="background:rgba(245,166,35,.08);border:1.5px solid rgba(245,166,35,.2);border-radius:14px;padding:14px;margin-bottom:14px">
             <div style="font-size:11px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px">
-              ${hi ? 'Pro प्लान में क्या मिलेगा' : 'What you get with Pro'}
+              ${hi ? 'Pro à¤ªà¥à¤²à¤¾à¤¨ à¤®à¥‡à¤‚ à¤•à¥à¤¯à¤¾ à¤®à¤¿à¤²à¥‡à¤—à¤¾' : 'What you get with Pro'}
             </div>
             <div style="display:flex;flex-direction:column;gap:8px">
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">🧾</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">GST Billing</div><div style="font-size:11px;color:var(--t2)">Tax invoices, UPI payments, thermal print</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">🛒</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">POS Mode</div><div style="font-size:11px;color:var(--t2)">Quick billing with barcode scanner</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">👥</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Customer CRM</div><div style="font-size:11px;color:var(--t2)">Profiles, credit ledger, outstanding tracker</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">📦</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Inventory Management</div><div style="font-size:11px;color:var(--t2)">Stock tracking, low stock alerts, history</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">📊</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Reports & Analytics</div><div style="font-size:11px;color:var(--t2)">Sales, GST summary, top customers</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">💬</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">WhatsApp Integration</div><div style="font-size:11px;color:var(--t2)">One-tap bill sharing & payment reminders</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">📱</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Works Offline</div><div style="font-size:11px;color:var(--t2)">PWA — install on any device, works offline</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ§¾</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">GST Billing</div><div style="font-size:11px;color:var(--t2)">Tax invoices, UPI payments, thermal print</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ›’</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">POS Mode</div><div style="font-size:11px;color:var(--t2)">Quick billing with barcode scanner</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ‘¥</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Customer CRM</div><div style="font-size:11px;color:var(--t2)">Profiles, credit ledger, outstanding tracker</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“¦</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Inventory Management</div><div style="font-size:11px;color:var(--t2)">Stock tracking, low stock alerts, history</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“Š</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Reports & Analytics</div><div style="font-size:11px;color:var(--t2)">Sales, GST summary, top customers</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ’¬</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">WhatsApp Integration</div><div style="font-size:11px;color:var(--t2)">One-tap bill sharing & payment reminders</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“±</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Works Offline</div><div style="font-size:11px;color:var(--t2)">PWA â€” install on any device, works offline</div></div></div>
         </div>
           </div>
           <!-- Price -->
           <div style="text-align:center;margin-bottom:14px">
-            <div style="font-family:var(--font-h);font-size:13px;color:var(--t2);margin-bottom:4px">${hi?'मासिक सदस्यता':'Monthly Subscription'}</div>
-            <div style="font-family:var(--font-h);font-size:38px;font-weight:900;color:var(--acc)">₹99<span style="font-size:14px;font-weight:500;color:var(--t2)">/month</span></div>
-            <div style="font-size:11px;color:var(--acc3);margin-top:2px">${hi?'एक पेमेंट रिकवरी से ₹99 वसूल — बाकी सब फायदा':'Recover one payment → ₹99 recovered. Rest is profit.'}</div>
-            <div style="font-size:10px;color:var(--t3);margin-top:4px">${hi?'कभी भी रद्द करें · कोई छुपा चार्ज नहीं':'Cancel anytime · No hidden charges'}</div>
+            <div style="font-family:var(--font-h);font-size:13px;color:var(--t2);margin-bottom:4px">${hi?'à¤®à¤¾à¤¸à¤¿à¤• à¤¸à¤¦à¤¸à¥à¤¯à¤¤à¤¾':'Monthly Subscription'}</div>
+            <div style="font-family:var(--font-h);font-size:38px;font-weight:900;color:var(--acc)">â‚¹99<span style="font-size:14px;font-weight:500;color:var(--t2)">/month</span></div>
+            <div style="font-size:11px;color:var(--acc3);margin-top:2px">${hi?'à¤à¤• à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿ à¤°à¤¿à¤•à¤µà¤°à¥€ à¤¸à¥‡ â‚¹99 à¤µà¤¸à¥‚à¤² â€” à¤¬à¤¾à¤•à¥€ à¤¸à¤¬ à¤«à¤¾à¤¯à¤¦à¤¾':'Recover one payment â†’ â‚¹99 recovered. Rest is profit.'}</div>
+            <div style="font-size:10px;color:var(--t3);margin-top:4px">${hi?'à¤•à¤­à¥€ à¤­à¥€ à¤°à¤¦à¥à¤¦ à¤•à¤°à¥‡à¤‚ Â· à¤•à¥‹à¤ˆ à¤›à¥à¤ªà¤¾ à¤šà¤¾à¤°à¥à¤œ à¤¨à¤¹à¥€à¤‚':'Cancel anytime Â· No hidden charges'}</div>
           </div>
           <button onclick="initiateUpgrade()" style="width:100%;padding:16px;border-radius:14px;background:linear-gradient(135deg,#F5A623,#FF8A00);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:16px;font-weight:800;cursor:pointer;margin-bottom:10px;letter-spacing:.3px">
-            🚀 ${hi?'₹99/माह में सब्सक्राइब करें':'Subscribe for ₹99/month'}
+            ðŸš€ ${hi?'â‚¹99/à¤®à¤¾à¤¹ à¤®à¥‡à¤‚ à¤¸à¤¬à¥à¤¸à¤•à¥à¤°à¤¾à¤‡à¤¬ à¤•à¤°à¥‡à¤‚':'Subscribe for â‚¹99/month'}
           </button>
           <button onclick="document.getElementById('upgrade-flow-modal').style.display='none'" style="width:100%;padding:12px;border-radius:14px;background:var(--surf2);border:1px solid var(--bord);color:var(--t2);font-size:14px;cursor:pointer;margin-bottom:16px">
-            ${hi?'बाद में देखूंगा':'Maybe Later'}
+            ${hi?'à¤¬à¤¾à¤¦ à¤®à¥‡à¤‚ à¤¦à¥‡à¤–à¥‚à¤‚à¤—à¤¾':'Maybe Later'}
           </button>
         </div>
       </div>`;
@@ -2086,7 +2019,7 @@ function openUpgradeModal() {
 }
 
 function initiateUpgrade() {
-  // UPI payment flow - open UPI deep link for ₹99
+  // UPI payment flow - open UPI deep link for â‚¹99
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
   const upiId = 'shopbillpro@upi'; // TradeCrest UPI ID
   const name = encodeURIComponent('ShopBill Pro');
@@ -2095,7 +2028,7 @@ function initiateUpgrade() {
   window.open(upiUrl, '_blank');
   toast('Complete payment via UPI, then contact us on WhatsApp to activate Pro!', 'i', 6000);
   setTimeout(() => {
-    const wa = 'https://wa.me/91XXXXXXXXXX?text=' + encodeURIComponent('Hi, I paid ₹99 for ShopBill Pro. Shop: ' + (shop.name||'') + ' Owner: ' + (shop.owner_name||''));
+    const wa = 'https://wa.me/91XXXXXXXXXX?text=' + encodeURIComponent('Hi, I paid â‚¹99 for ShopBill Pro. Shop: ' + (shop.name||'') + ' Owner: ' + (shop.owner_name||''));
     window.open(wa, '_blank');
   }, 2000);
 }
@@ -2109,7 +2042,7 @@ document.addEventListener('DOMContentLoaded', function(){
   });
 });
 
-/* ══ Razorpay Subscription ══ */
+/* â•â• Razorpay Subscription â•â• */
 function initiateUpgrade() {
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
 
@@ -2129,10 +2062,10 @@ function openRazorpayModal(shop) {
   const options = {
     key: 'rzp_live_XXXXXXXXXXXXXXXX', // Replace with your Razorpay key
     subscription_id: null, // Set after creating subscription via backend
-    amount: 9900, // ₹99 in paise (fallback for one-time)
+    amount: 9900, // â‚¹99 in paise (fallback for one-time)
     currency: 'INR',
     name: 'ShopBill Pro',
-    description: 'Pro Plan — Unlimited Bills',
+    description: 'Pro Plan â€” Unlimited Bills',
     image: '/icons/icon-192x192.png',
     prefill: {
       name: shop.owner_name || '',
@@ -2158,13 +2091,13 @@ function openRazorpayModal(shop) {
 
   const rzp = new Razorpay(options);
   rzp.on('payment.failed', function(response) {
-    toast('❌ Payment failed: ' + response.error.description, 'e', 5000);
+    toast('âŒ Payment failed: ' + response.error.description, 'e', 5000);
   });
   rzp.open();
 }
 
 async function onPaymentSuccess(response, shop) {
-  toast('✅ Payment received! Activating Pro...', 's', 3000);
+  toast('âœ… Payment received! Activating Pro...', 's', 3000);
   // Update local shop plan immediately (optimistic)
   const shopData = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
   shopData.plan = 'pro';
@@ -2185,7 +2118,7 @@ async function onPaymentSuccess(response, shop) {
 
   loadPlanInfo();
   document.getElementById('upgrade-flow-modal')?.remove();
-  setTimeout(() => toast('🎉 Welcome to ShopBill Pro! Enjoy unlimited billing.', 's', 5000), 500);
+  setTimeout(() => toast('ðŸŽ‰ Welcome to ShopBill Pro! Enjoy unlimited billing.', 's', 5000), 500);
 }
 
 function fallbackUPIUpgrade(shop) {
@@ -2196,14 +2129,14 @@ function fallbackUPIUpgrade(shop) {
   window.open(upiUrl, '_blank');
   setTimeout(() => {
     const msg = encodeURIComponent(
-      'Hi! I paid ₹99 for ShopBill Pro.\n' +
+      'Hi! I paid â‚¹99 for ShopBill Pro.\n' +
       'Shop: ' + (shop.name || '') + '\n' +
       'Owner: ' + (shop.owner_name || '') + '\n' +
-      'Please activate my Pro plan. 🙏'
+      'Please activate my Pro plan. ðŸ™'
     );
     window.open('https://wa.me/919999999999?text=' + msg, '_blank');
   }, 2000);
-  toast('Complete ₹99 UPI payment, then confirm on WhatsApp to activate Pro!', 'i', 8000);
+  toast('Complete â‚¹99 UPI payment, then confirm on WhatsApp to activate Pro!', 'i', 8000);
 }
 
 function openAboutModal() {
@@ -2225,18 +2158,18 @@ function openSyncModal() {
   if(!online){
     if(statusEl){statusEl.style.background='rgba(245,158,11,.1)';statusEl.style.borderColor='rgba(245,158,11,.3)';}
     if(titleEl) titleEl.style.color='#F59E0B';
-    if(titleEl) titleEl.textContent='🔴 Offline';
+    if(titleEl) titleEl.textContent='ðŸ”´ Offline';
     if(subEl) subEl.textContent='No internet connection';
   } else if(pro){
     if(statusEl){statusEl.style.background='rgba(16,185,129,.1)';statusEl.style.borderColor='rgba(16,185,129,.3)';}
     if(titleEl) titleEl.style.color='#10B981';
-    if(titleEl) titleEl.textContent='☁️ Cloud Active';
+    if(titleEl) titleEl.textContent='â˜ï¸ Cloud Active';
     if(subEl) subEl.textContent='Your data is safely backed up';
   } else {
     if(statusEl){statusEl.style.background='rgba(245,166,35,.08)';statusEl.style.borderColor='rgba(245,166,35,.2)';}
     if(titleEl) titleEl.style.color='var(--acc)';
-    if(titleEl) titleEl.textContent='📱 Local Storage';
-    if(subEl) subEl.textContent='Data saved on this device · Upgrade to Pro for cloud backup';
+    if(titleEl) titleEl.textContent='ðŸ“± Local Storage';
+    if(subEl) subEl.textContent='Data saved on this device Â· Upgrade to Pro for cloud backup';
   }
   openModal('sync-modal');
 }
@@ -2253,7 +2186,7 @@ function _openSyncModal_orig() {
   openModal('sync-modal');
 }
 
-/* ══ Smart Upgrade Triggers ══ */
+/* â•â• Smart Upgrade Triggers â•â• */
 function checkUpgradeTrigger(event) {
   const shop = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   const isPro = (shop.plan||'free') === 'pro';
@@ -2268,15 +2201,15 @@ function checkUpgradeTrigger(event) {
   if (event === 'bill_saved' && monthBills === 10) {
     setTimeout(()=>{
       if(window.openUpgradeModal) openUpgradeModal();
-      else if(confirm(hi?'आपने इस महीने 10 बिल बना लिए! 🎉\nCloud backup और unlimited features के लिए Pro में अपग्रेड करें?':'You\'ve created 10 bills this month! 🎉\nUpgrade to Pro for cloud backup & unlimited features?'))
+      else if(confirm(hi?'à¤†à¤ªà¤¨à¥‡ à¤‡à¤¸ à¤®à¤¹à¥€à¤¨à¥‡ 10 à¤¬à¤¿à¤² à¤¬à¤¨à¤¾ à¤²à¤¿à¤! ðŸŽ‰\nCloud backup à¤”à¤° unlimited features à¤•à¥‡ à¤²à¤¿à¤ Pro à¤®à¥‡à¤‚ à¤…à¤ªà¤—à¥à¤°à¥‡à¤¡ à¤•à¤°à¥‡à¤‚?':'You\'ve created 10 bills this month! ðŸŽ‰\nUpgrade to Pro for cloud backup & unlimited features?'))
         window.location.href='settings.html#upgrade';
     }, 1500);
   }
   // Trigger 2: When trying to send payment reminder
   if (event === 'reminder_attempt') {
     const msg = hi
-      ? '📲 WhatsApp रिमाइंडर Pro फीचर है\n₹99/माह में अपग्रेड करें और एक क्लिक में पेमेंट रिमाइंडर भेजें!'
-      : '📲 WhatsApp reminders are a Pro feature\nUpgrade for ₹99/month and recover dues in 1 tap!';
+      ? 'ðŸ“² WhatsApp à¤°à¤¿à¤®à¤¾à¤‡à¤‚à¤¡à¤° Pro à¤«à¥€à¤šà¤° à¤¹à¥ˆ\nâ‚¹99/à¤®à¤¾à¤¹ à¤®à¥‡à¤‚ à¤…à¤ªà¤—à¥à¤°à¥‡à¤¡ à¤•à¤°à¥‡à¤‚ à¤”à¤° à¤à¤• à¤•à¥à¤²à¤¿à¤• à¤®à¥‡à¤‚ à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿ à¤°à¤¿à¤®à¤¾à¤‡à¤‚à¤¡à¤° à¤­à¥‡à¤œà¥‡à¤‚!'
+      : 'ðŸ“² WhatsApp reminders are a Pro feature\nUpgrade for â‚¹99/month and recover dues in 1 tap!';
     if(window.openUpgradeModal) openUpgradeModal();
     else toast(msg, 'i', 5000);
   }
@@ -2304,27 +2237,12 @@ function updateStorageBadge() {
   // Update sync badge in menu
   const sb = document.getElementById('sync-badge');
   if (sb) {
-    if (!navigator.onLine) { sb.textContent='🔴 Offline'; sb.className='mi-badge off'; }
-    else if (info.isPro) { sb.textContent='🟢 Live'; sb.className='mi-badge on'; }
-    else { sb.textContent='💾 Local'; sb.className='mi-badge'; }
+    if (!navigator.onLine) { sb.textContent='ðŸ”´ Offline'; sb.className='mi-badge off'; }
+    else if (info.isPro) { sb.textContent='ðŸŸ¢ Live'; sb.className='mi-badge on'; }
+    else { sb.textContent='ðŸ’¾ Local'; sb.className='mi-badge'; }
   }
 }
 document.addEventListener('DOMContentLoaded', updateStorageBadge);
-// ── Vertical gating: hide options that don't apply to this shop's macro ──
-// Single source of truth = SBPSidebar.macroFor() (lib/sidebar-engine.js).
-function applyVerticalGating(){
-  try{
-    var macro = (window.SBPSidebar && typeof SBPSidebar.macroFor==='function')
-                  ? SBPSidebar.macroFor() : 'retail';
-    // Reservations (table block before/after, no-show) = food + hospitality only.
-    var resv = document.getElementById('reservations-settings');
-    if(resv){
-      var showResv = (macro==='food' || macro==='hospitality');
-      resv.style.display = showResv ? '' : 'none';
-    }
-  }catch(e){ console.warn('verticalGating:', e); }
-}
-document.addEventListener('DOMContentLoaded', applyVerticalGating);
 document.addEventListener('DOMContentLoaded', loadPrinterSettings);
 document.addEventListener('DOMContentLoaded', loadAutoSendSettings);
 
@@ -2349,7 +2267,7 @@ window.addEventListener('sbp_plan_updated', function(e) {
   if (typeof updatePlanUI === 'function') updatePlanUI();
 });
 
-/* ══ Developer Mode ══ */
+/* â•â• Developer Mode â•â• */
 function initDevMode() {
   const devEmails = ['sars0558@gmail.com']; // Add your email here
   _sb.auth.getUser().then(({data:{user}}) => {
@@ -2381,7 +2299,7 @@ function devSetPlan(plan) {
   updateDevButtons();
   loadPlanInfo();
   updateStorageBadge();
-  toast('🔧 Plan switched to ' + plan.toUpperCase(), 'i');
+  toast('ðŸ”§ Plan switched to ' + plan.toUpperCase(), 'i');
   // Also update in Supabase
   if(navigator.onLine && _shopId) {
     _sb.from('shops').update({plan}).eq('id',_shopId).then(()=>{}).catch(()=>{});
@@ -2389,18 +2307,18 @@ function devSetPlan(plan) {
 }
 </script>
 
-<!-- ══ About Modal ══ -->
+<!-- â•â• About Modal â•â• -->
 <div class="overlay" id="about-modal">
   <div class="sheet" style="padding:0;overflow:hidden;border-radius:24px 24px 0 0;max-height:92dvh;overflow-y:auto">
 
     <!-- Header Banner -->
     <div style="background:linear-gradient(135deg,#F5A623 0%,#FF8A00 50%,#D4890A 100%);padding:32px 24px 28px;text-align:center;position:relative">
-      <div style="width:72px;height:72px;background:rgba(255,255,255,.15);border-radius:20px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:38px;border:2px solid rgba(255,255,255,.25)">🧾</div>
+      <div style="width:72px;height:72px;background:rgba(255,255,255,.15);border-radius:20px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:38px;border:2px solid rgba(255,255,255,.25)">ðŸ§¾</div>
       <div style="font-family:var(--font-h);font-size:24px;font-weight:900;color:#fff;margin-bottom:4px">ShopBill Pro</div>
       <div style="font-size:13px;color:rgba(255,255,255,.8);margin-bottom:6px">Smart Billing for Every Shop</div>
-      <div style="display:inline-block;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);border-radius:20px;padding:4px 14px;font-size:11px;font-weight:700;color:#fff">v1.0 · March 2026</div>
+      <div style="display:inline-block;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);border-radius:20px;padding:4px 14px;font-size:11px;font-weight:700;color:#fff">v1.0 Â· March 2026</div>
       <!-- Close -->
-      <button onclick="closeModal('about-modal')" style="position:absolute;top:14px;right:14px;background:rgba(255,255,255,.2);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:16px;cursor:pointer">✕</button>
+      <button onclick="closeModal('about-modal')" style="position:absolute;top:14px;right:14px;background:rgba(255,255,255,.2);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:16px;cursor:pointer">âœ•</button>
     </div>
 
     <!-- Body -->
@@ -2411,21 +2329,21 @@ function devSetPlan(plan) {
         <div style="font-family:var(--font-h);font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px">Company</div>
         <div style="display:flex;flex-direction:column;gap:8px">
           <div style="display:flex;gap:10px;align-items:center">
-            <span style="font-size:18px">🏢</span>
+            <span style="font-size:18px">ðŸ¢</span>
             <div>
               <div style="font-size:13px;font-weight:700;color:var(--text)">TradeCrest Technologies Pvt. Ltd.</div>
-              <div style="font-size:11px;color:var(--t2)">Registered in India · CIN pending</div>
+              <div style="font-size:11px;color:var(--t2)">Registered in India Â· CIN pending</div>
             </div>
           </div>
           <div style="display:flex;gap:10px;align-items:center">
-            <span style="font-size:18px">🌐</span>
+            <span style="font-size:18px">ðŸŒ</span>
             <div>
               <div style="font-size:13px;font-weight:700;color:var(--acc)">shopbillpro.in</div>
               <div style="font-size:11px;color:var(--t2)">app.shopbillpro.in</div>
             </div>
           </div>
           <div style="display:flex;gap:10px;align-items:center">
-            <span style="font-size:18px">🇮🇳</span>
+            <span style="font-size:18px">ðŸ‡®ðŸ‡³</span>
             <div>
               <div style="font-size:13px;font-weight:700;color:var(--text)">Made in India</div>
               <div style="font-size:11px;color:var(--t2)">Built for Indian shop owners</div>
@@ -2462,13 +2380,13 @@ function devSetPlan(plan) {
         <div style="font-family:var(--font-h);font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px">What's Included</div>
         <div style="display:flex;flex-direction:column;gap:7px">
           <div style="display:flex;flex-direction:column;gap:8px">
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">🧾</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">GST Billing</div><div style="font-size:11px;color:var(--t2)">Tax invoices, UPI payments, thermal print</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">🛒</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">POS Mode</div><div style="font-size:11px;color:var(--t2)">Quick billing with barcode scanner</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">👥</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Customer CRM</div><div style="font-size:11px;color:var(--t2)">Profiles, credit ledger, outstanding tracker</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">📦</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Inventory Management</div><div style="font-size:11px;color:var(--t2)">Stock tracking, low stock alerts, history</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">📊</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Reports & Analytics</div><div style="font-size:11px;color:var(--t2)">Sales, GST summary, top customers</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">💬</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">WhatsApp Integration</div><div style="font-size:11px;color:var(--t2)">One-tap bill sharing & payment reminders</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">📱</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Works Offline</div><div style="font-size:11px;color:var(--t2)">PWA — install on any device, works offline</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ§¾</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">GST Billing</div><div style="font-size:11px;color:var(--t2)">Tax invoices, UPI payments, thermal print</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ›’</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">POS Mode</div><div style="font-size:11px;color:var(--t2)">Quick billing with barcode scanner</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ‘¥</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Customer CRM</div><div style="font-size:11px;color:var(--t2)">Profiles, credit ledger, outstanding tracker</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“¦</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Inventory Management</div><div style="font-size:11px;color:var(--t2)">Stock tracking, low stock alerts, history</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“Š</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Reports & Analytics</div><div style="font-size:11px;color:var(--t2)">Sales, GST summary, top customers</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ’¬</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">WhatsApp Integration</div><div style="font-size:11px;color:var(--t2)">One-tap bill sharing & payment reminders</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“±</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Works Offline</div><div style="font-size:11px;color:var(--t2)">PWA â€” install on any device, works offline</div></div></div>
         </div>}
         </div>
       </div>
@@ -2476,13 +2394,13 @@ function devSetPlan(plan) {
       <!-- Legal -->
       <div style="text-align:center;padding:10px 0 20px">
         <div style="font-size:11px;color:var(--t3);line-height:1.7">
-          © 2026 TradeCrest Technologies Pvt. Ltd.<br>
-          All rights reserved · GST Billing Software<br>
-          <span style="color:var(--acc)">Made with ❤️ in India</span>
+          Â© 2026 TradeCrest Technologies Pvt. Ltd.<br>
+          All rights reserved Â· GST Billing Software<br>
+          <span style="color:var(--acc)">Made with â¤ï¸ in India</span>
         </div>
         <div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
-          <button onclick="window.open('https://shopbillpro.in','_blank')" style="flex:1;max-width:140px;padding:10px;border-radius:10px;background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.3);color:var(--acc);font-size:12px;font-weight:700;cursor:pointer">🌐 Website</button>
-          <button onclick="sendFeedback()" style="flex:1;max-width:140px;padding:10px;border-radius:10px;background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.3);color:var(--acc3);font-size:12px;font-weight:700;cursor:pointer">💬 Feedback</button>
+          <button onclick="window.open('https://shopbillpro.in','_blank')" style="flex:1;max-width:140px;padding:10px;border-radius:10px;background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.3);color:var(--acc);font-size:12px;font-weight:700;cursor:pointer">ðŸŒ Website</button>
+          <button onclick="sendFeedback()" style="flex:1;max-width:140px;padding:10px;border-radius:10px;background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.3);color:var(--acc3);font-size:12px;font-weight:700;cursor:pointer">ðŸ’¬ Feedback</button>
         </div>
       </div>
 
@@ -2493,7 +2411,7 @@ function devSetPlan(plan) {
 <script>
 (function(){
   if (!window.SBPSidebar || typeof window.SBPSidebar.render !== 'function') {
-    console.warn('[1B-C/F-Scale] SBPSidebar lib not loaded — sidebar will not render');
+    console.warn('[1B-C/F-Scale] SBPSidebar lib not loaded â€” sidebar will not render');
     return;
   }
   function renderForViewport() {
@@ -2533,73 +2451,10 @@ function devSetPlan(plan) {
 // Hardcoded so the URL shown to owners is always brand-correct,
 // regardless of which Vercel deployment domain settings.html was loaded from.
 // To migrate to root domain (shopbillpro.in/s/...) per Master Plan A-04,
-// just change this constant — no other code changes needed.
+// just change this constant â€” no other code changes needed.
 const PUBLIC_SHOP_BASE_URL = 'https://app.shopbillpro.in';
 
 let _pspSlug = null;
-
-// ── v6: Reservations & Table Blocking settings ──────────────────
-async function loadReservationSettings(){
-  if (!window._sb) return;
-  try {
-    const { data, error } = await window._sb.rpc('sbp_get_reservation_settings');
-    if (error || !data || !data.ok) return;
-    const before = document.getElementById('rsv-block-before');
-    const after  = document.getElementById('rsv-block-after');
-    const noShow = document.getElementById('rsv-no-show');
-    if (before) before.value = (data.reservation_block_before_min ?? 15);
-    if (after)  after.value  = (data.reservation_block_after_min ?? 120);
-    if (noShow) noShow.value = (data.reservation_no_show_min ?? 30);
-  } catch (e) {
-    console.warn('[reservation-settings] load failed:', e);
-  }
-}
-
-async function saveReservationSettings(){
-  const msgEl = document.getElementById('rsv-save-msg');
-  if (!window._sb){
-    if (msgEl){ msgEl.textContent = 'Not signed in'; msgEl.style.color = '#ef4444'; }
-    return;
-  }
-  const before = parseInt(document.getElementById('rsv-block-before').value, 10);
-  const after  = parseInt(document.getElementById('rsv-block-after').value, 10);
-  const noShow = parseInt(document.getElementById('rsv-no-show').value, 10);
-
-  if (isNaN(before) || isNaN(after) || isNaN(noShow)){
-    if (msgEl){ msgEl.textContent = 'Please enter valid numbers'; msgEl.style.color = '#ef4444'; }
-    return;
-  }
-
-  if (msgEl){ msgEl.textContent = 'Saving...'; msgEl.style.color = 'var(--t2)'; }
-
-  try {
-    const { data, error } = await window._sb.rpc('sbp_update_reservation_settings', {
-      p_block_before_min: before,
-      p_block_after_min:  after,
-      p_no_show_min:      noShow
-    });
-    if (error){
-      if (msgEl){ msgEl.textContent = 'Save failed: ' + error.message; msgEl.style.color = '#ef4444'; }
-      return;
-    }
-    if (!data || !data.ok){
-      const reason = (data && data.error) || 'unknown';
-      if (msgEl){ msgEl.textContent = 'Save failed: ' + reason; msgEl.style.color = '#ef4444'; }
-      return;
-    }
-    if (msgEl){
-      msgEl.textContent = '✓ Saved';
-      msgEl.style.color = '#10B981';
-      setTimeout(function(){ if (msgEl) msgEl.textContent = ''; }, 3000);
-    }
-  } catch (e){
-    if (msgEl){ msgEl.textContent = 'Save error: ' + (e.message || e); msgEl.style.color = '#ef4444'; }
-  }
-}
-
-// Load reservation settings on page boot
-setTimeout(loadReservationSettings, 600);
-
 
 async function pspLoadSlug() {
   if (!window._sb) return;
@@ -2615,39 +2470,39 @@ async function pspLoadSlug() {
       if (urlRow) { urlRow.textContent = url; urlRow.style.display = 'block'; }
       if (loadingRow) loadingRow.style.display = 'none';
     } else if (error) {
-      // Migration not deployed yet, or no row — show placeholder
+      // Migration not deployed yet, or no row â€” show placeholder
       const loadingRow = document.getElementById('psp-loading-row');
-      if (loadingRow) loadingRow.innerHTML = '<span class="lang-en">Save shop details once to activate your page</span><span class="lang-hi">पेज शुरू करने के लिए शॉप विवरण सेव करें</span>';
+      if (loadingRow) loadingRow.innerHTML = '<span class="lang-en">Save shop details once to activate your page</span><span class="lang-hi">à¤ªà¥‡à¤œ à¤¶à¥à¤°à¥‚ à¤•à¤°à¤¨à¥‡ à¤•à¥‡ à¤²à¤¿à¤ à¤¶à¥‰à¤ª à¤µà¤¿à¤µà¤°à¤£ à¤¸à¥‡à¤µ à¤•à¤°à¥‡à¤‚</span>';
     }
   } catch (e) {
     console.warn('[PSP] slug load error:', e);
     const loadingRow = document.getElementById('psp-loading-row');
-    if (loadingRow) loadingRow.innerHTML = '<span class="lang-en">Page setup pending — save shop details to activate</span><span class="lang-hi">पेज सेटअप पेंडिंग — शॉप विवरण सेव करें</span>';
+    if (loadingRow) loadingRow.innerHTML = '<span class="lang-en">Page setup pending â€” save shop details to activate</span><span class="lang-hi">à¤ªà¥‡à¤œ à¤¸à¥‡à¤Ÿà¤…à¤ª à¤ªà¥‡à¤‚à¤¡à¤¿à¤‚à¤— â€” à¤¶à¥‰à¤ª à¤µà¤¿à¤µà¤°à¤£ à¤¸à¥‡à¤µ à¤•à¤°à¥‡à¤‚</span>';
   }
 }
 
 function pspPreview() {
-  if (!_pspSlug) { toast('⏳ Save shop details first', 'i'); return; }
+  if (!_pspSlug) { toast('â³ Save shop details first', 'i'); return; }
   window.open(PUBLIC_SHOP_BASE_URL + '/s/' + _pspSlug, '_blank');
 }
 
 function pspCopy() {
-  if (!_pspSlug) { toast('⏳ Save shop details first', 'i'); return; }
+  if (!_pspSlug) { toast('â³ Save shop details first', 'i'); return; }
   const url = PUBLIC_SHOP_BASE_URL + '/s/' + _pspSlug;
   if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(url).then(() => toast('✅ URL copied!', 's')).catch(() => prompt('Copy this URL:', url));
+    navigator.clipboard.writeText(url).then(() => toast('âœ… URL copied!', 's')).catch(() => prompt('Copy this URL:', url));
   } else {
     prompt('Copy this URL:', url);
   }
 }
 
 function pspShareWa() {
-  if (!_pspSlug) { toast('⏳ Save shop details first', 'i'); return; }
+  if (!_pspSlug) { toast('â³ Save shop details first', 'i'); return; }
   const shop = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   const url = PUBLIC_SHOP_BASE_URL + '/s/' + _pspSlug;
   const lang = localStorage.getItem('sbp_lang') || 'en';
   const msg = lang === 'hi'
-    ? `नमस्ते! ${shop.name || 'मेरी दुकान'} पर आइए: ${url}`
+    ? `à¤¨à¤®à¤¸à¥à¤¤à¥‡! ${shop.name || 'à¤®à¥‡à¤°à¥€ à¤¦à¥à¤•à¤¾à¤¨'} à¤ªà¤° à¤†à¤‡à¤: ${url}`
     : `Hi! Visit ${shop.name || 'my shop'}: ${url}`;
   window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
 }
@@ -2662,13 +2517,13 @@ if (document.readyState === 'loading') {
 
 <script src="lib/beta-banner.js"></script>
 
-<!-- ═══════════════════════════════════════════════════════════════
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
      BATCH 016: Change Business Type
      Loads SBPWizard library + opens it in change-mode when the
      "Business Type" menu item is tapped. On selection: confirms,
      calls sbp_change_shop_type RPC, on success refreshes the page
      so the sidebar engine picks up the new module set.
-     ═══════════════════════════════════════════════════════════════ -->
+     â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <script src="lib/shop-type-wizard.js"></script>
 <script>
 (function(){
@@ -2679,7 +2534,7 @@ if (document.readyState === 'loading') {
   window.SBP_SUPABASE_URL = window.SBP_SUPABASE_URL || (typeof SB_URL !== 'undefined' ? SB_URL : null);
   window.SBP_SUPABASE_KEY = window.SBP_SUPABASE_KEY || (typeof SB_KEY !== 'undefined' ? SB_KEY : null);
 
-  // ── Load current type info into the menu pill on page load ──
+  // â”€â”€ Load current type info into the menu pill on page load â”€â”€
   async function _loadCurrentTypePill(){
     try {
       const sb = window._sb;
@@ -2692,7 +2547,7 @@ if (document.readyState === 'loading') {
       const pill = document.getElementById('bt-current-pill');
       const sub = document.getElementById('bt-subtitle');
       if(pill){
-        pill.textContent = `${data.emoji||'🏪'} ${data.name_en||data.shop_type}`;
+        pill.textContent = `${data.emoji||'ðŸª'} ${data.name_en||data.shop_type}`;
         pill.style.background = 'rgba(168,85,247,.15)';
         pill.style.color = '#A855F7';
       }
@@ -2713,10 +2568,10 @@ if (document.readyState === 'loading') {
     setTimeout(_loadCurrentTypePill, 800);
   }
 
-  // ── Public entry: opens the wizard in change-mode ──
+  // â”€â”€ Public entry: opens the wizard in change-mode â”€â”€
   window.openChangeShopType = async function(){
     if (!window.SBPWizard) {
-      if (window.toast) toast('Wizard library not loaded — refresh the page', 'e');
+      if (window.toast) toast('Wizard library not loaded â€” refresh the page', 'e');
       return;
     }
 
@@ -2731,7 +2586,7 @@ if (document.readyState === 'loading') {
           return;
         }
       }
-    } catch(e){ /* proceed anyway — server will reject if needed */ }
+    } catch(e){ /* proceed anyway â€” server will reject if needed */ }
 
     // Open wizard in change mode
     SBPWizard.open({
@@ -2787,7 +2642,7 @@ if (document.readyState === 'loading') {
       } catch(e){}
 
       SBPWizard.close();
-      if (window.toast) toast(`✅ Business type changed to ${data.new.emoji} ${data.new.name_en}. Refreshing…`, 's', 2500);
+      if (window.toast) toast(`âœ… Business type changed to ${data.new.emoji} ${data.new.name_en}. Refreshingâ€¦`, 's', 2500);
 
       // Hard refresh so sidebar engine + plan-gates pick up the new modules
       setTimeout(() => { window.location.reload(); }, 1600);
@@ -2802,3 +2657,4 @@ if (document.readyState === 'loading') {
 </script>
 </body>
 </html>
+
