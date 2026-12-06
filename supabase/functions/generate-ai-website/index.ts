@@ -1,3 +1,4 @@
+import { corsHeaders } from 'npm:@supabase/supabase-js@^2/cors'
 // supabase/functions/generate-ai-website/index.ts  (v3.5 — HIGHLIGHTS_DATA token for prompt v4 / migration 087.1+088)
 //
 // Passes {ROOMS_DATA} and {AMENITIES_DATA} to the prompt template.
@@ -174,19 +175,9 @@ Deno.serve(async (req) => {
 // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return Response.json({ ok: true }, { headers: corsHeaders });
-  })
   }
 
-  try {
-    // ... (your existing logic) ...
-  } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
-  }
-});
-  }
+
 
   const startedAt = Date.now();
   let shopId: string | null = null;
