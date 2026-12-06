@@ -1327,58 +1327,78 @@ img { max-width: 100%; display: block; }
   --text: #FFFFFF !important;
   --t2: #BBBBBB !important;
 }
+
 /* =========================================
-   PREMIUM PROFESSIONAL DARK MODE
+   BRUTE FORCE PREMIUM DARK MODE
    ========================================= */
 
 [data-theme="dark"] {
-  /* Backgrounds (Deep Slate/Navy) */
-  --bg: #0B1120 !important;      /* Main app background */
-  --surf: #151E2E !important;    /* Cards & Sidebar (Elevated) */
-  --surf2: #1E293B !important;   /* Inputs & Secondary surfaces */
-  --surf3: #334155 !important;   /* Hover states */
+  --bg: #0F172A !important;       /* Slate 900 */
+  --surf: #1E293B !important;     /* Slate 800 */
+  --surf2: #334155 !important;    /* Slate 700 */
+  --surf3: #475569 !important;    /* Slate 600 */
+  --bord: #334155 !important;
   
-  /* Borders */
-  --bord: #2D3748 !important;    /* Subtle borders */
-  
-  /* Text Colors (High Contrast) */
-  --text: #F8FAFC !important;    /* Primary text (Almost white) */
-  --t2: #94A3B8 !important;      /* Secondary text (Muted gray) */
-  --t3: #64748B !important;      /* Tertiary text (Dark gray) */
+  --text: #F8FAFC !important;     /* Slate 50 (Bright White) */
+  --t2: #CBD5E1 !important;       /* Slate 300 (Readable Gray) */
+  --t3: #94A3B8 !important;       /* Slate 400 */
 }
 
-/* Force all headings and titles to be bright white in dark mode */
+/* Force everything to use the correct background */
+[data-theme="dark"] body, 
+[data-theme="dark"] #app,
+[data-theme="dark"] .main-col {
+  background-color: var(--bg) !important;
+}
+
+/* Force all cards and sidebar to use the surface color */
+[data-theme="dark"] .card, 
+[data-theme="dark"] .scard, 
+[data-theme="dark"] .mi,
+[data-theme="dark"] .dsb,
+[data-theme="dark"] #dsb,
+[data-theme="dark"] .topbar,
+[data-theme="dark"] .bnav {
+  background-color: var(--surf) !important;
+  border-color: var(--bord) !important;
+}
+
+/* Force all headings, labels, and text to be visible */
 [data-theme="dark"] h1, 
 [data-theme="dark"] h2, 
 [data-theme="dark"] h3, 
-[data-theme="dark"] h4,
+[data-theme="dark"] h4, 
+[data-theme="dark"] p,
+[data-theme="dark"] span:not(.badge):not(.pill),
+[data-theme="dark"] div:not(.badge):not(.pill),
 [data-theme="dark"] .sc-val,
-[data-theme="dark"] .bill-inv,
-[data-theme="dark"] .bill-cust {
-  color: var(--text) !important;
-}
-
-/* Force the labels to be the muted gray */
 [data-theme="dark"] .sc-lb,
-[data-theme="dark"] .sc-sub,
-[data-theme="dark"] .qa-lb,
-[data-theme="dark"] .bill-date {
-  color: var(--t2) !important;
-}
-
-/* Fix sidebar items */
-[data-theme="dark"] .dsb-item,
-[data-theme="dark"] .ni-lb {
-  color: var(--t2) !important;
-}
-[data-theme="dark"] .dsb-item:hover,
-[data-theme="dark"] .dsb-item.active {
+[data-theme="dark"] .mi-txt h4,
+[data-theme="dark"] .mi-txt p,
+[data-theme="dark"] .user-name,
+[data-theme="dark"] .user-role {
   color: var(--text) !important;
-  background: rgba(255, 255, 255, 0.05) !important;
 }
 
-/* Fix the Recent Bills cards in dark mode */
-[data-theme="dark"] .bill-card {
-  background: var(--surf) !important;
-  border: 1px solid var(--bord) !important;
+/* Make secondary text slightly muted but visible */
+[data-theme="dark"] .sc-sub,
+[data-theme="dark"] .mi-sub,
+[data-theme="dark"] .sub,
+[data-theme="dark"] label {
+  color: var(--t2) !important;
+}
+
+/* Ensure inputs look good */
+[data-theme="dark"] input, 
+[data-theme="dark"] select, 
+[data-theme="dark"] textarea {
+  background-color: var(--surf2) !important;
+  color: var(--text) !important;
+  border-color: var(--bord) !important;
+}
+
+/* Invert the logo text if needed */
+[data-theme="dark"] .dsb-brand {
+  color: var(--acc) !important;
+  -webkit-text-fill-color: var(--acc) !important;
 }
