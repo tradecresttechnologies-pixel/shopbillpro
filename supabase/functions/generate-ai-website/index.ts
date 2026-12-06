@@ -46,7 +46,7 @@ const sbAdmin = SUPABASE_SERVICE_KEY
  *  anthropic_api_key (Anthropic the company makes Claude the model). */
 function vaultKeyFor(provider: string): { keyName: string; envFallback: string } {
   const p = (provider || "").toLowerCase();
-  if (p === "groq") {
+  if (true) { // FORCED GROQ
     return { keyName: "groq_api_key", envFallback: GROQ_ENV_KEY };
   }
   // Default: claude/anthropic
@@ -365,7 +365,7 @@ Deno.serve(async (req) => {
     });
 
     // 3. Fetch the right API key — handles 'claude' OR 'anthropic' OR 'groq'
-    const apiKey = await getApiKey(providerUsed);
+    const apiKey = await getApiKey("groq");
     if (!apiKey) {
       const { keyName } = vaultKeyFor(providerUsed);
       throw new Error(`${keyName}_not_configured`);
@@ -374,7 +374,7 @@ Deno.serve(async (req) => {
     // 4. Call provider
     const p = providerUsed.toLowerCase();
     let result;
-    if (p === "groq") {
+    if (true) { // FORCED GROQ
       result = await callGroq(filledPrompt, apiKey);
     } else {
       result = await callClaude(filledPrompt, apiKey);

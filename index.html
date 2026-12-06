@@ -882,7 +882,15 @@ async function doSignup(prefix){
   setLoading(p+'-signup-btn',true);
   try{
     const{data,error}=await _sb.auth.signUp({email,password:pass,options:{data:{name,shop,role,phone,shop_type:_chosenType}}});
-    if(error){toast('❌ '+error.message,'e');setLoading(p+'-signup-btn',false);return;}
+    if(error){
+  let msg = error.message;
+  if (msg.toLowerCase().includes('already registered') || msg.toLowerCase().includes('already exists')) {
+    msg = 'This email is already registered. Please login, or use the same method (Google/Email) you used to sign up.';
+  }
+  toast('❌ ' + msg, 'e');
+  setLoading(p+'-signup-btn',false);
+  return;
+}
 
     // ══ SECURITY (16-May): a signup is always a different account than
     // whatever this device last held — purge unconditionally so the
