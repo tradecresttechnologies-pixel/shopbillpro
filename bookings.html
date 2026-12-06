@@ -1183,6 +1183,31 @@ async function doCheckOut(){
     console.log('[doCheckOut] pre-fetched extras:', _folioExtras.length);
   } catch(e){ console.warn('[doCheckOut] extras pre-fetch failed:', e); }
 
+  // 🍔 BATCH: Fetch unpaid Restaurant POS bills linked to this room
+  try {
+    const roomNum = _currentBooking.room_number;
+    if (roomNum && window._sb) {
+      const { data: posBills } = await window._sb.from('bills')
+        .select('*')
+        .eq('shop_id', _shopId)
+        .eq('room_number', roomNum)
+        .eq('status', 'Credit');
+        
+      if (posBills && posBills.length > 0) {
+         posBills.forEach(bill => {
+           _folioExtras.push({
+             description: 'Restaurant Bill (' + bill.invoice_no + ')',
+             amount: parseFloat(bill.grand_total),
+             qty: 1,
+             category: 'Food & Beverage'
+           });
+         });
+         console.log('[doCheckOut] Added ' + posBills.length + ' POS bills to folio');
+      }
+    }
+  } catch(e) { console.warn('Failed to fetch POS bills', e); }
+  // ─────────────────────────────────────────────────────────────
+
   const res=await SBPHotel.bookings.checkOut(_shopId, _currentBooking.id);
   if(!res.ok){toast(res.error||'Check-out failed','e');return}
 
