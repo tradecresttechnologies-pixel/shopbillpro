@@ -892,6 +892,7 @@ html,body{height:100%;overflow:hidden}
       <div class="pm-card on" onclick="selPCOPay('Cash',this)"><span class="pm-ic" data-e="1F4B5"></span><span class="pm-nm">Cash</span></div>
       <div class="pm-card" onclick="selPCOPay('UPI',this)"><span class="pm-ic" data-e="1F4F2"></span><span class="pm-nm">UPI/QR</span></div>
       <div class="pm-card" onclick="selPCOPay('Card',this)"><span class="pm-ic" data-e="1F4B3"></span><span class="pm-nm">Card</span></div>
+      <div class="pm-card" id="pm-room-charge" style="display:none;" onclick="selPCOPay('Room Charge',this)"><span class="pm-ic">🏨</span><span class="pm-nm">Room</span></div>
       <div class="pm-card" onclick="togglePCOMore(this)"><span class="pm-ic" data-e="2795"></span><span class="pm-nm">More</span></div>
     </div>
     <div class="pay-more" id="pco-pay-more">
@@ -1660,6 +1661,16 @@ function buildBillHTML(b, status='DRAFT'){
     </div>
   </div>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+    const shopType = (shop.shop_type || '').toLowerCase();
+    if (shopType.includes('hotel') || shopType.includes('restaurant') || shopType.includes('hospitality')) {
+        const roomBtn = document.getElementById('pm-room-charge');
+        if (roomBtn) roomBtn.style.display = 'flex';
+    }
+});
+</script>
 </body>
 </html>`;
 }
@@ -1772,7 +1783,9 @@ async function confirmSettle(){
       // BATCH 067: persist table linkage when this bill came from a
       // restaurant table / running order (audit fix P5). NULL otherwise.
       table_number:     window._currentTableNum       || null,
-      table_session_id: window._currentRunningOrderId || null
+      table_session_id: window._currentRunningOrderId || null,
+      room_number: window._chargeToRoom || null,
+      booking_id: null
     };
 
     // ── Determine if this is an EDIT (update) or a NEW bill (insert) ──
@@ -2411,7 +2424,17 @@ function downloadPDF(){
       }
     }
     <\/script>
-  </body></html>`);
+  <script>
+document.addEventListener('DOMContentLoaded', function() {
+    const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+    const shopType = (shop.shop_type || '').toLowerCase();
+    if (shopType.includes('hotel') || shopType.includes('restaurant') || shopType.includes('hospitality')) {
+        const roomBtn = document.getElementById('pm-room-charge');
+        if (roomBtn) roomBtn.style.display = 'flex';
+    }
+});
+</script>
+</body></html>`);
   win.document.close();
   toast('📄 Bill opened — use toolbar to print/share','s');
 }
@@ -2468,6 +2491,16 @@ function printKOT(){
   ${note}
   <div style="text-align:center;margin-top:14px;font-size:10px;border-top:1px solid #ccc;padding-top:8px">⭐ Thank you</div>
   <script>window.addEventListener('load',function(){setTimeout(function(){window.print();},300);});<\/script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+    const shopType = (shop.shop_type || '').toLowerCase();
+    if (shopType.includes('hotel') || shopType.includes('restaurant') || shopType.includes('hospitality')) {
+        const roomBtn = document.getElementById('pm-room-charge');
+        if (roomBtn) roomBtn.style.display = 'flex';
+    }
+});
+</script>
 </body></html>`;
 
   const win = window.open('','_blank','width=400,height=600');
@@ -3112,7 +3145,17 @@ function printViaIframe(innerHTML, title, pageCss){
       '<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">'+
       '<style>*{box-sizing:border-box}body{margin:0;padding:0;background:#fff;font-family:\'Noto Sans\',sans-serif}'+(pageCss||'@page{size:A4;margin:10mm}')+
       '.prov-banner{background:#fff3cd;border:2px dashed #d39e00;color:#7a5b00;text-align:center;font-weight:800;padding:8px;margin:0 0 10px;font-family:\'Outfit\',sans-serif;letter-spacing:1px}</style></head><body>'+
-      innerHTML+'</body></html>');
+      innerHTML+'<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+    const shopType = (shop.shop_type || '').toLowerCase();
+    if (shopType.includes('hotel') || shopType.includes('restaurant') || shopType.includes('hospitality')) {
+        const roomBtn = document.getElementById('pm-room-charge');
+        if (roomBtn) roomBtn.style.display = 'flex';
+    }
+});
+</script>
+</body></html>');
   }
   doc.close();
   setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ console.warn(e);} }, 350);
@@ -3186,7 +3229,9 @@ async function confirmPOSCheckout(){
       bill_mode:'pos',
       // BATCH 067: persist table linkage (audit fix P5)
       table_number:     window._currentTableNum       || null,
-      table_session_id: window._currentRunningOrderId || null
+      table_session_id: window._currentRunningOrderId || null,
+      room_number: window._chargeToRoom || null,
+      booking_id: null
     };
 
     let savedBill=null;
@@ -4142,6 +4187,16 @@ function printThermal(size){
   <div class="center bold" style="margin:4px 0">Thank you! Visit Again 🙏</div>
   ${(s.plan||'free')==='free' ? `<div class="center sm" style="margin-top:4px">--- Powered by ShopBill Pro ---</div>` : ''}
 
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+    const shopType = (shop.shop_type || '').toLowerCase();
+    if (shopType.includes('hotel') || shopType.includes('restaurant') || shopType.includes('hospitality')) {
+        const roomBtn = document.getElementById('pm-room-charge');
+        if (roomBtn) roomBtn.style.display = 'flex';
+    }
+});
+</script>
 </body></html>`;
 
   // thermal: pass the complete self-styled doc so its 58/80mm <style> is preserved
@@ -4976,5 +5031,15 @@ function showCollectPayment(billId) {
 })();
 </script>
 
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+    const shopType = (shop.shop_type || '').toLowerCase();
+    if (shopType.includes('hotel') || shopType.includes('restaurant') || shopType.includes('hospitality')) {
+        const roomBtn = document.getElementById('pm-room-charge');
+        if (roomBtn) roomBtn.style.display = 'flex';
+    }
+});
+</script>
 </body>
 </html>

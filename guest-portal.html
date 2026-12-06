@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guest Services</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: 'Outfit', sans-serif; background: #f4f6f8; margin: 0; padding: 20px; color: #333; }
+    .header { text-align: center; margin-bottom: 30px; }
+    .header h1 { color: #F5A623; margin: 0; font-size: 24px; }
+    .card { background: white; border-radius: 16px; padding: 20px; margin-bottom: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+    .card h2 { margin-top: 0; font-size: 18px; color: #111; }
+    .btn { display: block; width: 100%; padding: 15px; border: none; border-radius: 12px; background: #F5A623; color: white; font-size: 16px; font-weight: bold; margin-top: 10px; cursor: pointer; }
+    .btn:active { transform: scale(0.98); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Welcome to Viraj Hotel</h1>
+    <p>Room <span id="room-display" style="font-weight:bold; font-size:20px">...</span></p>
+  </div>
+
+  <div class="card">
+    <h2>🧹 Housekeeping</h2>
+    <p>Need fresh towels or room cleaning?</p>
+    <button class="btn" onclick="requestService('housekeeping', 'Extra Towels')">Request Extra Towels</button>
+    <button class="btn" style="background:#444" onclick="requestService('housekeeping', 'Clean Room')">Request Cleaning</button>
+  </div>
+
+  <div class="card">
+    <h2>🛎️ Reception</h2>
+    <p>Ready to leave or need assistance?</p>
+    <button class="btn" style="background:#e74c3c" onclick="requestService('checkout', 'Express Checkout Requested')">Request Express Checkout</button>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const room = params.get('room') || '101';
+    document.getElementById('room-display').textContent = room;
+
+    // Initialize Supabase (Use your actual URL and KEY)
+    const _sb = supabase.createClient('https://jfqeirfrkjdkqqixivru.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk');
+
+    async function requestService(type, details) {
+      // In a real app, you would get the shop_id from the URL or a token
+      const shopId = localStorage.getItem('sbp_shop_id') || 'YOUR-FALLBACK-SHOP-ID'; 
+      
+      const { error } = await _sb.from('sbp_guest_requests').insert({
+        shop_id: shopId,
+        room_number: room,
+        request_type: type,
+        details: { message: details }
+      });
+
+      if (error) {
+        alert("Error: " + error.message);
+      } else {
+        alert("✅ Request sent! Our staff is on the way.");
+      }
+    }
+  </script>
+</body>
+</html>
