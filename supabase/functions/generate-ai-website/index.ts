@@ -1,4 +1,3 @@
-import { createClient } from 'npm:@supabase/supabase-js@2'
 // supabase/functions/generate-ai-website/index.ts  (v3.5 — HIGHLIGHTS_DATA token for prompt v4 / migration 087.1+088)
 //
 // Passes {ROOMS_DATA} and {AMENITIES_DATA} to the prompt template.
@@ -168,10 +167,11 @@ async function callGroq(prompt: string, apiKey: string): Promise<{ html: string;
 }
 
 
-import { corsHeaders } from 'npm:@supabase/supabase-js@^2/cors'
 
 Deno.serve(async (req) => {
+  
   // Handle CORS preflight requests
+// Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
