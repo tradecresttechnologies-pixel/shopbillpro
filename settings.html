@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script src="lib/auth-guard.js"></script>
 <script>
-// FIX â€” Pre-paint theme application (eliminates darkâ†’light flash)
+// FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
   try {
     var t = localStorage.getItem('sbp_theme');
@@ -18,14 +18,14 @@
 <meta name="theme-color" content="#F5A623">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>ShopBill Pro â€” Settings</title>
+<title>ShopBill Pro — Settings</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
 <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192x192.png">
 <link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Noto+Sans:wght@300;400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
-// FIX #3 â€” IST-aware date (UTC toISOString shifts -5:30 in India)
+// FIX #3 — IST-aware date (UTC toISOString shifts -5:30 in India)
 function sbpToday(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function sbpYM(){return sbpToday().slice(0,7);}
 function sbpY(){return sbpToday().slice(0,4);}
@@ -44,7 +44,7 @@ const SB_URL='https://jfqeirfrkjdkqqixivru.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
 const _sb=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
 
-// FIX â€” Unified plan check (was missing â€” caused multiple ReferenceErrors)
+// FIX — Unified plan check (was missing — caused multiple ReferenceErrors)
 function _sbpPlanInfo(){
   const s=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   let plan=(s.plan||'free').toLowerCase();
@@ -57,7 +57,7 @@ function isPro(){const p=_sbpPlanInfo().plan;return p==='pro'||p==='business';}
 function isBiz(){return _sbpPlanInfo().plan==='business';}
 function isFree(){return _sbpPlanInfo().plan==='free';}
 
-// FIX â€” getStorageInfo helper (referenced by updateStorageBadge)
+// FIX — getStorageInfo helper (referenced by updateStorageBadge)
 // Returns BOTH raw stats AND the display-ready fields that
 // updateStorageBadge expects (icon, label, sublabel, color, isPro).
 // Earlier the function returned only raw stats and updateStorageBadge
@@ -77,13 +77,13 @@ function getStorageInfo(){
   const usedKB = Math.round(total / 1024);
   const pct = Math.min(100, Math.round((usedKB / maxKB) * 100));
   const formatted = usedKB < 1024 ? usedKB + ' KB' : (usedKB/1024).toFixed(1) + ' MB';
-  // Resolve Pro/Free status â€” isPro() helper is global, defined in shared/auth.js
+  // Resolve Pro/Free status — isPro() helper is global, defined in shared/auth.js
   let pro = false;
   try { pro = (typeof isPro === 'function') ? !!isPro() : false; } catch(_) {}
   // Color thresholds (only meaningful for Free/Local mode):
-  //   < 60%  â†’ green   (healthy)
-  //   60-80% â†’ amber   (getting full)
-  //   > 80%  â†’ red     (urgent â€” upgrade or backup)
+  //   < 60%  → green   (healthy)
+  //   60-80% → amber   (getting full)
+  //   > 80%  → red     (urgent — upgrade or backup)
   // Pro/Cloud users always see green since storage is effectively unbounded
   const color = pro ? '#10B981' : (pct > 80 ? '#EF4444' : pct > 60 ? '#F5A623' : '#10B981');
   return {
@@ -104,12 +104,12 @@ function getStorageInfo(){
   };
 }
 
-// FIX â€” syncNow stub (referenced by Sync Now button)
+// FIX — syncNow stub (referenced by Sync Now button)
 async function syncNow(){
   const btn = event && event.target;
   if(btn) { btn.disabled = true; btn.textContent = 'â³ Syncing...'; }
   if(!navigator.onLine){
-    toast('ðŸ”´ No internet â€” cannot sync','e',3000);
+    toast('ðŸ”´ No internet — cannot sync','e',3000);
     if(btn) { btn.disabled = false; btn.textContent = 'â˜ï¸ Sync Now'; }
     return;
   }
@@ -282,14 +282,14 @@ body{background:var(--bg);color:var(--text)}
 .btn-danger{width:100%;padding:12px;border-radius:var(--rs);background:rgba(239,68,68,.08);border:1.5px solid rgba(239,68,68,.2);color:var(--acc2);font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer;transition:var(--tr)}
 .btn-danger:active{background:rgba(239,68,68,.16)}
 
-/* â”€â”€ Settings v2 â€” Modern/SaaS layout (12 May 2026, batch #4+5) â”€â”€
+/* â”€â”€ Settings v2 — Modern/SaaS layout (12 May 2026, batch #4+5) â”€â”€
    Refines existing menu-sec / menu-it classes for cleaner hierarchy,
    adds section-group wrappers with icon chips, supports 2-column grid
    on desktop (â‰¥1024px). Old menu-it onclick handlers continue to work
-   unchanged â€” this is a pure visual + structural refresh.
+   unchanged — this is a pure visual + structural refresh.
    â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
-/* Section group â€” wraps a labeled cluster of menu-it cards */
+/* Section group — wraps a labeled cluster of menu-it cards */
 .sec-group{margin:0 14px 24px}
 .sec-group-hd{display:flex;align-items:center;gap:10px;padding:0 4px;margin-bottom:10px}
 .sec-group-ic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;background:var(--surf2);border:1px solid var(--bord)}
@@ -303,7 +303,7 @@ body{background:var(--bg);color:var(--text)}
 .sec-group .menu-it .mi-txt h4{font-size:13px;font-weight:600;letter-spacing:-.1px}
 .sec-group .menu-it .mi-txt p{font-size:11px;color:var(--t2);margin-top:1px;line-height:1.35}
 
-/* Pill badges next to menu-it titles (PRO/BIZ/NEW) â€” refined sizing */
+/* Pill badges next to menu-it titles (PRO/BIZ/NEW) — refined sizing */
 .sec-group .menu-it h4 .pill{display:inline-flex;align-items:center;font-size:9px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;letter-spacing:.3px;vertical-align:middle;line-height:1}
 .pill-pro{background:rgba(245,166,35,.18);color:var(--acc)}
 .pill-biz{background:linear-gradient(135deg,#8B5CF6,#3B82F6);color:#fff}
@@ -315,18 +315,18 @@ body{background:var(--bg);color:var(--text)}
   .sec-group-grid .menu-it{margin-bottom:0}
 }
 
-/* Modernized Profile header â€” flatter, less gradient, more typography */
+/* Modernized Profile header — flatter, less gradient, more typography */
 .prof-hd-v2{display:flex;align-items:center;gap:14px;padding:20px 14px 16px;border-bottom:1px solid var(--bord)}
 .prof-hd-v2 .prof-pic{width:48px;height:48px;border-radius:14px;font-size:22px;background:linear-gradient(135deg,var(--acc),#FF8A00)}
 .prof-hd-v2 .prof-nm{font-size:17px;font-weight:800;letter-spacing:-.2px}
 .prof-hd-v2 .prof-shop{font-size:12px;color:var(--t2);margin-top:2px}
 .prof-hd-v2 .prof-badge{font-size:10px;padding:2px 8px;border-radius:6px;margin-top:6px}
 
-/* Storage card â€” flat surface, clean type */
+/* Storage card — flat surface, clean type */
 .storage-card{margin:0 14px 14px;padding:14px;background:var(--surf);border:1px solid var(--bord);border-radius:12px}
 .storage-card-hd{font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.7px;margin-bottom:8px}
 
-/* Logout block â€” give it some breathing room */
+/* Logout block — give it some breathing room */
 .logout-block{padding:8px 14px 0;margin-bottom:14px}
 
 /* Subtle section divider for the lower (App + Plan + Data + About) area */
@@ -376,7 +376,7 @@ body{background:var(--bg);color:var(--text)}
 
 /* â•â• Desktop Sidebar Layout â•â• */
 /* ============================================================
-   SIDEBAR REDESIGN v2 â€” rolled out (approved on dashboard).
+   SIDEBAR REDESIGN v2 — rolled out (approved on dashboard).
    Modern app aesthetic: no native scrollbar, accent-bar active
    state, smooth hover, polished header/footer. Pure CSS; engine,
    DOM, mobile drawer, and any per-page #dsb position override are
@@ -648,7 +648,7 @@ html,body{height:100%;overflow:hidden}
 
   <div class="sb">
 
-    <!-- Profile Header (v2 â€” Modern/SaaS, flatter, cleaner type) -->
+    <!-- Profile Header (v2 — Modern/SaaS, flatter, cleaner type) -->
     <div class="prof-hd prof-hd-v2">
       <div class="prof-pic" id="prof-pic">ðŸ‘‘</div>
       <div>
@@ -691,7 +691,7 @@ html,body{height:100%;overflow:hidden}
     </div>
 
     <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-         Shop Management â€” restructured into 5 logical sub-sections
+         Shop Management — restructured into 5 logical sub-sections
          (Batch #4+5, 12 May 2026). Each sec-group becomes a 2-column
          grid on desktop (â‰¥1024px) via .sec-group-grid. All onclick
          handlers + IDs preserved exactly; only the wrapping HTML changed.
@@ -910,7 +910,7 @@ html,body{height:100%;overflow:hidden}
           </div>
         </div>
 
-        <!-- Printer Type Selection â€” full-width below the grid (only shows when printing enabled) -->
+        <!-- Printer Type Selection — full-width below the grid (only shows when printing enabled) -->
         <div id="printer-type-section" style="padding:12px 14px;display:none;margin-top:8px;background:var(--surf);border:1px solid var(--bord);border-radius:10px">
           <div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">Select Printer Type</div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px" id="printer-type-grid">
@@ -950,7 +950,7 @@ html,body{height:100%;overflow:hidden}
           <div class="sec-group-ic">ðŸ’Ž</div>
           <div class="sec-group-t"><span class="lang-en">Your Plan</span><span class="lang-hi">à¤†à¤ªà¤•à¤¾ à¤ªà¥à¤²à¤¾à¤¨</span></div>
         </div>
-        <!-- id="upgrade" â€” anchor target for in-app "Upgrade" links -->
+        <!-- id="upgrade" — anchor target for in-app "Upgrade" links -->
         <div id="plan-card" style="margin:0;background:linear-gradient(135deg,rgba(245,166,35,.15),rgba(255,138,0,.1));border:1.5px solid rgba(245,166,35,.35);border-radius:16px;padding:18px 16px">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
             <div style="font-size:28px" id="plan-icon">âš¡</div>
@@ -973,7 +973,7 @@ html,body{height:100%;overflow:hidden}
           </div>
           <!-- id="upgrade" anchor so settings.html#upgrade scrolls/highlights this button -->
           <button id="upgrade-btn" name="upgrade" onclick="openUpgradeModal()" style="width:100%;padding:12px;border-radius:12px;background:linear-gradient(135deg,#F5A623,#FF8A00);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer">
-            ðŸš€ Upgrade to Pro â€” â‚¹99/month
+            ðŸš€ Upgrade to Pro — ₹99/month
           </button>
           <a id="upgrade" style="display:block;height:0;overflow:hidden" aria-hidden="true"></a>
         </div>
@@ -985,7 +985,7 @@ html,body{height:100%;overflow:hidden}
           <div class="sec-group-ic">â˜ï¸</div>
           <div class="sec-group-t"><span class="lang-en">Data &amp; Cloud</span><span class="lang-hi">à¤¡à¥‡à¤Ÿà¤¾ à¤µ à¤•à¥à¤²à¤¾à¤‰à¤¡</span></div>
         </div>
-        <!-- Storage Location card â€” flat, clean. Bug fixed: getStorageInfo now returns icon/label/sublabel/color. -->
+        <!-- Storage Location card — flat, clean. Bug fixed: getStorageInfo now returns icon/label/sublabel/color. -->
         <div class="storage-card" style="margin:0 0 8px">
           <div class="storage-card-hd"><span class="lang-en">Data Storage Location</span><span class="lang-hi">à¤¡à¥‡à¤Ÿà¤¾ à¤¸à¤‚à¤—à¥à¤°à¤¹à¤£</span></div>
           <div id="storage-location-badge" style="margin-bottom:6px"></div>
@@ -1201,7 +1201,7 @@ html,body{height:100%;overflow:hidden}
     <div style="background:rgba(245,166,35,.06);border:1px solid rgba(245,166,35,.15);border-radius:10px;padding:12px;margin-bottom:14px">
       <div style="font-size:11px;font-weight:700;color:var(--acc);margin-bottom:4px">âš ï¸ Important</div>
       <div style="font-size:11px;color:var(--t2);line-height:1.6">
-        â€¢ Default PIN is <strong style="color:var(--text)">1234</strong> â€” change it immediately<br>
+        â€¢ Default PIN is <strong style="color:var(--text)">1234</strong> — change it immediately<br>
         â€¢ Share PIN only with Managers/Owners<br>
         â€¢ All void/delete actions are logged in audit trail<br>
         â€¢ PIN protects against accidental or unauthorized changes
@@ -1220,10 +1220,10 @@ html,body{height:100%;overflow:hidden}
     <div class="sheet-title">ðŸŽ¨ Font & Display Style</div>
     <div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Number / Digit Style</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px" id="digit-style-grid">
-      <div class="pm-card on" onclick="setDigitStyle('default',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700">â‚¹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Default</div></div>
-      <div class="pm-card"    onclick="setDigitStyle('mono',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700;font-family:'Courier New',monospace">â‚¹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Monospace</div></div>
-      <div class="pm-card"    onclick="setDigitStyle('rounded',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700;font-family:'DM Sans',sans-serif">â‚¹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Rounded</div></div>
-      <div class="pm-card"    onclick="setDigitStyle('sharp',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:800;font-family:'Outfit',sans-serif;letter-spacing:1px">â‚¹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Sharp Outfit</div></div>
+      <div class="pm-card on" onclick="setDigitStyle('default',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700">₹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Default</div></div>
+      <div class="pm-card"    onclick="setDigitStyle('mono',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700;font-family:'Courier New',monospace">₹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Monospace</div></div>
+      <div class="pm-card"    onclick="setDigitStyle('rounded',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:700;font-family:'DM Sans',sans-serif">₹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Rounded</div></div>
+      <div class="pm-card"    onclick="setDigitStyle('sharp',this)" style="padding:12px;flex-direction:column"><div style="font-size:18px;font-weight:800;font-family:'Outfit',sans-serif;letter-spacing:1px">₹1,234</div><div style="font-size:10px;color:var(--t2);margin-top:4px">Sharp Outfit</div></div>
     </div>
     <div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Font Size</div>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
@@ -1234,7 +1234,7 @@ html,body{height:100%;overflow:hidden}
     </div>
     <div style="background:var(--surf2);border-radius:var(--rs);padding:12px;margin-bottom:14px">
       <div style="font-size:11px;color:var(--t2);margin-bottom:6px">Preview</div>
-      <div id="font-preview" style="font-size:15px;font-weight:700">â‚¹4,672.25 â€” Today's Sales</div>
+      <div id="font-preview" style="font-size:15px;font-weight:700">₹4,672.25 — Today's Sales</div>
     </div>
     <button class="btn-pri" onclick="applyFontSettings()">âœ… Apply Style</button>
     <button class="btn-sec" onclick="closeModal('font-modal')" style="margin-top:8px">Cancel</button>
@@ -1253,10 +1253,10 @@ html,body{height:100%;overflow:hidden}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px" id="sync-stats">
       <div style="background:var(--surf2);border-radius:var(--rs);padding:12px;text-align:center">
-        <div style="font-size:20px">ðŸ‘¥</div><div style="font-family:var(--font-h);font-size:16px;font-weight:800;margin-top:4px" id="sync-custs">â€”</div><div style="font-size:10px;color:var(--t2)">Customers</div>
+        <div style="font-size:20px">ðŸ‘¥</div><div style="font-family:var(--font-h);font-size:16px;font-weight:800;margin-top:4px" id="sync-custs">—</div><div style="font-size:10px;color:var(--t2)">Customers</div>
       </div>
       <div style="background:var(--surf2);border-radius:var(--rs);padding:12px;text-align:center">
-        <div style="font-size:20px">ðŸ§¾</div><div style="font-family:var(--font-h);font-size:16px;font-weight:800;margin-top:4px" id="sync-bills">â€”</div><div style="font-size:10px;color:var(--t2)">Bills</div>
+        <div style="font-size:20px">ðŸ§¾</div><div style="font-family:var(--font-h);font-size:16px;font-weight:800;margin-top:4px" id="sync-bills">—</div><div style="font-size:10px;color:var(--t2)">Bills</div>
       </div>
     </div>
     <button class="btn-pri" onclick="forceSyncNow()">ðŸ”„ Sync Now</button>
@@ -1265,18 +1265,18 @@ html,body{height:100%;overflow:hidden}
   </div>
 </div>
 
-<!-- Staff Modal â€” REMOVED (consolidated into team.html). openStaffGated() now redirects to team.html -->
+<!-- Staff Modal — REMOVED (consolidated into team.html). openStaffGated() now redirects to team.html -->
 
 
 <div id="toast-container"></div>
 <input type="file" id="import-file" accept=".json" style="display:none" onchange="processImport(this)">
 
 <script>
-// Supabase client loaded from supabase.js â€” _sb is available globally
+// Supabase client loaded from supabase.js — _sb is available globally
 
 let _shop=null,_shopId=null,_user=null;
 let _theme=localStorage.getItem('sbp_theme')||'dark';
-// FIX â€” Pre-paint profile fields from localStorage so user doesn't see "Loading..." flash
+// FIX — Pre-paint profile fields from localStorage so user doesn't see "Loading..." flash
 (function() {
   try {
     const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
@@ -1309,7 +1309,7 @@ function _resetTimer(){clearTimeout(_actTimer);localStorage.setItem('sbp_last_ac
 
 function goTo(p){window.location.href=p}
 
-// Gated navigation â€” Business plan only pages
+// Gated navigation — Business plan only pages
 function gatedGoTo(page, featureName){
   const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   const plan=shop.plan||'free';
@@ -1337,7 +1337,7 @@ function gatedGoTo(page, featureName){
         </div>
         <div style="display:flex;flex-direction:column;gap:8px">
           <button onclick="goTo('subscription.html')" style="padding:13px;border-radius:12px;background:linear-gradient(135deg,#F5A623,#FF8A00);border:none;color:#0A0E1A;font-family:'Outfit',sans-serif;font-size:14px;font-weight:800;cursor:pointer">
-            ðŸš€ ${isHindi?'à¤…à¤ªà¤—à¥à¤°à¥‡à¤¡ à¤•à¤°à¥‡à¤‚ â€” â‚¹199/month':'Upgrade to Business â€” â‚¹199/month'}
+            ðŸš€ ${isHindi?'à¤…à¤ªà¤—à¥à¤°à¥‡à¤¡ à¤•à¤°à¥‡à¤‚ — ₹199/month':'Upgrade to Business — ₹199/month'}
           </button>
           <button onclick="document.getElementById('biz-upgrade-modal').style.display='none'" style="padding:10px;border-radius:10px;border:1.5px solid var(--bord,#2A2A3A);background:transparent;color:var(--t2,#8A8AA8);font-family:'Outfit',sans-serif;font-size:12px;font-weight:700;cursor:pointer">
             ${isHindi?'à¤¬à¤¾à¤¦ à¤®à¥‡à¤‚':'Maybe Later'}
@@ -1635,7 +1635,7 @@ function loadFontSettings(){
   const ds=localStorage.getItem('sbp_digit_style');
   const fs=localStorage.getItem('sbp_font_size');
   // The pre-body inline script already injected the <style> override.
-  // Just sync in-memory vars so the UI controls match â€” do NOT re-run applyFontSettings
+  // Just sync in-memory vars so the UI controls match — do NOT re-run applyFontSettings
   // (re-injecting the same style forces a reflow and causes a visible blink/jank).
   if(ds) _curDigitStyle=ds;
   if(fs) _curFontSize=parseInt(fs);
@@ -1746,7 +1746,7 @@ function addStaff(){
   if(phone){
     const num=phone.replace(/\D/g,'');
     if(num.length>=10){
-      const msg=`ðŸ§¾ *ShopBill Pro â€” Staff Login*\n\nHello ${name}!\nYou have been added as *${role}*.\n\nðŸ“§ Login: ${email}\nðŸ”‘ Password: (as shared)\n\nðŸŒ Open: app.shopbillpro.in\n\n_ShopBill Pro Â· TradeCrest Technologies_`;
+      const msg=`ðŸ§¾ *ShopBill Pro — Staff Login*\n\nHello ${name}!\nYou have been added as *${role}*.\n\nðŸ“§ Login: ${email}\nðŸ”‘ Password: (as shared)\n\nðŸŒ Open: app.shopbillpro.in\n\n_ShopBill Pro Â· TradeCrest Technologies_`;
       window.open('https://wa.me/91'+String(num).replace(/\D/g,'').slice(-10)+'?text='+encodeURIComponent(msg),'_blank');
     }
   }
@@ -1789,7 +1789,7 @@ async function init(){
 
   // â”€â”€ FIX (BugBatch 16-May): robust shop-id recovery â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Symptom this fixes: partial sbp_shop cache (has name, no id) +
-  // sbp_shop_id never written â†’ Change Business Type failed with
+  // sbp_shop_id never written → Change Business Type failed with
   // "Not logged in or no shop selected" and the website card stayed
   // stuck on "Loading your shop URL...". init() previously never
   // recovered the id (only refreshShopPlan did, and it isn't called
@@ -1816,10 +1816,10 @@ async function init(){
   // Root cause (separate from the recovery above): signup DEFERS shop
   // creation when email confirmation is on, or when the signup-time
   // insert fails. The user can still end up authenticated and inside
-  // the app with NO shops row at all â€” so the cloud fetch above finds
+  // the app with NO shops row at all — so the cloud fetch above finds
   // nothing and every shop-id resolver shows "Not logged in or no
   // shop selected" / "Loading your shop URL...". (This was previously
-  // masked by the cross-account data leak â€” before that fix a prior
+  // masked by the cross-account data leak — before that fix a prior
   // account's cached shop wrongly filled in here.)
   // We complete shop creation from the pending-shop buffer, falling
   // back to the signup metadata persisted on auth.users (which also
@@ -1844,7 +1844,7 @@ async function init(){
           localStorage.setItem('sbp_shop', JSON.stringify(_shop));
           localStorage.setItem('sbp_shop_id', _shopId);
           localStorage.removeItem('sbp_pending_shop');
-          if(window.toast && es.created) toast('âœ… Shop setup completed â€” reloadingâ€¦', 's', 2500);
+          if(window.toast && es.created) toast('âœ… Shop setup completed — reloadingâ€¦', 's', 2500);
           // shop_type may have changed what the sidebar should show;
           // reload so the vertical sidebar renders correctly.
           if(es.created){ setTimeout(function(){ window.location.reload(); }, 1500); }
@@ -1862,7 +1862,7 @@ async function init(){
 
   _resetTimer();
 
-  // Profile â€” show LOGGED-IN user, not shop owner
+  // Profile — show LOGGED-IN user, not shop owner
   const meta=_user.user_metadata||{};
   const isStaff=localStorage.getItem('sbp_is_staff')==='1';
   const name=meta.name||(isStaff?'Staff':_shop.owner_name)||'User';
@@ -1886,7 +1886,7 @@ async function init(){
   // Fill shop form
   fillShopForm();
 
-  // Check online status â€” FIX use unified isPro() (handles business plan too)
+  // Check online status — FIX use unified isPro() (handles business plan too)
   if(!navigator.onLine){document.getElementById('sync-badge').textContent='ðŸ”´ Offline';document.getElementById('sync-badge').className='mi-badge off';}
   else if(isPro()){document.getElementById('sync-badge').textContent='ðŸŸ¢ Live';document.getElementById('sync-badge').className='mi-badge on';}
   else{document.getElementById('sync-badge').textContent='ðŸ’¾ Local';document.getElementById('sync-badge').className='mi-badge';}
@@ -1936,7 +1936,7 @@ init();
 function loadPlanInfo() {
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
   let plan = (shop.plan || 'free').toLowerCase();
-  if(plan === 'enterprise') plan = 'business';  // FIX â€” normalize legacy name
+  if(plan === 'enterprise') plan = 'business';  // FIX — normalize legacy name
   const isProLocal = plan === 'pro' || plan === 'business';
   const isBizLocal = plan === 'business';
   const bills = JSON.parse(localStorage.getItem('sbp_bills') || '[]');
@@ -1979,7 +1979,7 @@ function openUpgradeModal() {
             ${hi ? 'ShopBill Pro à¤®à¥‡à¤‚ à¤…à¤ªà¤—à¥à¤°à¥‡à¤¡ à¤•à¤°à¥‡à¤‚' : 'Upgrade to ShopBill Pro'}
           </div>
           <div style="font-size:13px;color:rgba(255,255,255,.85)">
-            ${hi ? 'â‚¹99 à¤¸à¥‡ à¤•à¤® à¤®à¥‡à¤‚ à¤…à¤ªà¤¨à¤¾ à¤ªà¥‚à¤°à¤¾ à¤¬à¤¿à¤œà¤¼à¤¨à¥‡à¤¸ à¤¸à¤‚à¤­à¤¾à¤²à¥‹' : 'Run your entire business for less than â‚¹99'}
+            ${hi ? '₹99 à¤¸à¥‡ à¤•à¤® à¤®à¥‡à¤‚ à¤…à¤ªà¤¨à¤¾ à¤ªà¥‚à¤°à¤¾ à¤¬à¤¿à¤œà¤¼à¤¨à¥‡à¤¸ à¤¸à¤‚à¤­à¤¾à¤²à¥‹' : 'Run your entire business for less than ₹99'}
           </div>
         </div>
         <!-- Free vs Pro comparison -->
@@ -1995,18 +1995,18 @@ function openUpgradeModal() {
           <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“¦</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Inventory Management</div><div style="font-size:11px;color:var(--t2)">Stock tracking, low stock alerts, history</div></div></div>
           <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“Š</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Reports & Analytics</div><div style="font-size:11px;color:var(--t2)">Sales, GST summary, top customers</div></div></div>
           <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ’¬</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">WhatsApp Integration</div><div style="font-size:11px;color:var(--t2)">One-tap bill sharing & payment reminders</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“±</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Works Offline</div><div style="font-size:11px;color:var(--t2)">PWA â€” install on any device, works offline</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“±</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Works Offline</div><div style="font-size:11px;color:var(--t2)">PWA — install on any device, works offline</div></div></div>
         </div>
           </div>
           <!-- Price -->
           <div style="text-align:center;margin-bottom:14px">
             <div style="font-family:var(--font-h);font-size:13px;color:var(--t2);margin-bottom:4px">${hi?'à¤®à¤¾à¤¸à¤¿à¤• à¤¸à¤¦à¤¸à¥à¤¯à¤¤à¤¾':'Monthly Subscription'}</div>
-            <div style="font-family:var(--font-h);font-size:38px;font-weight:900;color:var(--acc)">â‚¹99<span style="font-size:14px;font-weight:500;color:var(--t2)">/month</span></div>
-            <div style="font-size:11px;color:var(--acc3);margin-top:2px">${hi?'à¤à¤• à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿ à¤°à¤¿à¤•à¤µà¤°à¥€ à¤¸à¥‡ â‚¹99 à¤µà¤¸à¥‚à¤² â€” à¤¬à¤¾à¤•à¥€ à¤¸à¤¬ à¤«à¤¾à¤¯à¤¦à¤¾':'Recover one payment â†’ â‚¹99 recovered. Rest is profit.'}</div>
+            <div style="font-family:var(--font-h);font-size:38px;font-weight:900;color:var(--acc)">₹99<span style="font-size:14px;font-weight:500;color:var(--t2)">/month</span></div>
+            <div style="font-size:11px;color:var(--acc3);margin-top:2px">${hi?'à¤à¤• à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿ à¤°à¤¿à¤•à¤µà¤°à¥€ à¤¸à¥‡ ₹99 à¤µà¤¸à¥‚à¤² — à¤¬à¤¾à¤•à¥€ à¤¸à¤¬ à¤«à¤¾à¤¯à¤¦à¤¾':'Recover one payment → ₹99 recovered. Rest is profit.'}</div>
             <div style="font-size:10px;color:var(--t3);margin-top:4px">${hi?'à¤•à¤­à¥€ à¤­à¥€ à¤°à¤¦à¥à¤¦ à¤•à¤°à¥‡à¤‚ Â· à¤•à¥‹à¤ˆ à¤›à¥à¤ªà¤¾ à¤šà¤¾à¤°à¥à¤œ à¤¨à¤¹à¥€à¤‚':'Cancel anytime Â· No hidden charges'}</div>
           </div>
           <button onclick="initiateUpgrade()" style="width:100%;padding:16px;border-radius:14px;background:linear-gradient(135deg,#F5A623,#FF8A00);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:16px;font-weight:800;cursor:pointer;margin-bottom:10px;letter-spacing:.3px">
-            ðŸš€ ${hi?'â‚¹99/à¤®à¤¾à¤¹ à¤®à¥‡à¤‚ à¤¸à¤¬à¥à¤¸à¤•à¥à¤°à¤¾à¤‡à¤¬ à¤•à¤°à¥‡à¤‚':'Subscribe for â‚¹99/month'}
+            ðŸš€ ${hi?'₹99/à¤®à¤¾à¤¹ à¤®à¥‡à¤‚ à¤¸à¤¬à¥à¤¸à¤•à¥à¤°à¤¾à¤‡à¤¬ à¤•à¤°à¥‡à¤‚':'Subscribe for ₹99/month'}
           </button>
           <button onclick="document.getElementById('upgrade-flow-modal').style.display='none'" style="width:100%;padding:12px;border-radius:14px;background:var(--surf2);border:1px solid var(--bord);color:var(--t2);font-size:14px;cursor:pointer;margin-bottom:16px">
             ${hi?'à¤¬à¤¾à¤¦ à¤®à¥‡à¤‚ à¤¦à¥‡à¤–à¥‚à¤‚à¤—à¤¾':'Maybe Later'}
@@ -2019,7 +2019,7 @@ function openUpgradeModal() {
 }
 
 function initiateUpgrade() {
-  // UPI payment flow - open UPI deep link for â‚¹99
+  // UPI payment flow - open UPI deep link for ₹99
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
   const upiId = 'shopbillpro@upi'; // TradeCrest UPI ID
   const name = encodeURIComponent('ShopBill Pro');
@@ -2028,7 +2028,7 @@ function initiateUpgrade() {
   window.open(upiUrl, '_blank');
   toast('Complete payment via UPI, then contact us on WhatsApp to activate Pro!', 'i', 6000);
   setTimeout(() => {
-    const wa = 'https://wa.me/91XXXXXXXXXX?text=' + encodeURIComponent('Hi, I paid â‚¹99 for ShopBill Pro. Shop: ' + (shop.name||'') + ' Owner: ' + (shop.owner_name||''));
+    const wa = 'https://wa.me/91XXXXXXXXXX?text=' + encodeURIComponent('Hi, I paid ₹99 for ShopBill Pro. Shop: ' + (shop.name||'') + ' Owner: ' + (shop.owner_name||''));
     window.open(wa, '_blank');
   }, 2000);
 }
@@ -2062,10 +2062,10 @@ function openRazorpayModal(shop) {
   const options = {
     key: 'rzp_live_XXXXXXXXXXXXXXXX', // Replace with your Razorpay key
     subscription_id: null, // Set after creating subscription via backend
-    amount: 9900, // â‚¹99 in paise (fallback for one-time)
+    amount: 9900, // ₹99 in paise (fallback for one-time)
     currency: 'INR',
     name: 'ShopBill Pro',
-    description: 'Pro Plan â€” Unlimited Bills',
+    description: 'Pro Plan — Unlimited Bills',
     image: '/icons/icon-192x192.png',
     prefill: {
       name: shop.owner_name || '',
@@ -2129,14 +2129,14 @@ function fallbackUPIUpgrade(shop) {
   window.open(upiUrl, '_blank');
   setTimeout(() => {
     const msg = encodeURIComponent(
-      'Hi! I paid â‚¹99 for ShopBill Pro.\n' +
+      'Hi! I paid ₹99 for ShopBill Pro.\n' +
       'Shop: ' + (shop.name || '') + '\n' +
       'Owner: ' + (shop.owner_name || '') + '\n' +
       'Please activate my Pro plan. ðŸ™'
     );
     window.open('https://wa.me/919999999999?text=' + msg, '_blank');
   }, 2000);
-  toast('Complete â‚¹99 UPI payment, then confirm on WhatsApp to activate Pro!', 'i', 8000);
+  toast('Complete ₹99 UPI payment, then confirm on WhatsApp to activate Pro!', 'i', 8000);
 }
 
 function openAboutModal() {
@@ -2208,8 +2208,8 @@ function checkUpgradeTrigger(event) {
   // Trigger 2: When trying to send payment reminder
   if (event === 'reminder_attempt') {
     const msg = hi
-      ? 'ðŸ“² WhatsApp à¤°à¤¿à¤®à¤¾à¤‡à¤‚à¤¡à¤° Pro à¤«à¥€à¤šà¤° à¤¹à¥ˆ\nâ‚¹99/à¤®à¤¾à¤¹ à¤®à¥‡à¤‚ à¤…à¤ªà¤—à¥à¤°à¥‡à¤¡ à¤•à¤°à¥‡à¤‚ à¤”à¤° à¤à¤• à¤•à¥à¤²à¤¿à¤• à¤®à¥‡à¤‚ à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿ à¤°à¤¿à¤®à¤¾à¤‡à¤‚à¤¡à¤° à¤­à¥‡à¤œà¥‡à¤‚!'
-      : 'ðŸ“² WhatsApp reminders are a Pro feature\nUpgrade for â‚¹99/month and recover dues in 1 tap!';
+      ? 'ðŸ“² WhatsApp à¤°à¤¿à¤®à¤¾à¤‡à¤‚à¤¡à¤° Pro à¤«à¥€à¤šà¤° à¤¹à¥ˆ\n₹99/à¤®à¤¾à¤¹ à¤®à¥‡à¤‚ à¤…à¤ªà¤—à¥à¤°à¥‡à¤¡ à¤•à¤°à¥‡à¤‚ à¤”à¤° à¤à¤• à¤•à¥à¤²à¤¿à¤• à¤®à¥‡à¤‚ à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿ à¤°à¤¿à¤®à¤¾à¤‡à¤‚à¤¡à¤° à¤­à¥‡à¤œà¥‡à¤‚!'
+      : 'ðŸ“² WhatsApp reminders are a Pro feature\nUpgrade for ₹99/month and recover dues in 1 tap!';
     if(window.openUpgradeModal) openUpgradeModal();
     else toast(msg, 'i', 5000);
   }
@@ -2386,7 +2386,7 @@ function devSetPlan(plan) {
           <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“¦</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Inventory Management</div><div style="font-size:11px;color:var(--t2)">Stock tracking, low stock alerts, history</div></div></div>
           <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“Š</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Reports & Analytics</div><div style="font-size:11px;color:var(--t2)">Sales, GST summary, top customers</div></div></div>
           <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ’¬</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">WhatsApp Integration</div><div style="font-size:11px;color:var(--t2)">One-tap bill sharing & payment reminders</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“±</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Works Offline</div><div style="font-size:11px;color:var(--t2)">PWA â€” install on any device, works offline</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">ðŸ“±</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Works Offline</div><div style="font-size:11px;color:var(--t2)">PWA — install on any device, works offline</div></div></div>
         </div>}
         </div>
       </div>
@@ -2411,7 +2411,7 @@ function devSetPlan(plan) {
 <script>
 (function(){
   if (!window.SBPSidebar || typeof window.SBPSidebar.render !== 'function') {
-    console.warn('[1B-C/F-Scale] SBPSidebar lib not loaded â€” sidebar will not render');
+    console.warn('[1B-C/F-Scale] SBPSidebar lib not loaded — sidebar will not render');
     return;
   }
   function renderForViewport() {
@@ -2451,7 +2451,7 @@ function devSetPlan(plan) {
 // Hardcoded so the URL shown to owners is always brand-correct,
 // regardless of which Vercel deployment domain settings.html was loaded from.
 // To migrate to root domain (shopbillpro.in/s/...) per Master Plan A-04,
-// just change this constant â€” no other code changes needed.
+// just change this constant — no other code changes needed.
 const PUBLIC_SHOP_BASE_URL = 'https://app.shopbillpro.in';
 
 let _pspSlug = null;
@@ -2470,14 +2470,14 @@ async function pspLoadSlug() {
       if (urlRow) { urlRow.textContent = url; urlRow.style.display = 'block'; }
       if (loadingRow) loadingRow.style.display = 'none';
     } else if (error) {
-      // Migration not deployed yet, or no row â€” show placeholder
+      // Migration not deployed yet, or no row — show placeholder
       const loadingRow = document.getElementById('psp-loading-row');
       if (loadingRow) loadingRow.innerHTML = '<span class="lang-en">Save shop details once to activate your page</span><span class="lang-hi">à¤ªà¥‡à¤œ à¤¶à¥à¤°à¥‚ à¤•à¤°à¤¨à¥‡ à¤•à¥‡ à¤²à¤¿à¤ à¤¶à¥‰à¤ª à¤µà¤¿à¤µà¤°à¤£ à¤¸à¥‡à¤µ à¤•à¤°à¥‡à¤‚</span>';
     }
   } catch (e) {
     console.warn('[PSP] slug load error:', e);
     const loadingRow = document.getElementById('psp-loading-row');
-    if (loadingRow) loadingRow.innerHTML = '<span class="lang-en">Page setup pending â€” save shop details to activate</span><span class="lang-hi">à¤ªà¥‡à¤œ à¤¸à¥‡à¤Ÿà¤…à¤ª à¤ªà¥‡à¤‚à¤¡à¤¿à¤‚à¤— â€” à¤¶à¥‰à¤ª à¤µà¤¿à¤µà¤°à¤£ à¤¸à¥‡à¤µ à¤•à¤°à¥‡à¤‚</span>';
+    if (loadingRow) loadingRow.innerHTML = '<span class="lang-en">Page setup pending — save shop details to activate</span><span class="lang-hi">à¤ªà¥‡à¤œ à¤¸à¥‡à¤Ÿà¤…à¤ª à¤ªà¥‡à¤‚à¤¡à¤¿à¤‚à¤— — à¤¶à¥‰à¤ª à¤µà¤¿à¤µà¤°à¤£ à¤¸à¥‡à¤µ à¤•à¤°à¥‡à¤‚</span>';
   }
 }
 
@@ -2571,7 +2571,7 @@ if (document.readyState === 'loading') {
   // â”€â”€ Public entry: opens the wizard in change-mode â”€â”€
   window.openChangeShopType = async function(){
     if (!window.SBPWizard) {
-      if (window.toast) toast('Wizard library not loaded â€” refresh the page', 'e');
+      if (window.toast) toast('Wizard library not loaded — refresh the page', 'e');
       return;
     }
 
@@ -2586,7 +2586,7 @@ if (document.readyState === 'loading') {
           return;
         }
       }
-    } catch(e){ /* proceed anyway â€” server will reject if needed */ }
+    } catch(e){ /* proceed anyway — server will reject if needed */ }
 
     // Open wizard in change mode
     SBPWizard.open({

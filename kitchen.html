@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script src="lib/auth-guard.js"></script>
@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#F5A623">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>ShopBill Pro â€” Kitchen</title>
+<title>ShopBill Pro — Kitchen</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
 <link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
@@ -44,7 +44,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 #app-layout{display:flex;min-height:100vh}
 #main-col{margin-left:220px;width:calc(100% - 220px)}
 /* ============================================================
-   SIDEBAR REDESIGN v2 â€” rolled out (approved on dashboard).
+   SIDEBAR REDESIGN v2 — rolled out (approved on dashboard).
    Modern app aesthetic: no native scrollbar, accent-bar active
    state, smooth hover, polished header/footer. Pure CSS; engine,
    DOM, mobile drawer, and any per-page #dsb position override are
@@ -333,7 +333,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div>
         <div class="kds-title">ðŸ‘¨â€ðŸ³ <span class="lang-en">Kitchen</span><span class="lang-hi">à¤•à¤¿à¤šà¤¨</span></div>
       </div>
-      <div id="pending-badge" class="kds-badge none">â€”</div>
+      <div id="pending-badge" class="kds-badge none">—</div>
       <button class="kds-add-btn" onclick="openAddModal()">+ <span class="lang-en">Add Order</span></button>
       <button class="kds-add-btn" onclick="loadOrders()" title="Refresh">â†»</button>
     </div>
@@ -408,11 +408,11 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
      time so this page doesn't appear sidebar-less for ~300ms while async
      data loads. Mirrors the canonical pattern used by dashboard / bills /
      customers / settings. The page's own SBPSidebar.render() calls inside
-     render() still fire later â€” they're idempotent re-renders. -->
+     render() still fire later — they're idempotent re-renders. -->
 <script>
 (function(){
   if (!window.SBPSidebar || typeof window.SBPSidebar.render !== 'function') {
-    console.warn('[067-hf] SBPSidebar lib not loaded â€” sidebar will not render');
+    console.warn('[067-hf] SBPSidebar lib not loaded — sidebar will not render');
     return;
   }
   function renderForViewport(){
@@ -487,9 +487,9 @@ function elapsed(isoStr){
 }
 function elapsedColor(isoStr){
   const m = Math.floor((Date.now()-new Date(isoStr).getTime())/60000);
-  if(m >= 20) return '#EF4444';   // red â€” very late
-  if(m >= 10) return '#F5A623';   // orange â€” late
-  return '#10B981';               // green â€” fresh
+  if(m >= 20) return '#EF4444';   // red — very late
+  if(m >= 10) return '#F5A623';   // orange — late
+  return '#10B981';               // green — fresh
 }
 
 // â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -631,11 +631,11 @@ function startTimer(){
 // â”€â”€ Init â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 (async function init(){
   if(!isBiz()){
-    document.getElementById('kds-grid').innerHTML=`<div class="kds-empty" style="grid-column:1/-1"><div class="kds-empty-icon">ðŸ‘¨â€ðŸ³</div><div class="kds-empty-title">Kitchen Display â€” Business</div><div class="kds-empty-msg">The Kitchen Display System is part of the Business plan (â‚¹499/mo). Restaurants get a 60-day free trial.</div></div>`;
+    document.getElementById('kds-grid').innerHTML=`<div class="kds-empty" style="grid-column:1/-1"><div class="kds-empty-icon">ðŸ‘¨â€ðŸ³</div><div class="kds-empty-title">Kitchen Display — Business</div><div class="kds-empty-msg">The Kitchen Display System is part of the Business plan (₹499/mo). Restaurants get a 60-day free trial.</div></div>`;
     SBPSidebar.render('kitchen');
     return;
   }
-  if(!_shopId){toast('No shop found â€” log in again','e');return;}
+  if(!_shopId){toast('No shop found — log in again','e');return;}
   await loadOrders();
   startTimer();
 })();

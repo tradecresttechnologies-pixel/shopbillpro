@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script src="lib/auth-guard.js"></script>
 <script>
-// Pre-paint theme â€” eliminates darkâ†’light flash
+// Pre-paint theme — eliminates dark→light flash
 (function(){try{var t=localStorage.getItem('sbp_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}})();
 </script>
 <meta charset="UTF-8">
@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#F5A623">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>ShopBill Pro â€” Front Desk</title>
+<title>ShopBill Pro — Front Desk</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
 <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192x192.png">
 <link rel="manifest" href="manifest.json">
@@ -49,7 +49,7 @@ html,body{font-family:'Noto Sans','Noto Sans Devanagari',sans-serif;-webkit-font
   --rs:14px;--tr:.2s ease;--rose:#F43F5E;--violet:#8B5CF6;--slate:#64748B;
   --safe-bottom:env(safe-area-inset-bottom,0px);
 
-  /* Tile palettes â€” calibrated for both themes */
+  /* Tile palettes — calibrated for both themes */
   --arr-bg: rgba(245,166,35,.10);
   --arr-fg: #F5A623;
   --arr-bord: rgba(245,166,35,.25);
@@ -105,7 +105,7 @@ html[lang="hi"] .lang-en{display:none!important}
 .drawer-footer .drawer-item{color:#EF4444}
 .drawer-ver{text-align:center;font-size:11px;color:var(--t2);margin-top:4px}
 /* ============================================================
-   SIDEBAR REDESIGN v2 â€” rolled out (approved on dashboard).
+   SIDEBAR REDESIGN v2 — rolled out (approved on dashboard).
    Modern app aesthetic: no native scrollbar, accent-bar active
    state, smooth hover, polished header/footer. Pure CSS; engine,
    DOM, mobile drawer, and any per-page #dsb position override are
@@ -249,7 +249,7 @@ html[lang="hi"] .lang-en{display:none!important}
 .live-pill.offline .live-dot{background:var(--rose);animation:none}
 .live-pill.offline{color:var(--rose)}
 
-/* â”€â”€ 2x2 (mobile) â†’ 1x4 (desktop â‰¥1024px) tile grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* â”€â”€ 2x2 (mobile) → 1x4 (desktop â‰¥1024px) tile grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .tile-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px}
 @media (min-width:1024px){
   #app{max-width:1280px}
@@ -376,7 +376,7 @@ html[lang="hi"] .lang-en{display:none!important}
   <div id="hero" class="hero" style="display:none">
     <div class="hero-left">
       <div class="hero-eyebrow"><span class="lang-en">TODAY</span><span class="lang-hi">à¤†à¤œ</span></div>
-      <div class="hero-date" id="hero-date">â€”</div>
+      <div class="hero-date" id="hero-date">—</div>
       <div class="hero-day" id="hero-day"></div>
     </div>
     <div class="hero-right">
@@ -386,7 +386,7 @@ html[lang="hi"] .lang-en{display:none!important}
           <circle class="occ-fill"  cx="27" cy="27" r="22" id="occ-fill"
                   stroke-dasharray="138.23" stroke-dashoffset="138.23"/>
         </svg>
-        <div class="occ-pct" id="occ-pct">â€”</div>
+        <div class="occ-pct" id="occ-pct">—</div>
       </div>
       <div class="occ-label"><span class="lang-en">OCCUPANCY</span><span class="lang-hi">à¤…à¤§à¤¿à¤­à¥‹à¤—</span></div>
     </div>
@@ -481,12 +481,12 @@ function avColor(name){
 
 function fmtINR(n){
   const v = Math.round(parseFloat(n||0));
-  return 'â‚¹' + v.toLocaleString('en-IN');
+  return '₹' + v.toLocaleString('en-IN');
 }
 
 function fmtDateLong(d){
   // d is YYYY-MM-DD; format "9 May 2026" + day name in IST
-  if(!d) return 'â€”';
+  if(!d) return '—';
   const dt = new Date(d + 'T00:00:00');
   return dt.toLocaleDateString('en-IN', {day:'numeric', month:'long', year:'numeric'});
 }
@@ -522,7 +522,7 @@ function renderHero(payload){
 
   const pct = parseInt(payload.counts?.occupancy_pct || 0, 10);
   $('#occ-pct').textContent = pct + '%';
-  // Circle: r=22 â†’ circumference â‰ˆ 138.23
+  // Circle: r=22 → circumference â‰ˆ 138.23
   const C = 138.23;
   const offset = C * (1 - pct/100);
   $('#occ-fill').setAttribute('stroke-dashoffset', offset);
@@ -537,7 +537,7 @@ function renderTiles(payload){
   const c = payload.counts || {};
   const tiles = [
     {
-      key:'arr', cls:'arr', icon:'â†’', label:'ARRIVALS', labelHi:'à¤†à¤—à¤®à¤¨',
+      key:'arr', cls:'arr', icon:'→', label:'ARRIVALS', labelHi:'à¤†à¤—à¤®à¤¨',
       count: c.arrivals_today, sub:'Expected today', subHi:'à¤†à¤œ à¤…à¤ªà¥‡à¤•à¥à¤·à¤¿à¤¤',
       list: payload.arrivals || [],
       onClick:`window.location.href='bookings.html?filter=today'`,
@@ -545,7 +545,7 @@ function renderTiles(payload){
         <div class="tile-item" onclick="event.stopPropagation();openBooking('${b.id}')">
           <div class="ti-av" style="background:${avColor(b.customer_name)}">${initials(b.customer_name)}</div>
           <div class="ti-nm">${escHtml(b.customer_name||'Guest')}</div>
-          <div class="ti-meta">${escHtml(b.room_number||'â€”')}</div>
+          <div class="ti-meta">${escHtml(b.room_number||'—')}</div>
         </div>`
     },
     {
@@ -557,7 +557,7 @@ function renderTiles(payload){
         <div class="tile-item" onclick="event.stopPropagation();openBooking('${b.id}')">
           <div class="ti-av" style="background:${avColor(b.customer_name)}">${initials(b.customer_name)}</div>
           <div class="ti-nm">${escHtml(b.customer_name||'Guest')}</div>
-          <div class="ti-meta">${escHtml(b.room_number||'â€”')}</div>
+          <div class="ti-meta">${escHtml(b.room_number||'—')}</div>
         </div>`
     },
     {
@@ -572,7 +572,7 @@ function renderTiles(payload){
         <div class="tile-item" onclick="event.stopPropagation();openBooking('${b.id}')">
           <div class="ti-av" style="background:${avColor(b.customer_name)}">${initials(b.customer_name)}</div>
           <div class="ti-nm">${escHtml(b.customer_name||'Guest')}</div>
-          <div class="ti-meta">${escHtml(b.room_number||'â€”')} Â· ${drTxt}</div>
+          <div class="ti-meta">${escHtml(b.room_number||'—')} Â· ${drTxt}</div>
         </div>`;
       }
     },
@@ -583,7 +583,7 @@ function renderTiles(payload){
       onClick:`window.location.href='rooms.html'`,
       itemRender: (r)=>`
         <div class="tile-item" onclick="event.stopPropagation();window.location.href='walk-in.html?room=${r.id}'">
-          <div class="ti-av">${escHtml(r.room_number||'â€”')}</div>
+          <div class="ti-av">${escHtml(r.room_number||'—')}</div>
           <div class="ti-nm">${escHtml(r.room_type_name||'Room')}</div>
           <div class="ti-meta">${fmtINR(r.base_price)}</div>
         </div>`
@@ -701,7 +701,7 @@ async function init(){
   }
 
   if(!_sb){
-    toast('Network library not loaded â€” refresh', 'e', 5000);
+    toast('Network library not loaded — refresh', 'e', 5000);
     return;
   }
 
@@ -714,7 +714,7 @@ async function init(){
     return;
   }
 
-  // Pro/Business gate â€” hospitality is paid
+  // Pro/Business gate — hospitality is paid
   if(!isPro()){
     $('#skeleton-host').style.display = 'none';
     $('#locked').style.display = 'block';

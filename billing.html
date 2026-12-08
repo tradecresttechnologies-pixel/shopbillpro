@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script src="lib/auth-guard.js"></script>
 <script>
-// FIX â€” Pre-paint theme application (eliminates darkâ†’light flash)
+// FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
   try {
     var t = localStorage.getItem('sbp_theme');
@@ -20,12 +20,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180x180.png?v=2">
-<title>ShopBill Pro â€” Billing</title>
+<title>ShopBill Pro — Billing</title>
 <link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Noto+Sans:wght@300;400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script>
-// FIX #18, #48, #49 â€” Unified plan check with name normalization + expiry
+// FIX #18, #48, #49 — Unified plan check with name normalization + expiry
 function _sbpPlanInfo(){
   const s=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   let plan=(s.plan||'free').toLowerCase();
@@ -38,7 +38,7 @@ function isPro(){const p=_sbpPlanInfo().plan;return p==='pro'||p==='business';}
 function isBiz(){return _sbpPlanInfo().plan==='business';}
 function isBusiness(){return _sbpPlanInfo().plan==='business';}
 function isFree(){return _sbpPlanInfo().plan==='free';}
-// FIX #3 â€” IST-aware date (UTC toISOString shifts -5:30 in India)
+// FIX #3 — IST-aware date (UTC toISOString shifts -5:30 in India)
 function sbpToday(){var d=new Date();return sbpFmt(d);}
 function sbpFmt(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function sbpYM(){return sbpToday().slice(0,7);}
@@ -304,7 +304,7 @@ body{background:var(--bg);color:var(--text)}
 
 /* â•â• Desktop Sidebar â•â• */
 /* ============================================================
-   SIDEBAR REDESIGN v2 â€” rolled out (approved on dashboard).
+   SIDEBAR REDESIGN v2 — rolled out (approved on dashboard).
    Modern app aesthetic: no native scrollbar, accent-bar active
    state, smooth hover, polished header/footer. Pure CSS; engine,
    DOM, mobile drawer, and any per-page #dsb position override are
@@ -542,7 +542,7 @@ html,body{height:100%;overflow:hidden}
       <div class="gst-toggle-row" onclick="toggleGSTMode()">
         <div class="gst-toggle-info">
           <div class="gst-toggle-title">ðŸ›ï¸ GST Tax Invoice Mode</div>
-          <div class="gst-toggle-sub">For GST-registered customers â€” shows CGST/SGST/IGST</div>
+          <div class="gst-toggle-sub">For GST-registered customers — shows CGST/SGST/IGST</div>
         </div>
         <label class="toggle-switch" onclick="event.stopPropagation()">
           <input type="checkbox" id="gst-mode-chk" onchange="toggleGSTMode(this.checked)">
@@ -607,14 +607,14 @@ html,body{height:100%;overflow:hidden}
           <button onclick="saveAsCustomer()" style="font-size:11px;padding:4px 10px;border-radius:20px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);color:var(--acc3);cursor:pointer;font-weight:700">ðŸ’¾ Save as Customer</button>
         </div>
 
-        <!-- Loyalty Banner (009_loyalty) â€” shown when saved customer is selected and loyalty is enabled -->
+        <!-- Loyalty Banner (009_loyalty) — shown when saved customer is selected and loyalty is enabled -->
         <div id="bill-loyalty-banner" style="display:none;margin-top:10px;background:linear-gradient(135deg,rgba(245,166,35,.12),rgba(255,138,0,.06));border:1.5px solid rgba(245,166,35,.30);border-radius:12px;padding:10px 12px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
             <div style="font-size:12px">
               <span style="font-size:18px">ðŸŽ</span>
               <strong id="bill-loyalty-name"></strong>
               has <strong id="bill-loyalty-points" style="color:var(--acc)">0</strong> points
-              <span id="bill-loyalty-value" style="color:var(--t2);font-size:11px">(â‰ˆ â‚¹0)</span>
+              <span id="bill-loyalty-value" style="color:var(--t2);font-size:11px">(â‰ˆ ₹0)</span>
             </div>
             <button id="bill-loyalty-redeem-btn" onclick="openLoyaltyRedeem()"
                     style="font-size:11px;padding:6px 12px;border-radius:8px;background:var(--acc);border:none;color:#0A0E1A;cursor:pointer;font-weight:700;display:none">
@@ -651,12 +651,12 @@ html,body{height:100%;overflow:hidden}
         <div style="background:var(--surf2);border:1.5px solid var(--bord);border-radius:var(--rs);padding:11px;margin-bottom:9px">
           <div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Bill Discount / à¤¬à¤¿à¤² à¤ªà¤° à¤›à¥‚à¤Ÿ</div>
           <div class="disc-type-row">
-            <div class="disc-type-btn on" id="disc-flat-btn" onclick="setDiscType('flat',this)">â‚¹ Flat Amount</div>
+            <div class="disc-type-btn on" id="disc-flat-btn" onclick="setDiscType('flat',this)">₹ Flat Amount</div>
             <div class="disc-type-btn"    id="disc-pct-btn"  onclick="setDiscType('pct',this)">% Percentage</div>
           </div>
           <div style="display:flex;gap:7px;align-items:center">
             <input type="number" id="disc-inp" placeholder="0" oninput="calcTotals()" style="flex:1;background:var(--surf);border:1.5px solid var(--bord);border-radius:var(--rs);padding:10px 12px;color:var(--text);font-size:14px;font-weight:700;font-family:var(--font-h);outline:none">
-            <span id="disc-unit-lbl" style="font-size:14px;font-weight:800;color:var(--acc);flex-shrink:0;min-width:20px">â‚¹</span>
+            <span id="disc-unit-lbl" style="font-size:14px;font-weight:800;color:var(--acc);flex-shrink:0;min-width:20px">₹</span>
           </div>
         </div>
 
@@ -667,11 +667,11 @@ html,body{height:100%;overflow:hidden}
 
       <!-- Totals -->
       <div class="tot-box">
-        <div class="tot-row"><span>Subtotal (before GST)</span><span id="s-sub">â‚¹0.00</span></div>
-        <div class="tot-row"><span id="s-gst-lbl">Total GST</span><span id="s-gst">â‚¹0.00</span></div>
-        <div class="tot-row" id="s-item-disc-row" style="display:none"><span>Item Discounts</span><span id="s-item-disc" style="color:var(--acc2)">-â‚¹0.00</span></div>
-        <div class="tot-row" id="s-bill-disc-row" style="display:none"><span>Bill Discount</span><span id="s-bill-disc" style="color:var(--acc2)">-â‚¹0.00</span></div>
-        <div class="tot-row grand"><span>Grand Total</span><span id="s-grand">â‚¹0.00</span></div>
+        <div class="tot-row"><span>Subtotal (before GST)</span><span id="s-sub">₹0.00</span></div>
+        <div class="tot-row"><span id="s-gst-lbl">Total GST</span><span id="s-gst">₹0.00</span></div>
+        <div class="tot-row" id="s-item-disc-row" style="display:none"><span>Item Discounts</span><span id="s-item-disc" style="color:var(--acc2)">-₹0.00</span></div>
+        <div class="tot-row" id="s-bill-disc-row" style="display:none"><span>Bill Discount</span><span id="s-bill-disc" style="color:var(--acc2)">-₹0.00</span></div>
+        <div class="tot-row grand"><span>Grand Total</span><span id="s-grand">₹0.00</span></div>
       </div>
 
       <!-- Action Buttons -->
@@ -715,7 +715,7 @@ html,body{height:100%;overflow:hidden}
         <div class="cart-foot">
           <div class="cart-total-row">
             <div class="cart-total-lbl">Total</div>
-            <div class="cart-total-val" id="cart-total">â‚¹0</div>
+            <div class="cart-total-val" id="cart-total">₹0</div>
           </div>
           <button class="pos-bill-btn" onclick="posCheckout()">ðŸ§¾ Bill Now</button>
         </div>
@@ -758,7 +758,7 @@ html,body{height:100%;overflow:hidden}
         <div id="bm-part-btn" onclick="setPartial('partial')" style="flex:1;padding:9px;border-radius:var(--rs);border:1.5px solid var(--bord);background:var(--surf2);text-align:center;font-size:12px;font-weight:700;color:var(--t2);cursor:pointer">ðŸ”€ Partial</div>
       </div>
       <div id="partial-amt-row" style="display:none;margin-bottom:10px">
-        <div class="ff" style="margin:0"><label>Amount Being Paid Now â‚¹</label>
+        <div class="ff" style="margin:0"><label>Amount Being Paid Now ₹</label>
           <input type="number" id="partial-amt" placeholder="Enter amount">
         </div>
       </div>
@@ -772,7 +772,7 @@ html,body{height:100%;overflow:hidden}
       <div id="settle-print-btn-area" style="display:contents"></div>
       <button class="btn-sec" onclick="closeModal('bill-preview-modal')" style="color:var(--t2)">â† Back</button>
     </div>
-    <button class="btn-pri" id="confirm-settle-btn" onclick="confirmSettle()">âœ… Confirm & Save â€” Cash</button>
+    <button class="btn-pri" id="confirm-settle-btn" onclick="confirmSettle()">âœ… Confirm & Save — Cash</button>
     <div style="height:10px"></div>
   </div>
 </div>
@@ -801,7 +801,7 @@ html,body{height:100%;overflow:hidden}
     <div id="cart-sheet-list" style="max-height:40vh;overflow-y:auto;margin-bottom:12px"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
       <div style="font-size:13px;color:var(--t2);font-weight:600">Total</div>
-      <div class="cart-total-val" id="cart-sheet-total">â‚¹0</div>
+      <div class="cart-total-val" id="cart-sheet-total">₹0</div>
     </div>
     <button class="btn-pri" onclick="closeModal('pos-cart-sheet');posCheckout()">ðŸ§¾ Bill Now</button>
     <div style="height:8px"></div>
@@ -832,7 +832,7 @@ html,body{height:100%;overflow:hidden}
     <div class="fsec" style="margin-bottom:12px">
       <div class="fsec-t" style="margin-bottom:8px">Discount</div>
       <div class="disc-type-row">
-        <div class="disc-type-btn on" id="pco-flat-btn" onclick="setPCODiscType('flat',this)">â‚¹ Flat</div>
+        <div class="disc-type-btn on" id="pco-flat-btn" onclick="setPCODiscType('flat',this)">₹ Flat</div>
         <div class="disc-type-btn"    id="pco-pct-btn"  onclick="setPCODiscType('pct',this)">% Percent</div>
       </div>
       <input type="number" id="pco-disc-val" placeholder="0" oninput="pcoCalcTotal()" style="width:100%;background:var(--surf);border:1.5px solid var(--bord);border-radius:var(--rs);padding:10px 12px;color:var(--text);font-size:14px;font-weight:700;font-family:var(--font-h);outline:none">
@@ -841,7 +841,7 @@ html,body{height:100%;overflow:hidden}
     <!-- Total -->
     <div style="background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.2);border-radius:var(--rs);padding:13px;margin-bottom:12px;text-align:center">
       <div style="font-size:11px;color:var(--t2);font-weight:600;margin-bottom:4px">GRAND TOTAL</div>
-      <div style="font-family:var(--font-h);font-size:32px;font-weight:900;color:var(--acc)" id="pco-grand-big">â‚¹0</div>
+      <div style="font-family:var(--font-h);font-size:32px;font-weight:900;color:var(--acc)" id="pco-grand-big">₹0</div>
       <div style="font-size:11px;color:var(--t2);margin-top:4px" id="pco-items-count">0 items</div>
     </div>
 
@@ -863,7 +863,7 @@ html,body{height:100%;overflow:hidden}
     </div>
 
     <button onclick="previewPOSBill()" style="width:100%;padding:12px;border-radius:12px;background:var(--surf2);border:1.5px solid var(--bord);color:var(--text);font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer;margin-bottom:8px">ðŸ‘ï¸ Preview Bill</button>
-    <button class="btn-pri" id="pco-confirm-btn" onclick="confirmPOSCheckout()">âœ… Confirm â€” Cash Â· â‚¹0</button>
+    <button class="btn-pri" id="pco-confirm-btn" onclick="confirmPOSCheckout()">âœ… Confirm — Cash Â· ₹0</button>
     <div style="height:8px"></div>
   </div>
 </div>
@@ -904,7 +904,7 @@ html,body{height:100%;overflow:hidden}
 
 <script>
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-// SHOPBILL PRO â€” BILLING ENGINE
+// SHOPBILL PRO — BILLING ENGINE
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 // â”€â”€ Supabase â”€â”€
@@ -971,9 +971,9 @@ function toggleTheme(){
 }
 function openModal(id){const el=document.getElementById(id);el.classList.add('open');el.style.display='flex';el.addEventListener('click',e=>{if(e.target===el)closeModal(id);},{once:true})}
 function closeModal(id){const el=document.getElementById(id);el.classList.remove('open');el.style.display='none'}
-function fINR(n){return 'â‚¹'+(parseFloat(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2})}
+function fINR(n){return '₹'+(parseFloat(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2})}
 function todayISO(){return sbpToday()}
-// FIX #10 â€” Auto-record cash entry in Cash Register if open today
+// FIX #10 — Auto-record cash entry in Cash Register if open today
 function sbpRecordCashIn(amount, desc, who){
   try {
     const reg = JSON.parse(localStorage.getItem('sbp_register')||'{}');
@@ -997,7 +997,7 @@ function switchMode(mode){
   document.getElementById('tab-pos').classList.toggle('on',!isManual);
   document.getElementById('view-manual').style.display=isManual?'flex':'none';
   document.getElementById('view-pos').style.display=isManual?'none':'flex';
-  document.getElementById('page-title').textContent=isManual?'New Invoice':'POS â€” Quick Billing';
+  document.getElementById('page-title').textContent=isManual?'New Invoice':'POS — Quick Billing';
   if(!isManual){
     // Always reload products from localStorage when entering POS mode
     // Picks up any products added in POS Admin after page loaded
@@ -1037,13 +1037,13 @@ function addItem(prefill){
       <div class="item-suggestions"></div>
     </div>
     <div class="ff" style="margin:0"><label>Qty</label><input type="number" class="it-qty" placeholder="1" min="0" step="any" oninput="calcTotals()"></div>
-    <div class="ff" style="margin:0"><label>Rate â‚¹</label><input type="number" class="it-rt" placeholder="0" min="0" step="any" oninput="calcTotals()"></div>
+    <div class="ff" style="margin:0"><label>Rate ₹</label><input type="number" class="it-rt" placeholder="0" min="0" step="any" oninput="calcTotals()"></div>
     <div class="ff" style="margin:0"><label>GST%</label>
       <select class="it-gst" onchange="calcTotals()" style="width:100%;background:var(--surf2);border:1.5px solid var(--bord);border-radius:var(--rs);padding:10px 4px;color:var(--text);font-size:12px;outline:none;appearance:none">
         <option value="0">0%</option><option value="5" selected>5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option>
       </select>
     </div>
-    <div class="ff" style="margin:0"><label>Disc â‚¹</label><input type="number" class="it-disc" placeholder="0" min="0" oninput="calcTotals()"></div>
+    <div class="ff" style="margin:0"><label>Disc ₹</label><input type="number" class="it-disc" placeholder="0" min="0" oninput="calcTotals()"></div>
     <div class="rm-btn-wrap" style="align-self:end;margin-bottom:12px"><button class="rm-btn" onclick="removeItem(this)" title="Remove">Ã—</button></div>
   </div>`;
   wrap.appendChild(d);
@@ -1069,10 +1069,10 @@ function addItem(prefill){
   d.querySelector('.it-nm').focus();
 }
 
-// Batch 019 â€” open Universal Item Picker
+// Batch 019 — open Universal Item Picker
 function openItemPicker(){
   if(typeof SBPItemPicker === 'undefined' || !SBPItemPicker.open){
-    if(typeof toast==='function') toast('Item picker not loaded â€” refresh the page','e');
+    if(typeof toast==='function') toast('Item picker not loaded — refresh the page','e');
     return;
   }
   const shop = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
@@ -1126,7 +1126,7 @@ function showItemSuggestions(input){
         <div class="item-sugg-name">${p.name}</div>
         <div class="item-sugg-meta">${p.category||''} ${p.stock_qty!=null?'Â· Stock: '+p.stock_qty:''}</div>
       </div>
-      <div class="item-sugg-price">â‚¹${p.price||p.selling_price||0}</div>
+      <div class="item-sugg-price">₹${p.price||p.selling_price||0}</div>
     </div>`).join('');
   sugg.classList.add('show');
 }
@@ -1196,17 +1196,17 @@ function calcTotals(){
 
   const grand=Math.max(0,netAfterAllDisc+totalGST);
 
-  document.getElementById('s-sub').textContent='â‚¹'+sub.toFixed(2);
-  document.getElementById('s-gst').textContent='â‚¹'+totalGST.toFixed(2);
-  document.getElementById('s-grand').textContent='â‚¹'+grand.toFixed(2);
+  document.getElementById('s-sub').textContent='₹'+sub.toFixed(2);
+  document.getElementById('s-gst').textContent='₹'+totalGST.toFixed(2);
+  document.getElementById('s-grand').textContent='₹'+grand.toFixed(2);
   const rates=Object.keys(gstMap).filter(r=>gstMap[r]>0);
   document.getElementById('s-gst-lbl').textContent=rates.length===1?'GST ('+rates[0]+'%)':'Total GST';
   const iDiscRow=document.getElementById('s-item-disc-row');
   iDiscRow.style.display=totalItemDisc>0?'flex':'none';
-  document.getElementById('s-item-disc').textContent='-â‚¹'+totalItemDisc.toFixed(2);
+  document.getElementById('s-item-disc').textContent='-₹'+totalItemDisc.toFixed(2);
   const bDiscRow=document.getElementById('s-bill-disc-row');
   bDiscRow.style.display=billDisc>0?'flex':'none';
-  document.getElementById('s-bill-disc').textContent='-â‚¹'+billDisc.toFixed(2);
+  document.getElementById('s-bill-disc').textContent='-₹'+billDisc.toFixed(2);
   window._lastCalc={sub,totalGST,totalItemDisc,billDisc,grand,gstMap};
 }
 
@@ -1214,8 +1214,8 @@ function setDiscType(type,el){
   _discType=type;
   document.getElementById('disc-flat-btn').classList.toggle('on',type==='flat');
   document.getElementById('disc-pct-btn').classList.toggle('on',type==='pct');
-  document.getElementById('disc-unit-lbl').textContent=type==='pct'?'%':'â‚¹';
-  document.getElementById('disc-inp').placeholder=type==='pct'?'e.g. 10 for 10% off':'e.g. 50 for â‚¹50 off';
+  document.getElementById('disc-unit-lbl').textContent=type==='pct'?'%':'₹';
+  document.getElementById('disc-inp').placeholder=type==='pct'?'e.g. 10 for 10% off':'e.g. 50 for ₹50 off';
   calcTotals();
 }
 
@@ -1340,10 +1340,10 @@ function buildBillHTML(b, status='DRAFT'){
       <thead>
         <tr style="background:#F8F7FF">
           <th style="padding:6px 8px;text-align:left;font-weight:700;color:#666;border-bottom:1px solid #E5E0FF">GST Rate</th>
-          <th style="padding:6px 8px;text-align:right;font-weight:700;color:#666;border-bottom:1px solid #E5E0FF">Taxable â‚¹</th>
+          <th style="padding:6px 8px;text-align:right;font-weight:700;color:#666;border-bottom:1px solid #E5E0FF">Taxable ₹</th>
           ${isIntraState
-            ? '<th style="padding:6px 8px;text-align:right;font-weight:700;color:#666;border-bottom:1px solid #E5E0FF">CGST â‚¹</th><th style="padding:6px 8px;text-align:right;font-weight:700;color:#666;border-bottom:1px solid #E5E0FF">SGST â‚¹</th>'
-            : '<th style="padding:6px 8px;text-align:right;font-weight:700;color:#666;border-bottom:1px solid #E5E0FF">IGST â‚¹</th>'}
+            ? '<th style="padding:6px 8px;text-align:right;font-weight:700;color:#666;border-bottom:1px solid #E5E0FF">CGST ₹</th><th style="padding:6px 8px;text-align:right;font-weight:700;color:#666;border-bottom:1px solid #E5E0FF">SGST ₹</th>'
+            : '<th style="padding:6px 8px;text-align:right;font-weight:700;color:#666;border-bottom:1px solid #E5E0FF">IGST ₹</th>'}
           <th style="padding:6px 8px;text-align:right;font-weight:700;color:#666;border-bottom:1px solid #E5E0FF">Total Tax</th>
         </tr>
       </thead>
@@ -1351,19 +1351,19 @@ function buildBillHTML(b, status='DRAFT'){
         ${Object.entries(gstSlabs).map(([rate, v]) => `
         <tr>
           <td style="padding:5px 8px;border-bottom:1px solid #F0EEFF">${rate}%</td>
-          <td style="padding:5px 8px;text-align:right;border-bottom:1px solid #F0EEFF">â‚¹${v.taxable.toFixed(2)}</td>
+          <td style="padding:5px 8px;text-align:right;border-bottom:1px solid #F0EEFF">₹${v.taxable.toFixed(2)}</td>
           ${isIntraState
-            ? '<td style="padding:5px 8px;text-align:right;border-bottom:1px solid #F0EEFF;color:#10B981">â‚¹'+(v.gst/2).toFixed(2)+'</td><td style="padding:5px 8px;text-align:right;border-bottom:1px solid #F0EEFF;color:#10B981">â‚¹'+(v.gst/2).toFixed(2)+'</td>'
-            : '<td style="padding:5px 8px;text-align:right;border-bottom:1px solid #F0EEFF;color:#10B981">â‚¹'+v.gst.toFixed(2)+'</td>'}
-          <td style="padding:5px 8px;text-align:right;font-weight:700;border-bottom:1px solid #F0EEFF">â‚¹${v.gst.toFixed(2)}</td>
+            ? '<td style="padding:5px 8px;text-align:right;border-bottom:1px solid #F0EEFF;color:#10B981">₹'+(v.gst/2).toFixed(2)+'</td><td style="padding:5px 8px;text-align:right;border-bottom:1px solid #F0EEFF;color:#10B981">₹'+(v.gst/2).toFixed(2)+'</td>'
+            : '<td style="padding:5px 8px;text-align:right;border-bottom:1px solid #F0EEFF;color:#10B981">₹'+v.gst.toFixed(2)+'</td>'}
+          <td style="padding:5px 8px;text-align:right;font-weight:700;border-bottom:1px solid #F0EEFF">₹${v.gst.toFixed(2)}</td>
         </tr>`).join('')}
         <tr style="font-weight:700;background:#F8F7FF">
           <td style="padding:6px 8px">Total</td>
-          <td style="padding:6px 8px;text-align:right">â‚¹${itemRows.reduce((s,it)=>s+(parseFloat(it.gstRate||0)>0?it.lineNet:0),0).toFixed(2)}</td>
+          <td style="padding:6px 8px;text-align:right">₹${itemRows.reduce((s,it)=>s+(parseFloat(it.gstRate||0)>0?it.lineNet:0),0).toFixed(2)}</td>
           ${isIntraState
-            ? '<td style="padding:6px 8px;text-align:right;color:#10B981">â‚¹'+(totalGST/2).toFixed(2)+'</td><td style="padding:6px 8px;text-align:right;color:#10B981">â‚¹'+(totalGST/2).toFixed(2)+'</td>'
-            : '<td style="padding:6px 8px;text-align:right;color:#10B981">â‚¹'+totalGST.toFixed(2)+'</td>'}
-          <td style="padding:6px 8px;text-align:right;font-weight:800">â‚¹${totalGST.toFixed(2)}</td>
+            ? '<td style="padding:6px 8px;text-align:right;color:#10B981">₹'+(totalGST/2).toFixed(2)+'</td><td style="padding:6px 8px;text-align:right;color:#10B981">₹'+(totalGST/2).toFixed(2)+'</td>'
+            : '<td style="padding:6px 8px;text-align:right;color:#10B981">₹'+totalGST.toFixed(2)+'</td>'}
+          <td style="padding:6px 8px;text-align:right;font-weight:800">₹${totalGST.toFixed(2)}</td>
         </tr>
       </tbody>
     </table>
@@ -1457,7 +1457,7 @@ function buildBillHTML(b, status='DRAFT'){
         <th style="text-align:right">Rate</th>
         ${b.items.some(it=>parseFloat(it.disc||0)>0) ? '<th style="text-align:right">Disc</th>' : ''}
         ${displayGST ? '<th style="text-align:right">GST%</th>' : ''}
-        ${displayGST ? '<th style="text-align:right">GST â‚¹</th>' : ''}
+        ${displayGST ? '<th style="text-align:right">GST ₹</th>' : ''}
         <th>Amount</th>
       </tr>
     </thead>
@@ -1466,11 +1466,11 @@ function buildBillHTML(b, status='DRAFT'){
       <tr>
         <td><div class="item-name">${it.nm}</div>${it.hsn ? '<div class="item-meta">HSN: ' + it.hsn + '</div>' : ''}</td>
         <td style="text-align:right">${it.q}</td>
-        <td style="text-align:right">â‚¹${it.r}</td>
-        ${b.items.some(i=>parseFloat(i.disc||0)>0) ? '<td style="text-align:right">' + (it.disc>0?'â‚¹'+it.disc.toFixed(2):'â€”') + '</td>' : ''}
+        <td style="text-align:right">₹${it.r}</td>
+        ${b.items.some(i=>parseFloat(i.disc||0)>0) ? '<td style="text-align:right">' + (it.disc>0?'₹'+it.disc.toFixed(2):'—') + '</td>' : ''}
         ${displayGST ? '<td style="text-align:right;color:#10B981">' + it.gstRate + '%</td>' : ''}
-        ${displayGST ? '<td style="text-align:right;color:#10B981">â‚¹' + it.lineGST.toFixed(2) + '</td>' : ''}
-        <td style="text-align:right;font-weight:600">â‚¹${(it.lineNet + it.lineGST).toFixed(2)}</td>
+        ${displayGST ? '<td style="text-align:right;color:#10B981">₹' + it.lineGST.toFixed(2) + '</td>' : ''}
+        <td style="text-align:right;font-weight:600">₹${(it.lineNet + it.lineGST).toFixed(2)}</td>
       </tr>`).join('')}
     </tbody>
   </table>
@@ -1478,17 +1478,17 @@ function buildBillHTML(b, status='DRAFT'){
   <!-- Totals -->
   <div class="totals-section">
     <div class="totals-box">
-      <div class="total-row"><span>Subtotal</span><span>â‚¹${subtotal.toFixed(2)}</span></div>
-      ${itemDisc > 0 ? `<div class="total-row"><span>Item Discount</span><span style="color:#EF4444">-â‚¹${itemDisc.toFixed(2)}</span></div>` : ''}
-      ${billDisc > 0 ? `<div class="total-row"><span>Bill Discount</span><span style="color:#EF4444">-â‚¹${billDisc.toFixed(2)}</span></div>` : ''}
+      <div class="total-row"><span>Subtotal</span><span>₹${subtotal.toFixed(2)}</span></div>
+      ${itemDisc > 0 ? `<div class="total-row"><span>Item Discount</span><span style="color:#EF4444">-₹${itemDisc.toFixed(2)}</span></div>` : ''}
+      ${billDisc > 0 ? `<div class="total-row"><span>Bill Discount</span><span style="color:#EF4444">-₹${billDisc.toFixed(2)}</span></div>` : ''}
       ${displayGST && totalGST > 0 && isIntraState ? `
-        <div class="total-row"><span>CGST</span><span style="color:#10B981">â‚¹${(totalGST/2).toFixed(2)}</span></div>
-        <div class="total-row"><span>SGST</span><span style="color:#10B981">â‚¹${(totalGST/2).toFixed(2)}</span></div>
+        <div class="total-row"><span>CGST</span><span style="color:#10B981">₹${(totalGST/2).toFixed(2)}</span></div>
+        <div class="total-row"><span>SGST</span><span style="color:#10B981">₹${(totalGST/2).toFixed(2)}</span></div>
       ` : ''}
       ${displayGST && totalGST > 0 && !isIntraState ? `
-        <div class="total-row"><span>IGST</span><span style="color:#10B981">â‚¹${totalGST.toFixed(2)}</span></div>
+        <div class="total-row"><span>IGST</span><span style="color:#10B981">₹${totalGST.toFixed(2)}</span></div>
       ` : ''}
-      <div class="total-row grand"><span>Grand Total</span><span style="color:#F5A623">â‚¹${grandTotal.toFixed(2)}</span></div>
+      <div class="total-row grand"><span>Grand Total</span><span style="color:#F5A623">₹${grandTotal.toFixed(2)}</span></div>
     </div>
   </div>
 
@@ -1557,7 +1557,7 @@ function buildBillHTML(b, status='DRAFT'){
     <!-- Amount display -->
     <div style="background:var(--surf2);border-radius:14px;padding:14px;margin-bottom:14px;text-align:center">
       <div style="font-size:11px;color:var(--t2);font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px">Total Amount</div>
-      <div id="pay-modal-amount" style="font-family:var(--font-h);font-size:32px;font-weight:900;color:var(--acc)">â‚¹0</div>
+      <div id="pay-modal-amount" style="font-family:var(--font-h);font-size:32px;font-weight:900;color:var(--acc)">₹0</div>
       <div id="pay-modal-customer" style="font-size:12px;color:var(--t2);margin-top:2px"></div>
     </div>
 
@@ -1630,7 +1630,7 @@ function previewAndSave(){
   document.getElementById('bm-part-btn').style.color='var(--t2)';
   document.getElementById('partial-amt-row').style.display='none';
   document.getElementById('settle-note').textContent='Full amount will be marked as Paid.';
-  document.getElementById('confirm-settle-btn').textContent='âœ… Confirm & Save â€” Cash';
+  document.getElementById('confirm-settle-btn').textContent='âœ… Confirm & Save — Cash';
   openModal('bill-preview-modal');
 }
 
@@ -1638,7 +1638,7 @@ function selPayMethod(method,el){
   _payMethod=method;
   document.querySelectorAll('#bm-pay-grid .pm-card').forEach(c=>c.classList.remove('on'));
   el.classList.add('on');
-  document.getElementById('confirm-settle-btn').textContent='âœ… Confirm & Save â€” '+method;
+  document.getElementById('confirm-settle-btn').textContent='âœ… Confirm & Save — '+method;
   checkCreditLimit();
 }
 
@@ -1737,7 +1737,7 @@ async function confirmSettle(){
         }catch(e){console.warn('Supabase update failed:',e);}
       }
 
-      // Local cache update (always â€” even if Supabase succeeded)
+      // Local cache update (always — even if Supabase succeeded)
       const cached=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
       const existIdx=cached.findIndex(x=>String(x.id)===String(editBillId));
       const updatedBill={
@@ -1755,7 +1755,7 @@ async function confirmSettle(){
       try{
         const auditEntry={action:'bill_edited',ts:new Date().toISOString(),
           user:localStorage.getItem('sbp_role')||'Admin',
-          note:`Bill edited: ${billData.invoice_no} â†’ new total â‚¹${billData.grand_total}`};
+          note:`Bill edited: ${billData.invoice_no} → new total ₹${billData.grand_total}`};
         const cidx=cached.findIndex(x=>String(x.id)===String(editBillId));
         if(cidx>=0){
           if(!cached[cidx].audit_log) cached[cidx].audit_log=[];
@@ -1780,7 +1780,7 @@ async function confirmSettle(){
         if(!error){
           savedBill=data;
           if(b.items.length){
-            // Batch 021.3 â€” wrap insert in try-catch + alert on failure.
+            // Batch 021.3 — wrap insert in try-catch + alert on failure.
             // Previously this could fail silently if migration 020 columns
             // (kind/product_id/etc.) didn't exist, leaving bills with no items.
             try {
@@ -1801,7 +1801,7 @@ async function confirmSettle(){
                 // If it's a "column does not exist" error, fall back to legacy columns
                 // so at least the items save. Migration 023 should be run to fix permanently.
                 if (String(itemErr.message||'').match(/column .* does not exist|kind|product_id|service_id|room_type_id|qty_unit_label/i)) {
-                  console.warn('[bill_items] new columns missing â€” falling back to legacy. Run migration 023.', itemErr);
+                  console.warn('[bill_items] new columns missing — falling back to legacy. Run migration 023.', itemErr);
                   const legacyPayload = b.items.map(it=>({
                     bill_id:data.id,item_name:it.nm,qty:it.q,rate:it.r,
                     gst_rate:it.rate,discount:it.disc||0,
@@ -1812,7 +1812,7 @@ async function confirmSettle(){
                     console.error('[bill_items] legacy insert also failed:', legacyErr);
                     if(typeof toast==='function') toast('âš ï¸ Bill saved but items not stored: '+(legacyErr.message||'unknown error'),'e',6000);
                   } else {
-                    if(typeof toast==='function') toast('âš ï¸ Bill saved (legacy mode â€” run migration 023)','w',4000);
+                    if(typeof toast==='function') toast('âš ï¸ Bill saved (legacy mode — run migration 023)','w',4000);
                   }
                 } else {
                   console.error('[bill_items] insert failed:', itemErr);
@@ -1824,7 +1824,7 @@ async function confirmSettle(){
               if(typeof toast==='function') toast('âš ï¸ Bill items save failed: '+(e.message||'unknown'),'e',6000);
             }
           }
-          // FIX #23 â€” Counter was already incremented by next_invoice_no RPC at bill open.
+          // FIX #23 — Counter was already incremented by next_invoice_no RPC at bill open.
           // Only bump locally if we're offline (no RPC was called).
           if(!navigator.onLine){
             const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
@@ -1850,7 +1850,7 @@ async function confirmSettle(){
       // BATCH 067: capture whether the bill came from a running order
       // BEFORE any state-clearing below; gate the duplicate-KDS branch on it.
       const _cameFromRO = !!window._currentRunningOrderId;
-      // Link running-order â†’ saved bill (marks RO 'billed', stamps bill_id).
+      // Link running-order → saved bill (marks RO 'billed', stamps bill_id).
       // 067 added an optional 3rd p_bill_id arg to sbp_ro_generate_bill;
       // older deployments without 067 ignore the extra arg gracefully.
       if(_cameFromRO){
@@ -1864,7 +1864,7 @@ async function confirmSettle(){
         window._currentRunningOrderId=null;
       }
       // Create KDS order record for table-linked bills.
-      // BATCH 067 fix P3: skip when the bill came from a running order â€”
+      // BATCH 067 fix P3: skip when the bill came from a running order —
       // per-round KOTs already exist in sbp_restaurant_orders; another
       // aggregate row would show as a ghost order in the kitchen.
       if(window._currentTableId && window._currentTableNum && !_cameFromRO){
@@ -1888,13 +1888,13 @@ async function confirmSettle(){
       }
     }
 
-    // FIX #15 â€” Deduct stock for matched products in manual mode (was missing)
+    // FIX #15 — Deduct stock for matched products in manual mode (was missing)
     // Batch 019: skip non-product items (services + rooms have no stock concept)
     try {
       const products = JSON.parse(localStorage.getItem('sbp_products')||'[]');
       let stockChanged = false;
       for(const it of (b.items||[])){
-        // Only products deduct stock â€” services & rooms skip this entirely
+        // Only products deduct stock — services & rooms skip this entirely
         if((it.kind || 'product') !== 'product') continue;
         let pIdx = -1;
         if(it.productId) pIdx = products.findIndex(p => String(p.id)===String(it.productId));
@@ -1913,7 +1913,7 @@ async function confirmSettle(){
       if(stockChanged) localStorage.setItem('sbp_products', JSON.stringify(products));
     } catch(e){ console.warn('Stock deduction failed:', e.message); }
 
-    // FIX #10 â€” Auto-record cash receipts in Cash Register if open today
+    // FIX #10 — Auto-record cash receipts in Cash Register if open today
     try {
       if(paid > 0 && _payMethod === 'Cash'){
         sbpRecordCashIn(paid, 'Bill '+(savedBill.invoice_no||b.invno||''), b.nm||'Customer');
@@ -1921,7 +1921,7 @@ async function confirmSettle(){
     } catch(e){}
 
     // â”€â”€ Update customer balance if credit (both modes) â”€â”€
-    // FIX #9 â€” Match by ID first, phone, then name
+    // FIX #9 — Match by ID first, phone, then name
     if(balance>0){
       let cust = null;
       if(b.customer_id) cust = _custs.find(c => String(c.id)===String(b.customer_id));
@@ -1955,7 +1955,7 @@ async function confirmSettle(){
 
   }catch(err){
     toast('âŒ Save failed: '+err.message,'e');
-    btn.disabled=false;btn.textContent='âœ… Confirm & Save â€” '+_payMethod;
+    btn.disabled=false;btn.textContent='âœ… Confirm & Save — '+_payMethod;
   }
 }
 
@@ -1973,45 +1973,45 @@ function buildWAMsg(b){
     const gstRate=parseFloat(it.rate||it.gst||0);
     const gstAmtLine=parseFloat(it.lineGST||0);
     const tot=parseFloat(it.tot||0);
-    const gstStr=gstRate>0?` [GST ${gstRate}%: â‚¹${gstAmtLine.toFixed(2)}]`:'';
+    const gstStr=gstRate>0?` [GST ${gstRate}%: ₹${gstAmtLine.toFixed(2)}]`:'';
     const hsnStr=(it.hsn||it.hsn_code)?` (HSN:${it.hsn||it.hsn_code})`:'';
-    return `â€¢ ${it.nm} x${it.q} @ â‚¹${it.r}${hsnStr}${gstStr} = *â‚¹${tot.toFixed(2)}*`;
+    return `â€¢ ${it.nm} x${it.q} @ ₹${it.r}${hsnStr}${gstStr} = *₹${tot.toFixed(2)}*`;
   }).join('\n');
 
   // CGST/SGST or IGST
   let taxLines='';
   if(hasGST){
     if(isIntra){
-      taxLines=`\nðŸ›ï¸ CGST: â‚¹${(gstAmt/2).toFixed(2)}\nðŸ›ï¸ SGST: â‚¹${(gstAmt/2).toFixed(2)}`;
+      taxLines=`\nðŸ›ï¸ CGST: ₹${(gstAmt/2).toFixed(2)}\nðŸ›ï¸ SGST: ₹${(gstAmt/2).toFixed(2)}`;
     }else{
-      taxLines=`\nðŸ›ï¸ IGST: â‚¹${gstAmt.toFixed(2)}`;
+      taxLines=`\nðŸ›ï¸ IGST: ₹${gstAmt.toFixed(2)}`;
     }
-    taxLines+=`\nðŸ›ï¸ Total Tax: â‚¹${gstAmt.toFixed(2)}`;
+    taxLines+=`\nðŸ›ï¸ Total Tax: ₹${gstAmt.toFixed(2)}`;
   }
 
   let msg;
   if(isHindi){
-    msg=`ðŸ§¾ *${hasGST?'TAX INVOICE':'à¤¬à¤¿à¤²'} â€” ${s.name||'ShopBill Pro'}*\nâ”â”â”â”â”â”â”â”â”â”â”â”â”`;
+    msg=`ðŸ§¾ *${hasGST?'TAX INVOICE':'à¤¬à¤¿à¤²'} — ${s.name||'ShopBill Pro'}*\nâ”â”â”â”â”â”â”â”â”â”â”â”â”`;
     if(s.gstin) msg+=`\nðŸ›ï¸ GSTIN: ${s.gstin}`;
     msg+=`\nðŸ“‹ *${b.invno}*\nðŸ“… ${b.invdate}\nðŸ‘¤ *${b.nm}*`;
     if(b.custGSTIN) msg+=`\nðŸ›ï¸ à¤—à¥à¤°à¤¾à¤¹à¤• GSTIN: ${b.custGSTIN}`;
-    msg+=`\n\nðŸ“¦ *à¤¸à¤¾à¤®à¤¾à¤¨:*\n${lines}\nâ”â”â”â”â”â”â”â”â”â”â”â”â”\nðŸ’° à¤‰à¤ª-à¤•à¥à¤²: â‚¹${parseFloat(b.sub).toFixed(2)}`;
+    msg+=`\n\nðŸ“¦ *à¤¸à¤¾à¤®à¤¾à¤¨:*\n${lines}\nâ”â”â”â”â”â”â”â”â”â”â”â”â”\nðŸ’° à¤‰à¤ª-à¤•à¥à¤²: ₹${parseFloat(b.sub).toFixed(2)}`;
     msg+=taxLines;
-    if(b.itemDiscAmt>0) msg+=`\nðŸŽ à¤†à¤‡à¤Ÿà¤® à¤›à¥‚à¤Ÿ: -â‚¹${parseFloat(b.itemDiscAmt).toFixed(2)}`;
-    if(b.discAmt>0) msg+=`\nðŸŽ à¤¬à¤¿à¤² à¤›à¥‚à¤Ÿ: -â‚¹${parseFloat(b.discAmt).toFixed(2)}`;
-    msg+=`\n\nâœ… *à¤•à¥à¤²: â‚¹${parseFloat(b.grand).toFixed(2)}*\nðŸ’³ ${b.paymode||_payMethod||'Cash'}`;
+    if(b.itemDiscAmt>0) msg+=`\nðŸŽ à¤†à¤‡à¤Ÿà¤® à¤›à¥‚à¤Ÿ: -₹${parseFloat(b.itemDiscAmt).toFixed(2)}`;
+    if(b.discAmt>0) msg+=`\nðŸŽ à¤¬à¤¿à¤² à¤›à¥‚à¤Ÿ: -₹${parseFloat(b.discAmt).toFixed(2)}`;
+    msg+=`\n\nâœ… *à¤•à¥à¤²: ₹${parseFloat(b.grand).toFixed(2)}*\nðŸ’³ ${b.paymode||_payMethod||'Cash'}`;
     if(s.upi) msg+=`\n\nðŸ“² *UPI à¤¸à¥‡ à¤­à¥à¤—à¤¤à¤¾à¤¨ à¤•à¤°à¥‡à¤‚:* ${s.upi}\n_(à¤¬à¤¿à¤² à¤ªà¥à¤°à¤¿à¤‚à¤Ÿ à¤®à¥‡à¤‚ QR à¤•à¥‹à¤¡ à¤¦à¥‡à¤–à¥‡à¤‚)_`;
     msg+=`\n\nðŸ™ à¤§à¤¨à¥à¤¯à¤µà¤¾à¤¦! à¤«à¤¿à¤° à¤†à¤‡à¤à¥¤`;
   }else{
-    msg=`ðŸ§¾ *${hasGST?'TAX INVOICE':'INVOICE'} â€” ${s.name||'ShopBill Pro'}*\nâ”â”â”â”â”â”â”â”â”â”â”â”â”`;
+    msg=`ðŸ§¾ *${hasGST?'TAX INVOICE':'INVOICE'} — ${s.name||'ShopBill Pro'}*\nâ”â”â”â”â”â”â”â”â”â”â”â”â”`;
     if(s.gstin) msg+=`\nðŸ›ï¸ GSTIN: ${s.gstin}`;
     msg+=`\nðŸ“‹ *${b.invno}*\nðŸ“… ${b.invdate}\nðŸ‘¤ *${b.nm}*`;
     if(b.custGSTIN) msg+=`\nðŸ›ï¸ Cust GSTIN: ${b.custGSTIN}`;
-    msg+=`\n\nðŸ“¦ *Items:*\n${lines}\nâ”â”â”â”â”â”â”â”â”â”â”â”â”\nðŸ’° Subtotal: â‚¹${parseFloat(b.sub).toFixed(2)}`;
+    msg+=`\n\nðŸ“¦ *Items:*\n${lines}\nâ”â”â”â”â”â”â”â”â”â”â”â”â”\nðŸ’° Subtotal: ₹${parseFloat(b.sub).toFixed(2)}`;
     msg+=taxLines;
-    if(b.itemDiscAmt>0) msg+=`\nðŸŽ Item Disc: -â‚¹${parseFloat(b.itemDiscAmt).toFixed(2)}`;
-    if(b.discAmt>0) msg+=`\nðŸŽ Bill Disc: -â‚¹${parseFloat(b.discAmt).toFixed(2)}`;
-    msg+=`\n\nâœ… *Total: â‚¹${parseFloat(b.grand).toFixed(2)}*\nðŸ’³ ${b.paymode||_payMethod||'Cash'}`;
+    if(b.itemDiscAmt>0) msg+=`\nðŸŽ Item Disc: -₹${parseFloat(b.itemDiscAmt).toFixed(2)}`;
+    if(b.discAmt>0) msg+=`\nðŸŽ Bill Disc: -₹${parseFloat(b.discAmt).toFixed(2)}`;
+    msg+=`\n\nâœ… *Total: ₹${parseFloat(b.grand).toFixed(2)}*\nðŸ’³ ${b.paymode||_payMethod||'Cash'}`;
     if(s.upi) msg+=`\n\nðŸ“² *Pay via UPI:* ${s.upi}\n_(See QR code on printed bill)_`;
     msg+=`\n\nðŸ™ Thank you! Visit Again.`;
   }
@@ -2073,7 +2073,7 @@ function showWASendOptions(b, wa){
         </div>
       </div>
 
-      ${!hasUPI ? '<div style="background:rgba(245,166,35,.06);border:1px solid rgba(245,166,35,.2);border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:11px;color:var(--acc,#F5A623)">ðŸ’¡ '+(isHindi?'Settings à¤®à¥‡à¤‚ UPI ID save à¤•à¤°à¥‡à¤‚ â€” à¤«à¤¿à¤° QR à¤­à¥‡à¤œ à¤¸à¤•à¤¤à¥‡ à¤¹à¥‹':'Save your UPI ID in Settings to enable QR payments')+'</div>' : ''}
+      ${!hasUPI ? '<div style="background:rgba(245,166,35,.06);border:1px solid rgba(245,166,35,.2);border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:11px;color:var(--acc,#F5A623)">ðŸ’¡ '+(isHindi?'Settings à¤®à¥‡à¤‚ UPI ID save à¤•à¤°à¥‡à¤‚ — à¤«à¤¿à¤° QR à¤­à¥‡à¤œ à¤¸à¤•à¤¤à¥‡ à¤¹à¥‹':'Save your UPI ID in Settings to enable QR payments')+'</div>' : ''}
 
       <button onclick="document.getElementById('wa-send-modal').style.display='none'" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid var(--bord,#2A2A3A);background:transparent;color:var(--t2,#8A8AA8);font-family:'Outfit',sans-serif;font-size:13px;font-weight:700;cursor:pointer">
         ${isHindi?'à¤°à¤¦à¥à¤¦ à¤•à¤°à¥‡à¤‚':'Cancel'}
@@ -2083,7 +2083,7 @@ function showWASendOptions(b, wa){
   modal.onclick=function(e){ if(e.target===modal) modal.style.display='none'; };
 }
 
-// Phase 1 UPI â€” Generate UPI QR card image and send via WhatsApp share
+// Phase 1 UPI — Generate UPI QR card image and send via WhatsApp share
 async function sendWAWithUPIQR(){
   const b=_billSnap; if(!b) return;
   const wa=(b.wa||'').replace(/\D/g,'').slice(-10);
@@ -2101,7 +2101,7 @@ async function sendWAWithUPIQR(){
     }).catch(()=>{});
   }
   if(typeof QRCode==='undefined' || typeof html2canvas==='undefined'){
-    toast('QR library failed to load â€” using text','e');
+    toast('QR library failed to load — using text','e');
     sendWAText(); return;
   }
   toast('ðŸŽ¨ Generating QR card...','s',2000);
@@ -2120,7 +2120,7 @@ async function sendWAWithUPIQR(){
     + '<div style="font-size:22px;font-weight:900;color:#111;margin-top:4px">'+(s.name||'Shop')+'</div></div>'
     + '<div style="text-align:center;margin-bottom:14px">'
     + '<div style="font-size:13px;color:#666">'+(isHindi?'à¤°à¤¾à¤¶à¤¿':'Amount')+'</div>'
-    + '<div style="font-size:36px;font-weight:900;color:#0A8043">â‚¹'+grand+'</div>'
+    + '<div style="font-size:36px;font-weight:900;color:#0A8043">₹'+grand+'</div>'
     + (b.invno?'<div style="font-size:12px;color:#888;margin-top:2px">'+(isHindi?'Bill':'Invoice')+': '+b.invno+'</div>':'')
     + '</div>'
     + '<div id="sbp-qr-target" style="width:280px;height:280px;margin:0 auto 12px;background:#fff;padding:8px;border:2px solid #F5A623;border-radius:8px"></div>'
@@ -2140,10 +2140,10 @@ async function sendWAWithUPIQR(){
       if(navigator.canShare && navigator.canShare({files:[file]})){
         try {
           await navigator.share({
-            title: (s.name||'Shop')+' â€” Pay â‚¹'+grand,
+            title: (s.name||'Shop')+' — Pay ₹'+grand,
             text: (isHindi
-              ? 'ðŸ§¾ *'+(s.name||'')+'*\nBill: '+(b.invno||'')+'\nðŸ’° Amount: â‚¹'+grand+'\n\nQR scan à¤•à¤°à¤•à¥‡ pay à¤•à¤°à¥‡à¤‚ à¤¯à¤¾ UPI ID use à¤•à¤°à¥‡à¤‚: '+s.upi
-              : 'ðŸ§¾ *'+(s.name||'')+'*\nBill: '+(b.invno||'')+'\nðŸ’° Amount: â‚¹'+grand+'\n\nScan QR to pay or use UPI: '+s.upi),
+              ? 'ðŸ§¾ *'+(s.name||'')+'*\nBill: '+(b.invno||'')+'\nðŸ’° Amount: ₹'+grand+'\n\nQR scan à¤•à¤°à¤•à¥‡ pay à¤•à¤°à¥‡à¤‚ à¤¯à¤¾ UPI ID use à¤•à¤°à¥‡à¤‚: '+s.upi
+              : 'ðŸ§¾ *'+(s.name||'')+'*\nBill: '+(b.invno||'')+'\nðŸ’° Amount: ₹'+grand+'\n\nScan QR to pay or use UPI: '+s.upi),
             files: [file]
           });
           shared = true;
@@ -2153,17 +2153,17 @@ async function sendWAWithUPIQR(){
         const a=document.createElement('a'); a.href=canvas.toDataURL('image/png'); a.download='pay-'+(b.invno||'bill')+'.png'; a.click();
         if(wa.length>=10){
           const text = (isHindi
-            ? 'ðŸ§¾ *'+(s.name||'')+'*\nBill: '+(b.invno||'')+' â€” â‚¹'+grand+'\n\nðŸ“² UPI: '+s.upi+'\n\n_(QR image just downloaded â€” attach it from gallery)_'
-            : 'ðŸ§¾ *'+(s.name||'')+'*\nBill: '+(b.invno||'')+' â€” â‚¹'+grand+'\n\nðŸ“² UPI: '+s.upi+'\n\n_(QR image just downloaded â€” attach it from gallery)_');
+            ? 'ðŸ§¾ *'+(s.name||'')+'*\nBill: '+(b.invno||'')+' — ₹'+grand+'\n\nðŸ“² UPI: '+s.upi+'\n\n_(QR image just downloaded — attach it from gallery)_'
+            : 'ðŸ§¾ *'+(s.name||'')+'*\nBill: '+(b.invno||'')+' — ₹'+grand+'\n\nðŸ“² UPI: '+s.upi+'\n\n_(QR image just downloaded — attach it from gallery)_');
           window.open('https://wa.me/91'+wa+'?text='+encodeURIComponent(text),'_blank');
         }
-        toast('ðŸ’¾ QR saved â€” attach it in WhatsApp','s',5000);
+        toast('ðŸ’¾ QR saved — attach it in WhatsApp','s',5000);
       }
       try { document.body.removeChild(card); } catch(e){}
     }, 'image/png');
   } catch(err){
     console.warn(err);
-    toast('âŒ QR generation failed â€” using text','e');
+    toast('âŒ QR generation failed — using text','e');
     try { document.body.removeChild(card); } catch(e){}
     sendWAText();
   }
@@ -2232,7 +2232,7 @@ async function sendWAPDF(){
     },'image/png');
   }catch(err){
     console.error(err);
-    toast('Error generating PDF â€” try Text instead','e');
+    toast('Error generating PDF — try Text instead','e');
   }
 }
 
@@ -2241,7 +2241,7 @@ function fallbackDownload(canvas, b){
   a.href=canvas.toDataURL('image/png');
   a.download=`Bill-${b.invno||'INV'}.png`;
   a.click();
-  toast('ðŸ“¥ Bill image downloaded â€” attach in WhatsApp manually','s',4000);
+  toast('ðŸ“¥ Bill image downloaded — attach in WhatsApp manually','s',4000);
 }
 
 // â”€â”€ PDF â”€â”€
@@ -2275,12 +2275,12 @@ function downloadPDF(){
     <div class="bill-area">${html}</div>
     <script>
     function shareBillWA(){
-      var text='ðŸ§¾ Invoice ${invNo} â€” â‚¹${b.grand.toFixed(2)}\\nView/print this bill and pay online.';
+      var text='ðŸ§¾ Invoice ${invNo} — ₹${b.grand.toFixed(2)}\\nView/print this bill and pay online.';
       window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
     }
     function shareBill(){
       if(navigator.share){
-        navigator.share({title:'Invoice ${invNo}',text:'Invoice ${invNo} â€” â‚¹${b.grand.toFixed(2)}',url:window.location.href}).catch(function(){});
+        navigator.share({title:'Invoice ${invNo}',text:'Invoice ${invNo} — ₹${b.grand.toFixed(2)}',url:window.location.href}).catch(function(){});
       }else{
         window.print();
       }
@@ -2288,12 +2288,12 @@ function downloadPDF(){
     <\/script>
   </body></html>`);
   win.document.close();
-  toast('ðŸ“„ Bill opened â€” use toolbar to print/share','s');
+  toast('ðŸ“„ Bill opened — use toolbar to print/share','s');
 }
 
 // â”€â”€ Print A4 â”€â”€
 // â”€â”€ KOT (Kitchen Order Ticket) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// Prints a minimal kitchen slip â€” item names + quantities only.
+// Prints a minimal kitchen slip — item names + quantities only.
 // No prices, no customer details, no GST. Just what the kitchen needs.
 function printKOT(){
   const b = _billSnap || gatherBill();
@@ -2453,7 +2453,7 @@ function autofillFromName(val){
       <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--acc),#FF8A00);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">${(c.name||'??').substring(0,2).toUpperCase()}</div>
       <div style="flex:1;min-width:0">
         <div class="cust-sugg-name">${c.name}</div>
-        <div class="cust-sugg-wa">ðŸ“± ${c.whatsapp||c.phone||'â€”'}</div>
+        <div class="cust-sugg-wa">ðŸ“± ${c.whatsapp||c.phone||'—'}</div>
       </div>
     </div>`).join('');
   sugg.classList.add('show');
@@ -2493,10 +2493,10 @@ function renderCustPicker(search=''){
       <div class="cp-av" style="background:${avatarColor(c.name)}">${initials(c.name)}</div>
       <div style="flex:1;min-width:0">
         <div class="cp-nm">${c.name}</div>
-        <div class="cp-info">ðŸ“± ${c.whatsapp||c.phone||'â€”'}${c.gstin?' Â· ðŸ›ï¸ '+c.gstin:''}</div>
+        <div class="cp-info">ðŸ“± ${c.whatsapp||c.phone||'—'}${c.gstin?' Â· ðŸ›ï¸ '+c.gstin:''}</div>
         ${c.address?`<div class="cp-info">ðŸ“ ${c.address}${c.city?', '+c.city:''}</div>`:''}
       </div>
-      <div style="font-size:10px;color:${parseFloat(c.balance)>0?'var(--acc2)':'var(--acc3)'};font-weight:700;flex-shrink:0">${parseFloat(c.balance)>0?'Due â‚¹'+parseFloat(c.balance).toLocaleString('en-IN'):'Clear'}</div>
+      <div style="font-size:10px;color:${parseFloat(c.balance)>0?'var(--acc2)':'var(--acc3)'};font-weight:700;flex-shrink:0">${parseFloat(c.balance)>0?'Due ₹'+parseFloat(c.balance).toLocaleString('en-IN'):'Clear'}</div>
     </div>`).join('');
 }
 
@@ -2572,7 +2572,7 @@ async function refreshLoyaltyBanner(){
   banner.style.display = 'block';
   document.getElementById('bill-loyalty-name').textContent = window._loyaltyCustName || 'Customer';
   document.getElementById('bill-loyalty-points').textContent = points;
-  document.getElementById('bill-loyalty-value').textContent = '(â‰ˆ â‚¹'+rupeeValue+')';
+  document.getElementById('bill-loyalty-value').textContent = '(â‰ˆ ₹'+rupeeValue+')';
 
   // Show redeem button only if customer has enough points
   const redeemBtn = document.getElementById('bill-loyalty-redeem-btn');
@@ -2615,8 +2615,8 @@ async function openLoyaltyRedeem(){
     return;
   }
 
-  const promptMsg = `Customer has ${balance} points (worth â‚¹${Math.floor(balance * cfg.redeem_rate_amount / cfg.redeem_rate_points)}).\n\n` +
-    `Maximum redeemable now: ${max.maxPoints} points = â‚¹${max.maxAmount} off\n\n` +
+  const promptMsg = `Customer has ${balance} points (worth ₹${Math.floor(balance * cfg.redeem_rate_amount / cfg.redeem_rate_points)}).\n\n` +
+    `Maximum redeemable now: ${max.maxPoints} points = ₹${max.maxAmount} off\n\n` +
     `Enter points to redeem (multiples of ${cfg.redeem_rate_points}, min ${cfg.min_redeem_points}):`;
 
   const input = prompt(promptMsg, max.maxPoints);
@@ -2630,7 +2630,7 @@ async function openLoyaltyRedeem(){
     return;
   }
 
-  // Just store locally â€” actual redemption RPC is called at bill save (with bill_id)
+  // Just store locally — actual redemption RPC is called at bill save (with bill_id)
   const amount = (points / cfg.redeem_rate_points) * cfg.redeem_rate_amount;
   window._loyaltyAppliedPoints = points;
   window._loyaltyAppliedAmount = amount;
@@ -2638,8 +2638,8 @@ async function openLoyaltyRedeem(){
   const row = document.getElementById('bill-loyalty-applied-row');
   const txt = document.getElementById('bill-loyalty-applied-text');
   if(row){ row.style.display='block'; }
-  if(txt){ txt.textContent = `${points} points = â‚¹${amount} off (applied at bill save)`; }
-  toast('ðŸŽ â‚¹'+amount+' loyalty discount applied','s');
+  if(txt){ txt.textContent = `${points} points = ₹${amount} off (applied at bill save)`; }
+  toast('ðŸŽ ₹'+amount+' loyalty discount applied','s');
 
   // Trigger total recompute if functions exist
   if(typeof computeManualTotals === 'function') { try { computeManualTotals(); } catch(_){} }
@@ -2657,7 +2657,7 @@ function clearLoyaltyRedemption(){
   if(typeof updatePOSTotals === 'function') { try { updatePOSTotals(); } catch(_){} }
 }
 
-// Called after a bill is saved successfully â€” applies redeem (if any) + earn
+// Called after a bill is saved successfully — applies redeem (if any) + earn
 async function _loyaltyHookAfterBillSave(savedBill){
   if(!savedBill || !savedBill.id || !window.SBPLoyalty || !isPro() || !_shopId) return;
   if(!window._loyaltyCustId) return; // Only saved customers earn/redeem
@@ -2667,7 +2667,7 @@ async function _loyaltyHookAfterBillSave(savedBill){
     if(window._loyaltyAppliedPoints > 0){
       const redeemRes = await SBPLoyalty.redeem(_shopId, window._loyaltyCustId, savedBill.id, window._loyaltyAppliedPoints);
       if(redeemRes.ok){
-        toast(`ðŸ’¸ Redeemed ${window._loyaltyAppliedPoints} pts (â‚¹${window._loyaltyAppliedAmount} off)`,'s',2500);
+        toast(`ðŸ’¸ Redeemed ${window._loyaltyAppliedPoints} pts (₹${window._loyaltyAppliedAmount} off)`,'s',2500);
       } else {
         console.warn('Loyalty redeem failed:', redeemRes.error);
       }
@@ -2720,7 +2720,7 @@ function renderPOS(filter=''){
   if(_posCat!=='all')items=items.filter(p=>p.category===_posCat);
   if(filter)items=items.filter(p=>p.name?.toLowerCase().includes(filter.toLowerCase())||(p.code||'').toLowerCase().includes(filter.toLowerCase()));
   if(!items.length){
-    grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">ðŸ“¦</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">No products yet</div><div style="font-size:12px;color:var(--t2)">Add products from<br><strong>Settings â†’ POS Admin</strong></div></div>`;
+    grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">ðŸ“¦</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">No products yet</div><div style="font-size:12px;color:var(--t2)">Add products from<br><strong>Settings → POS Admin</strong></div></div>`;
     return;
   }
   grid.innerHTML=items.map(item=>{
@@ -2732,7 +2732,7 @@ function renderPOS(filter=''){
     return `<div class="pos-item${inCart?' in-cart':''}" onclick="addToCart('${item.id}')">
       ${visualEl}
       <div class="pos-item-name">${item.name}</div>
-      <div class="pos-item-price">â‚¹${item.price}<span class="pos-item-unit">/${item.unit||'pc'}</span></div>
+      <div class="pos-item-price">₹${item.price}<span class="pos-item-unit">/${item.unit||'pc'}</span></div>
       <div class="pos-item-stock">Stock: ${item.stock_qty||0}</div>
       ${inCart?`<div class="cart-badge">${cart[item.id]}</div>`:''}
     </div>`;
@@ -2798,7 +2798,7 @@ function renderCart(){
           <span class="qty-num">${cart[id]}</span>
           <button class="qty-btn" onclick="changeQty('${id}',1)">+</button>
         </div>
-        <span class="cart-item-price">â‚¹${amt.toLocaleString('en-IN')}</span>
+        <span class="cart-item-price">₹${amt.toLocaleString('en-IN')}</span>
       </div>
     </div>`;
   }).join('');
@@ -2808,7 +2808,7 @@ function renderCart(){
   if(cartEl)cartEl.innerHTML=html||'<div class="cart-empty">Tap items to add to cart</div>';
   if(cartSheetEl)cartSheetEl.innerHTML=html||'<div class="cart-empty">Cart is empty</div>';
 
-  const totalStr='â‚¹'+total.toLocaleString('en-IN');
+  const totalStr='₹'+total.toLocaleString('en-IN');
   const cartTotalEl=document.getElementById('cart-total');
   const cartSheetTotalEl=document.getElementById('cart-sheet-total');
   const fabCountEl=document.getElementById('cart-count-fab');
@@ -2836,7 +2836,7 @@ function autofillPCOCustomer(val){
       <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--acc),#FF8A00);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">${(c.name||'??').substring(0,2).toUpperCase()}</div>
       <div style="flex:1;min-width:0">
         <div class="cust-sugg-name">${c.name}</div>
-        <div class="cust-sugg-wa">ðŸ“± ${c.whatsapp||c.phone||'â€”'}</div>
+        <div class="cust-sugg-wa">ðŸ“± ${c.whatsapp||c.phone||'—'}</div>
       </div>
     </div>`).join('');
   sugg.classList.add('show');
@@ -2887,7 +2887,7 @@ function posCheckout(){
   document.getElementById('pco-cust-wa').value='';
   document.getElementById('pco-disc-val').value='';
   _pcoPayMethod='Cash';_pcoDiscType='flat';
-  // Honor saved auto-send preferences (settings â†’ Print/Share Preferences)
+  // Honor saved auto-send preferences (settings → Print/Share Preferences)
   Object.keys(_pcoSend).forEach(k=>_pcoSend[k]=false);
   if(localStorage.getItem('sbp_auto_wa')==='1') _pcoSend.wa=true;
   if(localStorage.getItem('sbp_auto_pdf')==='1') _pcoSend.pdf=true;
@@ -2915,9 +2915,9 @@ function pcoRenderSummary(){
       <div style="display:flex;align-items:center;gap:7px">
         <span style="font-size:16px">${item.emoji||'ðŸ“¦'}</span>
         <div><div style="font-weight:700">${item.name}</div>
-        <div style="color:var(--t2);font-size:10px">â‚¹${item.price} Ã— ${cart[id]} Â· GST ${item.gst_rate||0}%</div></div>
+        <div style="color:var(--t2);font-size:10px">₹${item.price} Ã— ${cart[id]} Â· GST ${item.gst_rate||0}%</div></div>
       </div>
-      <div style="font-family:var(--font-h);font-weight:800;color:var(--acc)">â‚¹${(item.price*cart[id]).toLocaleString('en-IN')}</div>
+      <div style="font-family:var(--font-h);font-weight:800;color:var(--acc)">₹${(item.price*cart[id]).toLocaleString('en-IN')}</div>
     </div>`;
   }).join('');
 }
@@ -2933,10 +2933,10 @@ function pcoCalcTotal(){
   const billDisc=_pcoDiscType==='pct'?sub*discVal/100:discVal;
   const grand=Math.max(0,sub+gstTotal-billDisc);
   const count=Object.values(cart).reduce((a,b)=>a+b,0);
-  document.getElementById('pco-grand-big').textContent='â‚¹'+grand.toLocaleString('en-IN');
-  document.getElementById('pco-items-count').textContent=count+' item'+(count!==1?'s':'')+' Â· GST â‚¹'+gstTotal.toFixed(0);
+  document.getElementById('pco-grand-big').textContent='₹'+grand.toLocaleString('en-IN');
+  document.getElementById('pco-items-count').textContent=count+' item'+(count!==1?'s':'')+' Â· GST ₹'+gstTotal.toFixed(0);
   const btn=document.getElementById('pco-confirm-btn');
-  if(btn)btn.textContent='âœ… Confirm â€” '+_pcoPayMethod+' Â· â‚¹'+grand.toLocaleString('en-IN');
+  if(btn)btn.textContent='âœ… Confirm — '+_pcoPayMethod+' Â· ₹'+grand.toLocaleString('en-IN');
   return{sub,gstTotal,billDisc,grand};
 }
 
@@ -2945,7 +2945,7 @@ function selPCOPay(method,el){
   document.querySelectorAll('#pco-pay-grid .pm-card').forEach(c=>c.classList.remove('on'));
   el.classList.add('on');
   const{grand}=pcoCalcTotal();
-  document.getElementById('pco-confirm-btn').textContent='âœ… Confirm â€” '+method+' Â· â‚¹'+grand.toLocaleString('en-IN');
+  document.getElementById('pco-confirm-btn').textContent='âœ… Confirm — '+method+' Â· ₹'+grand.toLocaleString('en-IN');
 }
 
 function setPCODiscType(type,el){
@@ -3069,7 +3069,7 @@ async function confirmPOSCheckout(){
         const cached=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
         cached.unshift({...savedBill,bill_items:items});
         localStorage.setItem('sbp_bills',JSON.stringify(cached));
-        // Loyalty hook (009_loyalty) â€” apply redemption + award earn (POS new bill)
+        // Loyalty hook (009_loyalty) — apply redemption + award earn (POS new bill)
         if(typeof _loyaltyHookAfterBillSave === 'function') _loyaltyHookAfterBillSave(savedBill);
       }
     }else{
@@ -3082,13 +3082,13 @@ async function confirmPOSCheckout(){
         window._editBillId=null;window._editBillOriginalStatus=null;
       }else{
         cached.unshift({...savedBill,bill_items:items});
-        // Loyalty hook (009_loyalty) â€” POS offline new bill
+        // Loyalty hook (009_loyalty) — POS offline new bill
         if(typeof _loyaltyHookAfterBillSave === 'function') _loyaltyHookAfterBillSave(savedBill);
       }
       localStorage.setItem('sbp_bills',JSON.stringify(cached));
     }
 
-    // Send bill â€” detect GST dynamically from items
+    // Send bill — detect GST dynamically from items
     const hasGST=items.some(it=>parseFloat(it.rate||0)>0);
     const custObj=_custs.find(c=>c.name===custName);
     const posB={nm:custName,wa:custWA,invno:invNo,invdate:todayISO(),duedate:'',paymode:_pcoPayMethod,note:'',sub,gstAmt:gstTotal,discAmt:billDisc,grand,items,isGSTInvoice:hasGST,supplyType:'intra',placeOfSupply:'',custGSTIN:custObj?.gstin||'',gst:'',hsn:''};
@@ -3108,14 +3108,14 @@ async function confirmPOSCheckout(){
 
     closeModal('pos-checkout-modal');
     cart={};renderCart();renderPOS();
-    toast('âœ… '+(_pcoPayMethod==='Credit'?'Added to ledger':'PAID â€” ')+invNo,'s');
-    btn.disabled=false;btn.textContent='âœ… Confirm â€” Cash Â· â‚¹0';
+    toast('âœ… '+(_pcoPayMethod==='Credit'?'Added to ledger':'PAID — ')+invNo,'s');
+    btn.disabled=false;btn.textContent='âœ… Confirm — Cash Â· ₹0';
 
   }catch(err){
     toast('âŒ '+err.message,'e');
     btn.disabled=false;
     const{grand:g}=pcoCalcTotal();
-    btn.textContent='âœ… Confirm â€” '+_pcoPayMethod+' Â· â‚¹'+g.toLocaleString('en-IN');
+    btn.textContent='âœ… Confirm — '+_pcoPayMethod+' Â· ₹'+g.toLocaleString('en-IN');
   }
 }
 
@@ -3126,7 +3126,7 @@ async function init(){
 
   // Session check
   if(!_sb){
-    // Supabase CDN unavailable â€” local mode
+    // Supabase CDN unavailable — local mode
     _custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
     _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
     _shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
@@ -3153,7 +3153,7 @@ async function init(){
   _custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
   _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
 
-  // Set invoice number â€” FIX #23 use atomic RPC online to avoid duplicates across devices
+  // Set invoice number — FIX #23 use atomic RPC online to avoid duplicates across devices
   const prefix=_shop.invoice_prefix||'INV';
   const counter=_shop.invoice_counter||1;
   let initialInvNo = prefix+'-'+String(counter).padStart(4,'0');
@@ -3167,7 +3167,7 @@ async function init(){
   }
   document.getElementById('inv-no').value = initialInvNo;
   document.getElementById('inv-date').value=todayISO();
-  // Try atomic counter (online only) â€” replaces the naive counter we just showed
+  // Try atomic counter (online only) — replaces the naive counter we just showed
   if(navigator.onLine && _sb && _shopId){
     try {
       const { data, error } = await _sb.rpc('next_invoice_no', { p_shop_id: _shopId });
@@ -3178,7 +3178,7 @@ async function init(){
         _shop.invoice_counter = row.invoice_counter;
         localStorage.setItem('sbp_shop', JSON.stringify(_shop));
       }
-    } catch(e){ /* RPC not deployed yet â€” fall back silently */ }
+    } catch(e){ /* RPC not deployed yet — fall back silently */ }
   }
 
   // Add first item row
@@ -3251,7 +3251,7 @@ function loadFromTemplateParams(){
         const banner=document.createElement('div');
         banner.id='edit-mode-banner';
         banner.style.cssText='background:rgba(6,182,212,.12);border:1.5px solid rgba(6,182,212,.4);border-radius:var(--rs);padding:12px 14px;margin-bottom:12px;font-size:12px;font-weight:700;color:#06B6D4;display:flex;align-items:center;gap:8px;flex-wrap:wrap';
-        banner.innerHTML=`<span style="font-size:16px">âœï¸</span><span style="flex:1">Editing Bill: <strong>${b.invoice_no||''}</strong> â€” ${b.customer_name||'Customer'}. <span style="opacity:.8">Save will update this bill.</span></span><span onclick="if(confirm('Cancel editing? Form will reset.'))resetBillForm()" style="cursor:pointer;color:var(--acc2);font-size:11px;padding:3px 8px;border:1px solid rgba(239,68,68,.3);border-radius:6px;background:rgba(239,68,68,.08)">âœ• Cancel Edit</span>`;
+        banner.innerHTML=`<span style="font-size:16px">âœï¸</span><span style="flex:1">Editing Bill: <strong>${b.invoice_no||''}</strong> — ${b.customer_name||'Customer'}. <span style="opacity:.8">Save will update this bill.</span></span><span onclick="if(confirm('Cancel editing? Form will reset.'))resetBillForm()" style="cursor:pointer;color:var(--acc2);font-size:11px;padding:3px 8px;border:1px solid rgba(239,68,68,.3);border-radius:6px;background:rgba(239,68,68,.08)">âœ• Cancel Edit</span>`;
         const itemsParent=document.getElementById('items-wrap')?.closest('.fsec')||document.getElementById('items-wrap')?.parentElement;
         const mainPad=document.querySelector('.sb .pad');
         if(mainPad) mainPad.insertBefore(banner,mainPad.firstChild);
@@ -3273,7 +3273,7 @@ function loadFromTemplateParams(){
             if(match){
               cart[match.id]=(cart[match.id]||0)+(it.qty||it.q||1);
             }else{
-              // Product not found in POS â€” add as temporary item
+              // Product not found in POS — add as temporary item
               const tempId='temp_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
               _posItems.push({id:tempId,name:nm,price:it.rate||it.r||0,gst_rate:it.gst_rate||it.rate_gst||it.g||0,stock_qty:999,hsn_code:it.hsn_code||'',category:'Uncategorized',_temp:true});
               cart[tempId]=(it.qty||it.q||1);
@@ -3290,7 +3290,7 @@ function loadFromTemplateParams(){
           // Recalc
           if(typeof pcoCalcTotal==='function') pcoCalcTotal();
           if(typeof renderCart==='function') renderCart();
-          toast('âœï¸ POS bill loaded for editing â€” make changes and confirm','s',4000);
+          toast('âœï¸ POS bill loaded for editing — make changes and confirm','s',4000);
           return; // Skip manual form population below
         }
 
@@ -3383,17 +3383,17 @@ function loadFromTemplateParams(){
           }
         },250);
 
-        toast('âœï¸ Bill loaded for editing â€” make changes and save','s',4000);
+        toast('âœï¸ Bill loaded for editing — make changes and save','s',4000);
       }catch(e){console.warn('Edit bill load error:',e);toast('âš ï¸ Could not load bill for editing','e');}
     } else {
-      // Data not found anywhere â€” show error
+      // Data not found anywhere — show error
       toast('âš ï¸ Bill data not found. Please reopen from Bills page.','e',4000);
     }
     return;
   }
 
-  // â”€â”€ BATCH 015: Hospitality booking â†’ bill checkout flow â”€â”€
-  // bookings.html â†’ SBPHotel.bookings.checkOut() â†’ redirects here with
+  // â”€â”€ BATCH 015: Hospitality booking → bill checkout flow â”€â”€
+  // bookings.html → SBPHotel.bookings.checkOut() → redirects here with
   // ?booking_id=<uuid>&cust=<name>&wa=<phone>&auto=1
   // We pre-fill customer + line items (room nights + each folio extra),
   // and stash the booking ID so the post-save hook can link the bill back.
@@ -3402,7 +3402,7 @@ function loadFromTemplateParams(){
   const _tableId  = params.get('table_id')  || null;
   const _tableNum = params.get('table_num') || null;
   // BATCH 067 fix W4: when running_order_id is ALSO in the URL, the RO
-  // branch below will render its own (green, "Final Bill") banner â€” skip
+  // branch below will render its own (green, "Final Bill") banner — skip
   // this red banner to avoid stacking two banners for the same table.
   const _roIdEarly = params.get('running_order_id') || null;
   if(_tableId && _tableNum && !_roIdEarly){
@@ -3421,7 +3421,7 @@ function loadFromTemplateParams(){
   // â”€â”€ END TABLE PARAM â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   // â”€â”€ RUNNING ORDER PARAM (proper dine-in) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  // ?running_order_id=X â†’ pre-fill all items from the running order
+  // ?running_order_id=X → pre-fill all items from the running order
   const _roId     = params.get('running_order_id') || null;
   if(_roId && _tableId && _tableNum){
     window._currentTableId        = _tableId;
@@ -3441,7 +3441,7 @@ function loadFromTemplateParams(){
         // Show table banner
         const roBanner = document.createElement('div');
         roBanner.style.cssText = 'background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);border-radius:10px;padding:10px 14px;margin:12px 0;display:flex;align-items:center;gap:10px;font-size:13px';
-        roBanner.innerHTML = '<span style="font-size:20px">ðŸ§¾</span><div><div style="font-weight:800;color:#10B981">Table T' + String(_tableNum).replace(/[<>&"']/g,'') + ' â€” Final Bill</div><div style="font-size:11px;color:var(--t2)">Pre-filled from running order Â· ' + _roItems.length + ' items</div></div>';
+        roBanner.innerHTML = '<span style="font-size:20px">ðŸ§¾</span><div><div style="font-weight:800;color:#10B981">Table T' + String(_tableNum).replace(/[<>&"']/g,'') + ' — Final Bill</div><div style="font-size:11px;color:var(--t2)">Pre-filled from running order Â· ' + _roItems.length + ' items</div></div>';
         const wrap = document.getElementById('bill-wrap') || document.querySelector('.bill-wrap') || document.body;
         if(wrap && wrap.firstChild) wrap.insertBefore(roBanner, wrap.firstChild);
         else if(wrap) wrap.appendChild(roBanner);
@@ -3471,7 +3471,7 @@ function loadFromTemplateParams(){
 
             // Clear default item row and add all aggregated items.
             // BATCH 067 fix W8: addItem expects {name, qty, rate (=price),
-            // gst_rate} â€” the previous {nm, q, r, rate:0} call populated
+            // gst_rate} — the previous {nm, q, r, rate:0} call populated
             // NONE of those (key names didn't match), so items appeared
             // as empty rows with 0 price.
             const wrap2 = document.getElementById('items-wrap');
@@ -3513,7 +3513,7 @@ function loadFromTemplateParams(){
     const banner = document.createElement('div');
     banner.id = 'booking-checkout-banner';
     banner.style.cssText = 'background:linear-gradient(135deg,rgba(16,185,129,.15),rgba(16,185,129,.05));border:1px solid var(--acc3);border-radius:12px;padding:10px 14px;margin:10px 14px;font-size:12px;color:var(--acc3);font-weight:600;display:flex;align-items:center;gap:8px';
-    banner.innerHTML = '<span style="font-size:18px">ðŸ¨</span><div>Hotel checkout â€” folio loaded as bill items. Review and save.</div>';
+    banner.innerHTML = '<span style="font-size:18px">ðŸ¨</span><div>Hotel checkout — folio loaded as bill items. Review and save.</div>';
     document.querySelector('#app .topbar')?.insertAdjacentElement('afterend', banner);
 
     // â”€â”€ Helper: populate items from a booking + extras pair â”€â”€
@@ -3525,12 +3525,12 @@ function loadFromTemplateParams(){
       window._currentBooking = b;
       window._currentBookingExtras = extras;
 
-      const roomLabel = `Room ${b.room_number||'TBD'}${b.room_type_name?' Â· '+b.room_type_name:''} (${b.check_in_date||''} â†’ ${b.check_out_date||''})`;
+      const roomLabel = `Room ${b.room_number||'TBD'}${b.room_type_name?' Â· '+b.room_type_name:''} (${b.check_in_date||''} → ${b.check_out_date||''})`;
       const nights = b.num_nights || b.nights || 1;
       const rate = b.rate_per_night || b.room_rate || 0;
 
       // Batch 021: derive room GST from rate slab (statutory)
-      // â‰¤ â‚¹1,000 â†’ 0%, â‰¤ â‚¹7,500 â†’ 5%, > â‚¹7,500 â†’ 18%
+      // â‰¤ ₹1,000 → 0%, â‰¤ ₹7,500 → 5%, > ₹7,500 → 18%
       function _roomGstFor(r){
         const v = parseFloat(r||0);
         if (v <= 0)    return 0;
@@ -3562,23 +3562,23 @@ function loadFromTemplateParams(){
         rows = document.querySelectorAll('#items-wrap .item-row');
         const r2 = rows[rows.length-1];
         if(r2){
-          // Map folio extra category â†’ kind
+          // Map folio extra category → kind
           const cat = String(e.category||'').toLowerCase();
           const isService = ['service','spa','laundry','salon','massage','transport','tour'].some(s=>cat.includes(s));
           r2.dataset.kind = isService ? 'service' : 'product';
           r2.dataset.bookingId = b.id || bookingId;
           const desc = e.description || e.name || 'Extra';
           const qty  = e.qty || e.quantity || 1;
-          // Batch 021.2 â€” CRITICAL FIX: use taxable_amount as the bill's RATE,
+          // Batch 021.2 — CRITICAL FIX: use taxable_amount as the bill's RATE,
           // not unit_price. taxable_amount is always pre-GST (whether the extra
           // was entered inclusive or exclusive). billing.html applies GST on
           // TOP of the rate. Using taxable_amount ensures bill's gross total
           // matches the folio's gross total exactly.
           //
-          // Example â€” inclusive dinner â‚¹650 @ 5%:
+          // Example — inclusive dinner ₹650 @ 5%:
           //   unit_price=650 (gross), taxable_amount=619.05 (base)
-          //   Old code: rate=650 + 5% GST â†’ â‚¹682.50 (over-charges by â‚¹32.50)
-          //   New code: rate=619.05 + 5% GST â†’ â‚¹650.00 (matches folio)
+          //   Old code: rate=650 + 5% GST → ₹682.50 (over-charges by ₹32.50)
+          //   New code: rate=619.05 + 5% GST → ₹650.00 (matches folio)
           const taxablePerUnit = (e.taxable_amount != null && qty > 0)
             ? (Number(e.taxable_amount) / qty)
             : (Number(e.unit_price) || Number(e.rate) || 0);
@@ -3597,7 +3597,7 @@ function loadFromTemplateParams(){
       });
 
       if(typeof calcTotals === 'function') setTimeout(calcTotals, 100);
-      console.log('[FolioPopulate] done â€” rows now:', document.querySelectorAll('#items-wrap .item-row').length, 'Â· room GST:', roomGstRate+'%');
+      console.log('[FolioPopulate] done — rows now:', document.querySelectorAll('#items-wrap .item-row').length, 'Â· room GST:', roomGstRate+'%');
     }
 
     // Helper: set a GST <select> to the closest available option (5/12/18 etc.)
@@ -3634,7 +3634,7 @@ function loadFromTemplateParams(){
     if(_stashed){
       try {
         _sbpPopulateFolio(_stashed.booking, _stashed.extras || []);
-        toast('ðŸ¨ Folio loaded â€” review items and save bill', 's', 3500);
+        toast('ðŸ¨ Folio loaded — review items and save bill', 's', 3500);
       } catch(e){
         console.error('[BookingCheckout] stashed populate failed:', e);
         // fall through to async fallback below
@@ -3642,7 +3642,7 @@ function loadFromTemplateParams(){
       }
     }
 
-    if(_stashed) return;     // we're done â€” skip async fallback
+    if(_stashed) return;     // we're done — skip async fallback
 
     // â”€â”€ FALLBACK PATH: async fetch via SBPHotel â”€â”€
     // Async: fetch booking + extras, populate items
@@ -3651,14 +3651,14 @@ function loadFromTemplateParams(){
         // BATCH 017: Wait briefly if SBPHotel hasn't finished loading.
         // Should normally be ready (script now loads early in <head>
 <script src="lib/auth-guard.js"></script>),
-        // but defensive â€” script load can be slow on first visit.
+        // but defensive — script load can be slow on first visit.
         let waited = 0;
         while ((!window.SBPHotel || !window._sb) && waited < 3000) {
           await new Promise(r => setTimeout(r, 100));
           waited += 100;
         }
         if(!window.SBPHotel || !window._sb){
-          toast('âš ï¸ Hospitality module not loaded â€” refresh page','e',4000);
+          toast('âš ï¸ Hospitality module not loaded — refresh page','e',4000);
           _sbpFolioFatalError('Hospitality module not loaded'); return;
         }
         const shopId = localStorage.getItem('sbp_shop_id') || (JSON.parse(localStorage.getItem('sbp_shop')||'{}').id);
@@ -3667,8 +3667,8 @@ function loadFromTemplateParams(){
           _sbpFolioFatalError('Shop not loaded'); return;
         }
 
-        // BATCH 019.1 â€” try valid filter values in order. The older code used
-        // 'all' which is NOT a valid p_filter â€” sbp_bookings_list expects
+        // BATCH 019.1 — try valid filter values in order. The older code used
+        // 'all' which is NOT a valid p_filter — sbp_bookings_list expects
         // 'upcoming' | 'today' | 'in_house' | 'checked_out' | 'cancelled'.
         // Just-checked-out bookings live in 'checked_out'; before checkout
         // they're in 'in_house'. Try both.
@@ -3711,10 +3711,10 @@ function loadFromTemplateParams(){
         // Load folio extras
         const exRes = await SBPHotel.extras.list(shopId, bookingId);
         const extras = exRes.ok ? (exRes.extras||[]) : [];
-        console.log('[BookingCheckout] async path â€” booking found, extras:', extras.length);
+        console.log('[BookingCheckout] async path — booking found, extras:', extras.length);
 
         _sbpPopulateFolio(b, extras);
-        toast('ðŸ¨ Folio loaded â€” review items and save bill', 's', 3500);
+        toast('ðŸ¨ Folio loaded — review items and save bill', 's', 3500);
       } catch(e) {
         console.error('[BookingCheckout] load error:', e);
         toast('âš ï¸ Could not load folio: '+(e.message||e), 'e');
@@ -3737,7 +3737,7 @@ function loadFromTemplateParams(){
     } catch(e){}
   }
 
-  // FIX #39 â€” Support sessionStorage payload for large templates
+  // FIX #39 — Support sessionStorage payload for large templates
   let payload = null;
   if(params.get('tpl_payload') === 'session'){
     try {
@@ -3766,7 +3766,7 @@ function loadFromTemplateParams(){
       c.classList.toggle('on', nm.toLowerCase().includes(paymode.toLowerCase()));
     });
   }
-  // FIX #39 â€” load items from either sessionStorage or URL
+  // FIX #39 — load items from either sessionStorage or URL
   if(itemsObj || itemsRaw){
     try{
       const items = itemsObj ? itemsObj : JSON.parse(decodeURIComponent(itemsRaw));
@@ -3799,7 +3799,7 @@ function checkCreditLimit(){
   const calc=window._lastCalc||{grand:0};
   const newTotal=parseFloat(cust.balance||0)+calc.grand;
   if(newTotal>parseFloat(cust.credit_limit)){
-    toast('âš ï¸ Credit limit exceeded! Limit: â‚¹'+parseFloat(cust.credit_limit).toLocaleString('en-IN')+' | Current: â‚¹'+parseFloat(cust.balance||0).toLocaleString('en-IN'),'e',5000);
+    toast('âš ï¸ Credit limit exceeded! Limit: ₹'+parseFloat(cust.credit_limit).toLocaleString('en-IN')+' | Current: ₹'+parseFloat(cust.balance||0).toLocaleString('en-IN'),'e',5000);
   }
 }
 
@@ -3836,10 +3836,10 @@ function printThermal(size){
     <div style="margin-bottom:5px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start">
         <span style="flex:1;word-break:break-word;padding-right:4px">${name}</span>
-        <span style="white-space:nowrap;font-weight:700">â‚¹${tot.toFixed(2)}</span>
+        <span style="white-space:nowrap;font-weight:700">₹${tot.toFixed(2)}</span>
       </div>
       <div style="color:#555;font-size:${fsSm}">
-        ${qty} Ã— â‚¹${rate.toFixed(2)}${gstR > 0 ? ` + GST ${gstR}% (â‚¹${gstAmt.toFixed(2)})` : ''}${(it.hsn||it.hsn_code) ? ` Â· HSN:${it.hsn||it.hsn_code}` : ''}
+        ${qty} Ã— ₹${rate.toFixed(2)}${gstR > 0 ? ` + GST ${gstR}% (₹${gstAmt.toFixed(2)})` : ''}${(it.hsn||it.hsn_code) ? ` Â· HSN:${it.hsn||it.hsn_code}` : ''}
       </div>
     </div>`;
   }).join('');
@@ -3849,7 +3849,7 @@ function printThermal(size){
   if(b.gstMap && Object.keys(b.gstMap).length){
     gstSummary = Object.entries(b.gstMap).map(([rate, amt]) =>
       `<div style="display:flex;justify-content:space-between">
-        <span>GST ${rate}%</span><span>â‚¹${parseFloat(amt).toFixed(2)}</span>
+        <span>GST ${rate}%</span><span>₹${parseFloat(amt).toFixed(2)}</span>
       </div>`
     ).join('');
   }
@@ -3928,17 +3928,17 @@ function printThermal(size){
   ${divider}
 
   <!-- Totals -->
-  <div class="row"><span>Subtotal</span><span>â‚¹${sub.toFixed(2)}</span></div>
+  <div class="row"><span>Subtotal</span><span>₹${sub.toFixed(2)}</span></div>
   ${gstAmt > 0 ? `${gstSummary ? gstSummary : ''}
     ${(b.supplyType||'intra')==='intra'
-      ? `<div class="row"><span>CGST</span><span>â‚¹${(gstAmt/2).toFixed(2)}</span></div><div class="row"><span>SGST</span><span>â‚¹${(gstAmt/2).toFixed(2)}</span></div>`
-      : `<div class="row"><span>IGST</span><span>â‚¹${gstAmt.toFixed(2)}</span></div>`}
-    <div class="row"><span>Total Tax</span><span>â‚¹${gstAmt.toFixed(2)}</span></div>` : ''}
-  ${itemDisc > 0 ? `<div class="row"><span>Item Disc.</span><span>-â‚¹${itemDisc.toFixed(2)}</span></div>` : ''}
-  ${discAmt > 0 ? `<div class="row"><span>Bill Disc.</span><span>-â‚¹${discAmt.toFixed(2)}</span></div>` : ''}
+      ? `<div class="row"><span>CGST</span><span>₹${(gstAmt/2).toFixed(2)}</span></div><div class="row"><span>SGST</span><span>₹${(gstAmt/2).toFixed(2)}</span></div>`
+      : `<div class="row"><span>IGST</span><span>₹${gstAmt.toFixed(2)}</span></div>`}
+    <div class="row"><span>Total Tax</span><span>₹${gstAmt.toFixed(2)}</span></div>` : ''}
+  ${itemDisc > 0 ? `<div class="row"><span>Item Disc.</span><span>-₹${itemDisc.toFixed(2)}</span></div>` : ''}
+  ${discAmt > 0 ? `<div class="row"><span>Bill Disc.</span><span>-₹${discAmt.toFixed(2)}</span></div>` : ''}
 
   <div style="border-top:2px solid #000;margin:4px 0"></div>
-  <div class="total-row"><span>TOTAL</span><span>â‚¹${grand.toFixed(2)}</span></div>
+  <div class="total-row"><span>TOTAL</span><span>₹${grand.toFixed(2)}</span></div>
   <div style="border-bottom:2px solid #000;margin-bottom:6px"></div>
 
   ${shopUPI ? `
@@ -3972,7 +3972,7 @@ function renderPrinterButtons(){
   const enabled=localStorage.getItem('sbp_printer_enabled')==='true';
   const type=localStorage.getItem('sbp_printer_type')||'a4';
   // BATCH 067 fix W6: hide the KOT button when this bill came from a
-  // running order â€” per-round KOTs were already printed in real time;
+  // running order — per-round KOTs were already printed in real time;
   // a final aggregate "KOT" slip would be a duplicate the kitchen
   // has to ignore.
   const _p067 = new URLSearchParams(window.location.search);
@@ -3984,7 +3984,7 @@ function renderPrinterButtons(){
   // Build the correct print button HTML
   let btnHTML='';
   if(!enabled){
-    // No printer â€” show all 3 compact options
+    // No printer — show all 3 compact options
     btnHTML=`<button id="sbtn-a4" data-share="a4" class="btn-sec" onclick="autoDefault('a4');printBill()" style="font-size:10px">ðŸ–¨ï¸ A4</button>`;
     const settleHTML=`<button id="sse-a4" data-share="a4" class="btn-sec" onclick="autoDefault('a4');printBill()" style="font-size:10px">ðŸ–¨ï¸ A4</button>
       <button id="sse-58" data-share="58mm" class="btn-sec" onclick="autoDefault('58mm');printThermal(58)" style="font-size:10px">ðŸ§¾ 58</button>
@@ -4131,7 +4131,7 @@ function closeScanner(){
 }
 async function startScanCamera(){
   try{
-    // Use 'ideal' (not required) so desktop webcams also work â€” 'environment' hard-constraint throws OverconstrainedError on desktop
+    // Use 'ideal' (not required) so desktop webcams also work — 'environment' hard-constraint throws OverconstrainedError on desktop
     _scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
     var v=document.getElementById('scan-video');v.srcObject=_scanStream;await v.play();
     document.getElementById('scan-status').textContent='ðŸ“· Scanning... point at barcode';
@@ -4156,25 +4156,25 @@ async function startScanCamera(){
           var zr=new ZXing.BrowserMultiFormatReader();
           window._zxingReader=zr;
           document.getElementById('scan-status').textContent='ðŸ“· Scanning... point at barcode';
-          // Stop manual stream â€” let ZXing manage camera
+          // Stop manual stream — let ZXing manage camera
           if(_scanStream){_scanStream.getTracks().forEach(function(t){t.stop();});_scanStream=null;}
           zr.decodeFromVideoDevice(null,'scan-video',function(result,err){
             if(result&&result.getText()){onScanResult(result.getText());}
           });
         }catch(e){
-          document.getElementById('scan-status').textContent='âš ï¸ Auto-scan unavailable â€” type barcode below';
+          document.getElementById('scan-status').textContent='âš ï¸ Auto-scan unavailable — type barcode below';
           document.getElementById('scan-manual').focus();
         }
       }else{
-        document.getElementById('scan-status').textContent='âš ï¸ Scanner not supported in this browser â€” type barcode below';
+        document.getElementById('scan-status').textContent='âš ï¸ Scanner not supported in this browser — type barcode below';
         setTimeout(function(){document.getElementById('scan-manual').focus();},300);
       }
     }
   }catch(e){
     // Camera permission denied OR no camera device available
-    var msg=e.name==='NotAllowedError'?'âŒ Camera permission denied â€” type barcode below':
-            e.name==='NotFoundError'?'âŒ No camera found â€” type barcode below':
-            'âŒ Camera unavailable â€” type barcode below';
+    var msg=e.name==='NotAllowedError'?'âŒ Camera permission denied — type barcode below':
+            e.name==='NotFoundError'?'âŒ No camera found — type barcode below':
+            'âŒ Camera unavailable — type barcode below';
     document.getElementById('scan-status').textContent=msg;
     setTimeout(function(){document.getElementById('scan-manual').focus();},300);
   }
@@ -4221,7 +4221,7 @@ document.addEventListener('keydown',function(e){
 
   if(e.ctrlKey||e.altKey||e.metaKey||e.key.length!==1)return;
 
-  // Buffer ALL printable chars â€” including the first one (fixes missed-first-char bug)
+  // Buffer ALL printable chars — including the first one (fixes missed-first-char bug)
   if(_hwBuf.length===0)_hwFirstKey=now; // record time of first char
   _hwBuf+=e.key;
   _hwLastKey=now;
@@ -4283,7 +4283,7 @@ function openPaymentModal(billData) {
   _payMode = 'Cash';
   const modal = document.getElementById('payment-modal');
   modal.style.display = 'flex';
-  document.getElementById('pay-modal-amount').textContent = 'â‚¹' + parseFloat(billData.grandTotal||billData.grand_total||0).toFixed(2);
+  document.getElementById('pay-modal-amount').textContent = '₹' + parseFloat(billData.grandTotal||billData.grand_total||0).toFixed(2);
   document.getElementById('pay-modal-customer').textContent = billData.custName || billData.cust_name || 'Walk-in Customer';
   document.getElementById('pay-received-amount').value = parseFloat(billData.grandTotal||billData.grand_total||0).toFixed(0);
   document.getElementById('upi-qr-section').style.display = 'none';
@@ -4358,10 +4358,10 @@ function updatePayChange() {
   const received = parseFloat(document.getElementById('pay-received-amount').value || 0);
   const el = document.getElementById('pay-change-display');
   if (received > total) {
-    el.textContent = 'ðŸ’° Change to return: â‚¹' + (received - total).toFixed(2);
+    el.textContent = 'ðŸ’° Change to return: ₹' + (received - total).toFixed(2);
     el.style.color = 'var(--acc2)';
   } else if (received < total) {
-    el.textContent = 'â³ Remaining: â‚¹' + (total - received).toFixed(2);
+    el.textContent = 'â³ Remaining: ₹' + (total - received).toFixed(2);
     el.style.color = '#F59E0B';
   } else {
     el.textContent = 'âœ… Exact amount';
@@ -4411,8 +4411,8 @@ function confirmPayment(type) {
   const successModal = document.getElementById('pay-success-modal');
   successModal.style.display = 'flex';
   document.getElementById('pay-success-detail').innerHTML =
-    'â‚¹' + received.toFixed(2) + ' received via ' + _payMode +
-    '<br>' + (isFull ? 'âœ… Bill fully paid' : 'â³ Partial â€” â‚¹' + (total - received).toFixed(2) + ' remaining') +
+    '₹' + received.toFixed(2) + ' received via ' + _payMode +
+    '<br>' + (isFull ? 'âœ… Bill fully paid' : 'â³ Partial — ₹' + (total - received).toFixed(2) + ' remaining') +
     '<br><span style="color:var(--t2)">' + (_payBillData.custName || 'Walk-in Customer') + '</span>';
   
   _payBillData.receivedAmount = received;
@@ -4434,7 +4434,7 @@ function sendPaymentWhatsApp() {
   const msg = encodeURIComponent(
     'âœ… *Payment Received*\n\n' +
     'ðŸª ' + (shop.name || 'Shop') + '\n' +
-    'ðŸ’° Amount: â‚¹' + (_payBillData.receivedAmount || _payBillData.grandTotal || 0).toFixed(2) + '\n' +
+    'ðŸ’° Amount: ₹' + (_payBillData.receivedAmount || _payBillData.grandTotal || 0).toFixed(2) + '\n' +
     'ðŸ“‹ Invoice: ' + (_payBillData.invoiceNo || '') + '\n' +
     'ðŸ’³ Mode: ' + _payMode + '\n' +
     'ðŸ™ Thank you for your payment!'
@@ -4456,7 +4456,7 @@ function showCollectPayment(billId) {
 <script>
 (function(){
   if (!window.SBPSidebar || typeof window.SBPSidebar.render !== 'function') {
-    console.warn('[1B-C/F-Scale] SBPSidebar lib not loaded â€” sidebar will not render');
+    console.warn('[1B-C/F-Scale] SBPSidebar lib not loaded — sidebar will not render');
     return;
   }
   function renderForViewport() {
@@ -4496,11 +4496,11 @@ function showCollectPayment(billId) {
 <script src="lib/item-picker.js"></script>
 <!-- BATCH 017 BUG-025: hospitality.js now loads at top of file, not here -->
 
-<!-- BATCH 015: Bookings â†’ Bill linkage hook â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+<!-- BATCH 015: Bookings → Bill linkage hook â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
      When billing.html was opened with ?booking_id=X (hospitality
      checkout flow), watch for new bills appearing in localStorage,
      then call SBPHotel.bookings.linkBill so the booking gets the
-     bill_id back. Idempotent â€” safe to fire multiple times. -->
+     bill_id back. Idempotent — safe to fire multiple times. -->
 <script>
 (function(){
   if(!new URLSearchParams(window.location.search).get('booking_id')) return;
@@ -4516,7 +4516,7 @@ function showCollectPayment(billId) {
     const newest = bills.find(b => b && b.id && !lastSeenIds.has(String(b.id)));
     if(!newest) return;
 
-    // Found a new bill â€” link it
+    // Found a new bill — link it
     lastSeenIds.add(String(newest.id));
     const bookingId = window._currentBookingId;
     window._currentBookingId = null;
@@ -4541,7 +4541,7 @@ function showCollectPayment(billId) {
 
 
 <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-     BATCH 022B â€” Unified Payment Architecture
+     BATCH 022B — Unified Payment Architecture
      Renders payment-history panel + overrides settle defaults & flow
      when billing.html is opened with ?booking_id=X (hotel checkout).
      Pure additive: existing non-hotel flow is untouched.
@@ -4557,15 +4557,15 @@ function showCollectPayment(billId) {
 
   function _fmtINR2(n){
     const v = parseFloat(n||0);
-    if(Math.abs(v - Math.round(v)) < 0.005) return 'â‚¹' + Math.round(v).toLocaleString('en-IN');
-    return 'â‚¹' + v.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+    if(Math.abs(v - Math.round(v)) < 0.005) return '₹' + Math.round(v).toLocaleString('en-IN');
+    return '₹' + v.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
   }
   function _esc(s){return String(s==null?'':s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
   function _modeIcon(m){
     return ({cash:'ðŸ’µ', upi:'ðŸ“±', card:'ðŸ’³', bank_transfer:'ðŸ¦', cheque:'ðŸ“', ota_prepaid:'ðŸŒ', other:'ðŸ“¦'})[String(m||'').toLowerCase()] || 'ðŸ’¼';
   }
   function _modeLabel(m){
-    return ({cash:'Cash', upi:'UPI', card:'Card', bank_transfer:'Bank Transfer', cheque:'Cheque', ota_prepaid:'OTA Prepaid', other:'Other'})[String(m||'').toLowerCase()] || (m||'â€”');
+    return ({cash:'Cash', upi:'UPI', card:'Card', bank_transfer:'Bank Transfer', cheque:'Cheque', ota_prepaid:'OTA Prepaid', other:'Other'})[String(m||'').toLowerCase()] || (m||'—');
   }
   function _fmtDateTime(d){
     if(!d) return '';
@@ -4685,7 +4685,7 @@ function showCollectPayment(billId) {
     const grand     = parseFloat(window._billSnap.grand || 0);
     const balance   = Math.max(0, grand - totalPaid);
 
-    if(totalPaid <= 0) return;   // no prior payments â€” leave defaults
+    if(totalPaid <= 0) return;   // no prior payments — leave defaults
 
     if(typeof window.setPartial === 'function'){
       window.setPartial('partial');
@@ -4700,7 +4700,7 @@ function showCollectPayment(billId) {
       note.innerHTML = ''
         + '<div style="display:flex;justify-content:space-between;margin-bottom:3px"><span>Total bill</span><strong>' + _fmtINR2(grand) + '</strong></div>'
         + '<div style="display:flex;justify-content:space-between;margin-bottom:3px;color:var(--acc3)"><span>âˆ’ Already paid</span><strong>âˆ’' + _fmtINR2(totalPaid) + '</strong></div>'
-        + '<div style="display:flex;justify-content:space-between;padding-top:5px;border-top:1px dashed var(--bord);font-weight:800;font-size:13px;color:' + (balance>0?'#F43F5E':'var(--acc3)') + '"><span>' + (balance>0?'Balance due now':'Settled Â· âœ“ Clear') + '</span><strong>' + (balance>0?_fmtINR2(balance):'â€”') + '</strong></div>';
+        + '<div style="display:flex;justify-content:space-between;padding-top:5px;border-top:1px dashed var(--bord);font-weight:800;font-size:13px;color:' + (balance>0?'#F43F5E':'var(--acc3)') + '"><span>' + (balance>0?'Balance due now':'Settled Â· âœ“ Clear') + '</span><strong>' + (balance>0?_fmtINR2(balance):'—') + '</strong></div>';
     }
   }
 

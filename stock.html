@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script src="lib/auth-guard.js"></script>
 <script>
-// FIX â€” Pre-paint theme application (eliminates darkâ†’light flash)
+// FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
   try {
     var t = localStorage.getItem('sbp_theme');
@@ -18,14 +18,14 @@
 <meta name="theme-color" content="#F5A623">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>ShopBill Pro â€” Stock</title>
+<title>ShopBill Pro — Stock</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
 <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192x192.png">
 <link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Noto+Sans:wght@300;400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
-// FIX #18, #48, #49 â€” Unified plan check with name normalization + expiry
+// FIX #18, #48, #49 — Unified plan check with name normalization + expiry
 function _sbpPlanInfo(){
   const s=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   let plan=(s.plan||'free').toLowerCase();
@@ -38,7 +38,7 @@ function isPro(){const p=_sbpPlanInfo().plan;return p==='pro'||p==='business';}
 function isBiz(){return _sbpPlanInfo().plan==='business';}
 function isBusiness(){return _sbpPlanInfo().plan==='business';}
 function isFree(){return _sbpPlanInfo().plan==='free';}
-// FIX #3 â€” IST-aware date (UTC toISOString shifts -5:30 in India)
+// FIX #3 — IST-aware date (UTC toISOString shifts -5:30 in India)
 function sbpToday(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function sbpYM(){return sbpToday().slice(0,7);}
 function sbpY(){return sbpToday().slice(0,4);}
@@ -258,7 +258,7 @@ body{background:var(--bg);color:var(--text)}
 
 /* â•â• Desktop Sidebar Layout â•â• */
 /* ============================================================
-   SIDEBAR REDESIGN v2 â€” rolled out (approved on dashboard).
+   SIDEBAR REDESIGN v2 — rolled out (approved on dashboard).
    Modern app aesthetic: no native scrollbar, accent-bar active
    state, smooth hover, polished header/footer. Pure CSS; engine,
    DOM, mobile drawer, and any per-page #dsb position override are
@@ -541,7 +541,7 @@ html,body{height:100%;overflow:hidden}
   <div class="sum-grid">
     <div class="sum-card"><div class="sv" style="color:var(--acc)" id="s-total">0</div><div class="sl"><span class="lang-en">Products</span><span class="lang-hi">à¤‰à¤¤à¥à¤ªà¤¾à¤¦</span></div></div>
     <div class="sum-card"><div class="sv" style="color:var(--amber)" id="s-low">0</div><div class="sl"><span class="lang-en">Low Stock</span><span class="lang-hi">à¤•à¤® à¤¸à¥à¤Ÿà¥‰à¤•</span></div></div>
-    <div class="sum-card"><div class="sv" style="color:var(--acc3)" id="s-value" onclick="showStockSummary()" style="cursor:pointer">â‚¹0</div><div class="sl"><span class="lang-en">Stock Value</span><span class="lang-hi">à¤¸à¥à¤Ÿà¥‰à¤• à¤®à¥‚à¤²à¥à¤¯</span></div></div>
+    <div class="sum-card"><div class="sv" style="color:var(--acc3)" id="s-value" onclick="showStockSummary()" style="cursor:pointer">₹0</div><div class="sl"><span class="lang-en">Stock Value</span><span class="lang-hi">à¤¸à¥à¤Ÿà¥‰à¤• à¤®à¥‚à¤²à¥à¤¯</span></div></div>
   </div>
 
   <!-- Search -->
@@ -667,7 +667,7 @@ html,body{height:100%;overflow:hidden}
 <div id="toast-container"></div>
 
 <script>
-// Supabase client loaded from supabase.js â€” _sb is available globally
+// Supabase client loaded from supabase.js — _sb is available globally
 
 let _shop=null,_shopId=null;
 let _theme=localStorage.getItem('sbp_theme')||'dark';
@@ -688,7 +688,7 @@ function toast(msg,type='',dur=3000){const c=document.getElementById('toast-cont
 function toggleTheme(){_theme=_theme==='dark'?'light':'dark';localStorage.setItem('sbp_theme',_theme);document.documentElement.setAttribute('data-theme',_theme==='light'?'light':'');document.getElementById('theme-btn').textContent=_theme==='light'?'ðŸŒ™':'â˜€ï¸'}
 function openModal(id){const el=document.getElementById(id);el.classList.add('open');el.style.display='flex';el.addEventListener('click',e=>{if(e.target===el)closeModal(id);},{once:true})}
 function closeModal(id){const el=document.getElementById(id);el.classList.remove('open');el.style.display='none'}
-function fINR(n){return 'â‚¹'+(parseFloat(n)||0).toLocaleString('en-IN',{maximumFractionDigits:0})}
+function fINR(n){return '₹'+(parseFloat(n)||0).toLocaleString('en-IN',{maximumFractionDigits:0})}
 function todayISO(){return sbpToday()}
 
 // â”€â”€ Render Stock â”€â”€
@@ -837,7 +837,7 @@ function updateEntryPreview(){
   const cur=parseFloat(_curItem.stock_qty||0);
   const newStock=_entryType==='in'?cur+qty:Math.max(0,cur-qty);
   const el=document.getElementById('entry-preview');
-  el.textContent=`Current: ${cur} â†’ New Stock: ${newStock} ${_curItem.unit||'units'}`;
+  el.textContent=`Current: ${cur} → New Stock: ${newStock} ${_curItem.unit||'units'}`;
   el.style.color=newStock<=0?'var(--acc2)':newStock<=(parseFloat(_curItem.low_stock_alert||10))?'var(--amber)':'var(--acc3)';
 }
 
@@ -870,7 +870,7 @@ async function confirmStockEntry(){
   await saveMovementToSupabase(move);
   closeModal('stock-entry-modal');
   applyFilter();
-  toast(`${_entryType==='in'?'ðŸ“¥ +'+qty+' added':'ðŸ“¤ âˆ’'+qty+' removed'} â€” ${_curItem.name} now: ${newStock} ${_curItem.unit||'units'}`,'s',4000);
+  toast(`${_entryType==='in'?'ðŸ“¥ +'+qty+' added':'ðŸ“¤ âˆ’'+qty+' removed'} — ${_curItem.name} now: ${newStock} ${_curItem.unit||'units'}`,'s',4000);
   btn.disabled=false;
 }
 
@@ -922,9 +922,9 @@ function openHistory(id){
         <div class="move-desc">
           <div class="move-title">${m.reason||'Stock Update'}</div>
           <div class="move-meta">ðŸ“… ${m.date}${m.note?' Â· '+m.note:''}</div>
-          <div class="move-meta">Before: ${m.prevStock} â†’ After: ${m.newStock}</div>
+          <div class="move-meta">Before: ${m.prevStock} → After: ${m.newStock}</div>
         </div>
-        <div class="move-amt ${m.type==='in'?'in':'out'}">${m.type==='in'?'+':m.type==='set'?'â†’':'âˆ’'}${m.qty}</div>
+        <div class="move-amt ${m.type==='in'?'in':'out'}">${m.type==='in'?'+':m.type==='set'?'→':'âˆ’'}${m.qty}</div>
       </div>`).join('')
     :'<div style="text-align:center;padding:24px;color:var(--t2);font-size:12px">No stock movements recorded yet</div>';
   openModal('prod-history-modal');
@@ -1024,7 +1024,7 @@ document.addEventListener('DOMContentLoaded', function(){
   });
 });
 
-/* â•â• Stock Management â€” Enhanced â•â• */
+/* â•â• Stock Management — Enhanced â•â• */
 
 /* Save stock movement to Supabase stock_movements table */
 async function saveMovementToSupabase(move) {
@@ -1051,7 +1051,7 @@ function sendLowStockAlert() {
   if (!low.length) { toast('âœ… All products have sufficient stock', 's'); return; }
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
   const lines = low.map(p => `â€¢ ${p.name}: ${p.stock_qty||0} ${p.unit||'units'} left`).join('\n');
-  const msg = encodeURIComponent(`*${shop.name || 'ShopBill Pro'} â€” Low Stock Alert*\n\n${lines}\n\n_Generated by ShopBill Pro_`);
+  const msg = encodeURIComponent(`*${shop.name || 'ShopBill Pro'} — Low Stock Alert*\n\n${lines}\n\n_Generated by ShopBill Pro_`);
   window.open('https://wa.me/?text=' + msg, '_blank');
 }
 
@@ -1063,7 +1063,7 @@ function showStockSummary() {
   const out    = _products.filter(p => parseFloat(p.stock_qty||0) <= 0).length;
   const value  = _products.reduce((s,p) => s + parseFloat(p.price||0)*parseFloat(p.stock_qty||0), 0);
   const cost   = _products.reduce((s,p) => s + parseFloat(p.cost_price||0)*parseFloat(p.stock_qty||0), 0);
-  toast(`ðŸ“¦ ${total} items Â· âœ… ${inStock} OK Â· âš ï¸ ${low} Low Â· â›” ${out} Out Â· Value: â‚¹${Math.round(value).toLocaleString('en-IN')}`, 'i', 6000);
+  toast(`ðŸ“¦ ${total} items Â· âœ… ${inStock} OK Â· âš ï¸ ${low} Low Â· â›” ${out} Out Â· Value: ₹${Math.round(value).toLocaleString('en-IN')}`, 'i', 6000);
 }
 
 /* â•â• Stock Barcode Scanner (powered by scanner.js) â•â• */
@@ -1182,7 +1182,7 @@ SBPScanner.setHardwareScanCallback(function(code){
 <script>
 (function(){
   if (!window.SBPSidebar || typeof window.SBPSidebar.render !== 'function') {
-    console.warn('[1B-C/F-Scale] SBPSidebar lib not loaded â€” sidebar will not render');
+    console.warn('[1B-C/F-Scale] SBPSidebar lib not loaded — sidebar will not render');
     return;
   }
   function renderForViewport() {

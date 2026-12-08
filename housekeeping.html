@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script src="lib/auth-guard.js"></script>
@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Housekeeping</title>
 <script>
-// FOUC fix + role gate â€” runs synchronously before first paint
+// FOUC fix + role gate — runs synchronously before first paint
 (function(){
   try{
     var t=localStorage.getItem('sbp_theme');
@@ -154,10 +154,10 @@ html,body{height:auto;min-height:100%;overflow-y:auto;-webkit-overflow-scrolling
 
 <!-- Summary -->
 <div class="summary" id="summary">
-  <div class="sum-box"><div class="sum-v" style="color:#10B981" id="cnt-available">â€”</div><div class="sum-l">Available</div></div>
-  <div class="sum-box"><div class="sum-v" style="color:#EF4444" id="cnt-occupied">â€”</div><div class="sum-l">Occupied</div></div>
-  <div class="sum-box"><div class="sum-v" style="color:#F5A623" id="cnt-cleaning">â€”</div><div class="sum-l">Cleaning</div></div>
-  <div class="sum-box"><div class="sum-v" style="color:#6366F1" id="cnt-maintenance">â€”</div><div class="sum-l">Maint.</div></div>
+  <div class="sum-box"><div class="sum-v" style="color:#10B981" id="cnt-available">—</div><div class="sum-l">Available</div></div>
+  <div class="sum-box"><div class="sum-v" style="color:#EF4444" id="cnt-occupied">—</div><div class="sum-l">Occupied</div></div>
+  <div class="sum-box"><div class="sum-v" style="color:#F5A623" id="cnt-cleaning">—</div><div class="sum-l">Cleaning</div></div>
+  <div class="sum-box"><div class="sum-v" style="color:#6366F1" id="cnt-maintenance">—</div><div class="sum-l">Maint.</div></div>
 </div>
 
 <!-- Filter chips -->
@@ -193,7 +193,7 @@ const _sb = supabase.createClient(SB_URL, SB_KEY, {
 
 let _shopId   = null;
 let _rooms    = [];
-let _guestMap = {};   // room_id â†’ guest_name
+let _guestMap = {};   // room_id → guest_name
 let _filter   = 'all';
 let _refreshTimer = null;
 
@@ -228,7 +228,7 @@ async function checkAuth() {
   // Confirm role is housekeeper (from shop_users)
   const role = (localStorage.getItem('sbp_role') || '').toLowerCase();
   if (role !== 'housekeeper') {
-    // Not a housekeeper â€” redirect to dashboard
+    // Not a housekeeper — redirect to dashboard
     window.location.href = 'dashboard.html';
     return false;
   }
@@ -244,7 +244,7 @@ async function checkAuth() {
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
   document.getElementById('hdr-shop').textContent =
     'ðŸ§¹ ' + (shop.name || 'Housekeeping');
-  document.title = 'Housekeeping â€” ' + (shop.name || 'ShopBill Pro');
+  document.title = 'Housekeeping — ' + (shop.name || 'ShopBill Pro');
 
   return true;
 }
@@ -339,8 +339,8 @@ function render() {
       const badge = ST[st] || ST.available;
       const guest = _guestMap[r.id];
 
-      // Action buttons â€” housekeeper can only change status
-      // They CANNOT set to "occupied" or "blocked" â€” those are system-managed
+      // Action buttons — housekeeper can only change status
+      // They CANNOT set to "occupied" or "blocked" — those are system-managed
       let btns = '';
       if (st === 'cleaning') {
         btns  = `<button class="act-btn clean" onclick="setStatus('${r.id}','available',this)">âœ… Mark Clean</button>`;
@@ -350,7 +350,7 @@ function render() {
       } else if (st === 'maintenance') {
         btns = `<button class="act-btn clean" onclick="setStatus('${r.id}','available',this)">âœ… Mark Ready</button>`;
       } else if (st === 'occupied') {
-        // Occupied rooms â€” housekeeper can only flag for maintenance
+        // Occupied rooms — housekeeper can only flag for maintenance
         btns = `<button class="act-btn" onclick="setStatus('${r.id}','maintenance',this)">ðŸ”§ Flag Issue</button>`;
       } else if (st === 'blocked') {
         btns = '<span style="font-size:11px;color:var(--t2)">Blocked by owner</span>';
@@ -431,7 +431,7 @@ function startAutoRefresh() {
 
   // Plan gate: housekeeping is part of the hotel/Business suite.
   // Self-contained (page has no shared plan helpers); mirrors the
-  // canonical _sbpPlanInfo logic incl. enterpriseâ†’business + expiry.
+  // canonical _sbpPlanInfo logic incl. enterprise→business + expiry.
   // Trial hotels have plan='business' so they pass.
   {
     const s = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
@@ -440,7 +440,7 @@ function startAutoRefresh() {
     const exp = s.plan_expires_at;
     if (exp && plan !== 'free' && new Date(exp) < new Date()) plan = 'free';
     if (plan !== 'business') {
-      document.body.innerHTML = '<div style="max-width:460px;margin:80px auto;text-align:center;font-family:system-ui;color:#F1F5F9;background:#121826;padding:40px 28px;border-radius:16px;border:1px solid #252F44"><div style="font-size:42px">ðŸ§¹</div><div style="font-family:Outfit,sans-serif;font-size:19px;font-weight:800;margin:12px 0 8px">Housekeeping â€” Business</div><div style="font-size:13px;color:#94A3B8;line-height:1.6;margin-bottom:22px">Housekeeping management is part of the Business plan (â‚¹499/mo). Hotels get a 60-day free trial.</div><button onclick="window.location.href=\'subscription.html\'" style="background:#F5A623;color:#0A0E1A;border:none;border-radius:10px;padding:11px 20px;font-weight:800;cursor:pointer">Upgrade to Business</button></div>';
+      document.body.innerHTML = '<div style="max-width:460px;margin:80px auto;text-align:center;font-family:system-ui;color:#F1F5F9;background:#121826;padding:40px 28px;border-radius:16px;border:1px solid #252F44"><div style="font-size:42px">ðŸ§¹</div><div style="font-family:Outfit,sans-serif;font-size:19px;font-weight:800;margin:12px 0 8px">Housekeeping — Business</div><div style="font-size:13px;color:#94A3B8;line-height:1.6;margin-bottom:22px">Housekeeping management is part of the Business plan (₹499/mo). Hotels get a 60-day free trial.</div><button onclick="window.location.href=\'subscription.html\'" style="background:#F5A623;color:#0A0E1A;border:none;border-radius:10px;padding:11px 20px;font-weight:800;cursor:pointer">Upgrade to Business</button></div>';
       return;
     }
   }
