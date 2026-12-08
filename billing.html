@@ -1621,6 +1621,7 @@ function buildBillHTML(b, status='DRAFT'){
       <button onclick="selectPayMode('Credit',this)" class="paymode-btn" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid var(--bord);background:var(--surf2);color:var(--t2);font-family:var(--font-h);font-size:12px;font-weight:700;cursor:pointer">📒 Credit</button>
     </div>
 
+    <div id="pm-cash-tab-box" style="margin-bottom:12px"></div>
     <!-- UPI QR Section -->
     <div id="upi-qr-section" style="display:none;text-align:center;margin-bottom:14px">
       <div style="background:var(--surf2);border-radius:14px;padding:16px;display:inline-block">
@@ -1684,6 +1685,103 @@ function previewAndSave(){
   document.getElementById('settle-note').textContent='Full amount will be marked as Paid.';
   document.getElementById('confirm-settle-btn').textContent='✅ Confirm & Save — Cash';
   openModal('bill-preview-modal');
+}
+
+async window._sbpCashMeta = { tendered: 0, change: 0 };
+
+function sbpUpdateCashCalc(totalAmt, tenderedVal, outId){
+  const tot = Math.max(0, parseFloat(totalAmt || 0) || 0);
+  const ten = Math.max(0, parseFloat(tenderedVal || 0) || 0);
+  const diff = ten - tot;
+  const chg = diff > 0 ? Number(diff.toFixed(2)) : 0;
+  const rem = diff < 0 ? Number((-diff).toFixed(2)) : 0;
+  window._sbpCashMeta = { tendered: ten, change: chg, remaining: rem };
+  const target = document.getElementById(outId);
+  if (!target) return;
+  if (diff > 0.004) {
+    target.innerHTML = `<span style="color:#10B981;font-weight:800">Change to Return: ₹${chg.toFixed(2)}</span>`;
+  } else if (diff < -0.004) {
+    target.innerHTML = `<span style="color:#F59E0B;font-weight:800">Balance Short: ₹${rem.toFixed(2)}</span>`;
+  } else {
+    target.innerHTML = `<span style="color:var(--t2);font-weight:700">Exact Cash · Change: ₹0.00</span>`;
+  }
+}
+
+function sbpRenderCashTab(containerId, totalAmt, inputId, statusId){
+  const box = document.getElementById(containerId);
+  if (!box) return;
+  const tot = Math.max(0, parseFloat(totalAmt || 0) || 0);
+  const initTen = tot > 0 ? tot.toFixed(2) : '';
+  box.innerHTML = `
+    <div style="background:var(--surf2);border:1px solid var(--bord);border-radius:10px;padding:10px 12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--acc)">💵 Cash Settlement</span>
+        <span id="${statusId}" style="font-size:12px"></span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <label style="font-size:12px;font-weight:700;color:var(--t2);white-space:nowrap">Customer Paid ₹</label>
+        <input type="number" step="0.01" min="0" id="${inputId}" value="${initTen}" placeholder="0.00"
+          oninput="sbpUpdateCashCalc(${tot}, this.value, '${statusId}')"
+          style="flex:1;padding:8px 10px;border-radius:8px;border:1.5px solid var(--bord);background:var(--bg);color:var(--text);font-family:var(--font-mono);font-size:13px;font-weight:700">
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" onclick="const i=document.getElementById('${inputId}');i.value=${tot.toFixed(2)};sbpUpdateCashCalc(${tot},i.value,'${statusId}')" style="padding:4px 9px;border-radius:6px;border:1px solid var(--bord);background:var(--surf3);color:var(--text);font-size:11px;font-weight:700;cursor:pointer">Exact (₹${tot.toFixed(0)})</button>
+        <button type="button" onclick="const i=document.getElementById('${inputId}');i.value=((parseFloat(i.value)||0)+100).toFixed(2);sbpUpdateCashCalc(${tot},i.value,'${statusId}')" style="padding:4px 9px;border-radius:6px;border:1px solid var(--bord);background:var(--surf3);color:var(--text);font-size:11px;font-weight:700;cursor:pointer">+₹100</button>
+        <button type="button" onclick="const i=document.getElementById('${inputId}');i.value=((parseFloat(i.value)||0)+500).toFixed(2);sbpUpdateCashCalc(${tot},i.value,'${statusId}')" style="padding:4px 9px;border-radius:6px;border:1px solid var(--bord);background:var(--surf3);color:var(--text);font-size:11px;font-weight:700;cursor:pointer">+₹500</button>
+        <button type="button" onclick="const i=document.getElementById('${inputId}');i.value=((parseFloat(i.value)||0)+2000).toFixed(2);sbpUpdateCashCalc(${tot},i.value,'${statusId}')" style="padding:4px 9px;border-radius:6px;border:1px solid var(--bord);background:var(--surf3);color:var(--text);font-size:11px;font-weight:700;cursor:pointer">+₹2000</button>
+      </div>
+    </div>`;
+  sbpUpdateCashCalc(tot, initTen || 0, statusId);
+}
+
+function sbpReadCashMeta(inputId, totalAmt){
+  const tot = Math.max(0, parseFloat(totalAmt || 0) || 0);
+  const el = document.getElementById(inputId);
+  const ten = el ? (parseFloat(el.value) || 0) : (parseFloat(window._sbpCashMeta?.tendered) || tot);
+  const chg = ten > tot ? Number((ten - tot).toFixed(2)) : 0;
+  return { tendered: Number(ten.toFixed(2)), change: chg };
+}
+
+function sbpPopulateFolioSelect(selectId){
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  sel.innerHTML = '<option value="">Loading in-house guests...</option>';
+  const shopObj = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+  const hotelShopId = shopObj.parent_shop_id || shopObj.hotel_shop_id || _shopId;
+  if (!window.SBPHotel?.folio?.listInHouse) {
+    sel.innerHTML = '<option value="">Folio module unavailable</option>';
+    return;
+  }
+  const res = await window.SBPHotel.folio.listInHouse(hotelShopId);
+  const list = res?.bookings || [];
+  if (!list.length) {
+    sel.innerHTML = '<option value="">No checked-in guests found</option>';
+    return;
+  }
+  sel.innerHTML = '<option value="">-- Select Checked-In Room --</option>' + list.map(b => {
+    const rm = b.room_number || b.room?.room_number || 'Room';
+    const gn = b.guest_name || b.customer_name || 'Guest';
+    const id = b.id || b.booking_id;
+    return `<option value="${id}" data-hotel-id="${hotelShopId}">Room ${rm} — ${gn}</option>`;
+  }).join('');
+}
+
+async function sbpPostBillToSelectedFolio(selectId, billPayload){
+  const sel = document.getElementById(selectId);
+  const bookingId = sel?.value || '';
+  if (!bookingId) {
+    return { ok: false, error: 'Please select a checked-in room folio' };
+  }
+  const opt = sel.options[sel.selectedIndex];
+  const shopObj = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+  const hotelShopId = opt?.dataset?.hotelId || shopObj.parent_shop_id || shopObj.hotel_shop_id || _shopId;
+  const outletName = shopObj.name || shopObj.shop_name || 'Outlet';
+  const outletId = _shopId || shopObj.id || null;
+  return await window.SBPHotel.folio.postOutletBill(hotelShopId, bookingId, {
+    ...billPayload,
+    outletId,
+    outletName
+  });
 }
 
 function selPayMethod(method,el){
@@ -1761,7 +1859,7 @@ async function confirmSettle(){
     const billData={
       shop_id:_shopId,invoice_no:b.invno,invoice_date:b.invdate,due_date:b.duedate||null,
       customer_name:b.nm,customer_wa:b.wa,customer_gstin:b.custGSTIN||b.gst||'',
-      payment_mode:_payMethod,status,
+      payment_mode:_payMethod,status,\n      cash_tendered:_payMethod==='Cash'?sbpReadCashMeta('bm-cash-paid',b.grand).tendered:null,\n      change_returned:_payMethod==='Cash'?sbpReadCashMeta('bm-cash-paid',b.grand).change:null,
       subtotal:b.sub,gst_amount:b.gstAmt,discount:b.discAmt,
       grand_total:b.grand,paid_amount:paid,balance_due:balance,
       is_gst_invoice:b.isGSTInvoice||false,
@@ -1927,7 +2025,7 @@ async function confirmSettle(){
       const cached=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
       cached.unshift({...savedBill,bill_items:b.items});
       localStorage.setItem('sbp_bills',JSON.stringify(cached));
-      toast('✅ Bill saved!','s');
+      toast('✅ Bill saved!','s');\n      if(_payMethod==='Folio'){const fRes=await sbpPostBillToSelectedFolio('bm-folio-select',{title:b.invno||'Outlet Bill',invoiceNo:b.invno,billId:savedBill?.id||null,subtotal:b.sub,taxAmount:b.gstAmt,amount:b.grand,category:'food'});if(fRes?.ok){toast('🏨 Posted ₹'+Number(b.grand||0).toFixed(2)+' to room folio','s');}else{toast('⚠️ Bill saved, folio post failed: '+(fRes?.error||'unknown'),'e');}}
       // Loyalty hook (009_loyalty)
       if(typeof _loyaltyHookAfterBillSave === 'function') _loyaltyHookAfterBillSave(savedBill);
       // Free restaurant table if this was a table-linked bill
@@ -2000,7 +2098,7 @@ async function confirmSettle(){
 
     // FIX #10 — Auto-record cash receipts in Cash Register if open today
     try {
-      if(paid > 0 && _payMethod === 'Cash'){
+      if(paid > 0 && _payMethod === 'Cash' && _payMethod !== 'Folio'){
         sbpRecordCashIn(paid, 'Bill '+(savedBill.invoice_no||b.invno||''), b.nm||'Customer');
       }
     } catch(e){}
@@ -3154,7 +3252,7 @@ async function confirmPOSCheckout(){
     return{nm:item.name,q:cart[id],r:item.price,rate:item.gst_rate||0,disc:0,lineAmt,lineNet:lineAmt,lineGST,tot:(lineAmt+lineGST).toFixed(2),productId:item.id,hsn:item.hsn_code||''};
   }).filter(Boolean);
 
-  const isEditMode=!!window._editBillId;
+  if(_pcoPayMethod==='Folio' && !document.getElementById('pco-folio-select')?.value){toast('Select a checked-in room folio first','e');return;}\n  const isEditMode=!!window._editBillId;
   const editBillId=window._editBillId||null;
 
   const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
@@ -3180,7 +3278,7 @@ async function confirmPOSCheckout(){
     const billData={
       shop_id:_shopId,invoice_no:invNo,invoice_date:todayISO(),
       customer_name:custName,customer_wa:custWA,
-      payment_mode:_pcoPayMethod,status,
+      payment_mode:_pcoPayMethod,status:_pcoPayMethod==='Folio'?'Room Folio':status,\n      cash_tendered:_pcoPayMethod==='Cash'?sbpReadCashMeta('pco-cash-paid',grand).tendered:null,\n      change_returned:_pcoPayMethod==='Cash'?sbpReadCashMeta('pco-cash-paid',grand).change:null,
       subtotal:sub,gst_amount:gstTotal,discount:billDisc,
       grand_total:grand,paid_amount:paid,balance_due:balance,
       bill_mode:'pos',

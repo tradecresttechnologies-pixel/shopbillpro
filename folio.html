@@ -1511,6 +1511,49 @@ function openRecordPaymentModal(){
   setTimeout(()=>$('#pay-amt').focus(), 100);
 }
 
+function folioUpdateCashCalc(){
+  const box = document.getElementById('folio-cash-box');
+  if (!box || box.style.display === 'none') return;
+  const due = Math.max(0, parseFloat($('#pay-amt')?.value || 0) || 0);
+  const tenEl = document.getElementById('folio-cash-tendered');
+  const outEl = document.getElementById('folio-cash-change');
+  if (!tenEl || !outEl) return;
+  if (!tenEl.value && due > 0) tenEl.value = due.toFixed(2);
+  const ten = Math.max(0, parseFloat(tenEl.value || 0) || 0);
+  const diff = ten - due;
+  if (diff > 0.004) {
+    outEl.innerHTML = `<span style="color:#10B981;font-weight:800">Change to Return: ${fmtINR2(diff)}</span>`;
+  } else if (diff < -0.004) {
+    outEl.innerHTML = `<span style="color:#F59E0B;font-weight:800">Short by: ${fmtINR2(-diff)}</span>`;
+  } else {
+    outEl.innerHTML = `<span style="color:var(--t2);font-weight:700">Exact Cash · Change: ${fmtINR2(0)}</span>`;
+  }
+}
+
+function folioRenderCashBox(){
+  const box = document.getElementById('folio-cash-box');
+  if (!box) return;
+  const due = Math.max(0, parseFloat($('#pay-amt')?.value || 0) || 0);
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--acc)">💵 Cash Tendered & Change</span>
+      <span id="folio-cash-change" style="font-size:12px"></span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+      <label style="font-size:12px;font-weight:700;color:var(--t2);white-space:nowrap">Customer Paid ₹</label>
+      <input type="number" step="0.01" min="0" id="folio-cash-tendered" value="${due > 0 ? due.toFixed(2) : ''}" placeholder="0.00"
+        oninput="folioUpdateCashCalc()"
+        style="flex:1;padding:8px 10px;border-radius:8px;border:1.5px solid var(--bord);background:var(--bg);color:var(--text);font-family:var(--font-mono);font-size:13px;font-weight:700">
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button type="button" class="qa-tab" onclick="const d=parseFloat($('#pay-amt').value)||0;const i=document.getElementById('folio-cash-tendered');i.value=d.toFixed(2);folioUpdateCashCalc()">= Paid Amt</button>
+      <button type="button" class="qa-tab" onclick="const i=document.getElementById('folio-cash-tendered');i.value=((parseFloat(i.value)||0)+100).toFixed(2);folioUpdateCashCalc()">+₹100</button>
+      <button type="button" class="qa-tab" onclick="const i=document.getElementById('folio-cash-tendered');i.value=((parseFloat(i.value)||0)+500).toFixed(2);folioUpdateCashCalc()">+₹500</button>
+      <button type="button" class="qa-tab" onclick="const i=document.getElementById('folio-cash-tendered');i.value=((parseFloat(i.value)||0)+2000).toFixed(2);folioUpdateCashCalc()">+₹2000</button>
+    </div>`;
+  folioUpdateCashCalc();
+}
+
 function setPayMode(m){
   _payMode = m;
   document.querySelectorAll('#pay-mode-grid .mode-btn').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
