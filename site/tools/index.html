@@ -192,3 +192,99 @@ var nd=document.getElementById('nav-drawer');if(nd)nd.addEventListener('click',e
 </script>
 </body>
 </html>
+
+<script>
+const TOOLS_URL = 'https://shopbillpro.in';
+const APP_URL   = 'https://shopbillpro.in';
+
+const CATALOG = [
+  {type:'software',badge:'paid',icon:'🧾',external:true,
+    name:{en:'ShopBill Pro App',hi:'ShopBill Pro ऐप'},
+    desc:{en:'GST billing, WhatsApp bills, stock, khata, multi-outlet management & free shop website. Live on app.shopbillpro.in.',hi:'GST बिलिंग, WhatsApp बिल, स्टॉक, खाता, मल्टी-आउटलेट और मुफ्त शॉप वेबसाइट।'},
+    cta:{en:'Open App ↗',hi:'ऐप खोलें ↗'},href:APP_URL + '/signup.html'},
+  {type:'tool',badge:'free',icon:'🏷️',external:false,
+    name:{en:'Barcode Designer (Built-in)',hi:'बारकोड डिज़ाइनर (इन-बिल्ट)'},
+    desc:{en:'Generate EAN, UPC, QR, Code 128 & more right here. Design price tags and print on A4, thermal or 80mm.',hi:'यहीं EAN, UPC, QR, Code 128 बनाएं। प्राइस टैग डिज़ाइन करें और A4, थर्मल या 80mm पर प्रिंट करें।'},
+    cta:{en:'Open tool →',hi:'टूल खोलें →'},href:'/tools/barcode-designer'},
+  {type:'tool',badge:'hub',icon:'🧮',external:true,
+    name:{en:'GST Calculator',hi:'GST कैलकुलेटर'},
+    desc:{en:'Add or remove GST (5%, 12%, 18%, 28%) and split CGST/SGST instantly on tools.shopbillpro.in.',hi:'tools.shopbillpro.in पर तुरंत GST जोड़ें/हटाएं और CGST/SGST बाँटें।'},
+    cta:{en:'Use on Tools Portal ↗',hi:'टूल्स पोर्टल पर खोलें ↗'},href:TOOLS_URL + '/tools/gst-calculator'},
+  {type:'tool',badge:'hub',icon:'📄',external:true,
+    name:{en:'Free Invoice Generator',hi:'मुफ्त इनवॉइस जेनरेटर'},
+    desc:{en:'Create and download clean GST-ready PDF invoices in seconds — no signup required.',hi:'सेकंडों में साफ GST-तैयार PDF इनवॉइस बनाएं और डाउनलोड करें।'},
+    cta:{en:'Use on Tools Portal ↗',hi:'टूल्स पोर्टल पर खोलें ↗'},href:TOOLS_URL + '/tools/invoice-generator'},
+  {type:'tool',badge:'hub',icon:'🔳',external:true,
+    name:{en:'QR Code Generator',hi:'QR कोड जेनरेटर'},
+    desc:{en:'Generate high-resolution PNG QR codes for URLs, UPI, WiFi, and WhatsApp links.',hi:'URL, UPI, WiFi और WhatsApp लिंक के लिए हाई-रेज़ोल्यूशन QR कोड बनाएं।'},
+    cta:{en:'Use on Tools Portal ↗',hi:'टूल्स पोर्टल पर खोलें ↗'},href:TOOLS_URL + '/tools/qr-code-generator'},
+  {type:'tool',badge:'hub',icon:'🖼️',external:true,
+    name:{en:'Image Compressor & Resizer',hi:'इमेज कंप्रेसर और रिसाइज़र'},
+    desc:{en:'Shrink JPG, PNG & WebP photos without losing quality — 100% private in your browser.',hi:'बिना क्वालिटी खोए JPG, PNG और WebP फोटो का साइज कम करें।'},
+    cta:{en:'Use on Tools Portal ↗',hi:'टूल्स पोर्टल पर खोलें ↗'},href:TOOLS_URL + '/category/image'},
+  {type:'tool',badge:'hub',icon:'📚',external:true,
+    name:{en:'PDF Merger & Splitter',hi:'PDF मर्जर और स्प्लिटर'},
+    desc:{en:'Combine, split, or compress PDF documents offline in your browser with zero uploads.',hi:'बिना अपलोड किए अपने ब्राउज़र में PDF फाइलें जोड़ें, काटें या कंप्रेस करें।'},
+    cta:{en:'Use on Tools Portal ↗',hi:'टूल्स पोर्टल पर खोलें ↗'},href:TOOLS_URL + '/category/pdf'},
+  {type:'tool',badge:'hub',icon:'🏦',external:true,
+    name:{en:'Loan / EMI & Finance Calculators',hi:'लोन / EMI और फाइनेंस कैलकुलेटर'},
+    desc:{en:'Calculate monthly loan EMIs, interest, SIP returns, and business margins in seconds.',hi:'मासिक लोन EMI, ब्याज, SIP रिटर्न और बिज़नेस मार्जिन तुरंत निकालें।'},
+    cta:{en:'Use on Tools Portal ↗',hi:'टूल्स पोर्टल पर खोलें ↗'},href:TOOLS_URL + '/category/finance'},
+  {type:'tool',badge:'hub',icon:'✨',external:true,
+    name:{en:'All 184+ Free Tools',hi:'सभी 184+ मुफ्त टूल्स'},
+    desc:{en:'Browse the complete collection of calculators, converters, developer, AI & text utilities on tools.shopbillpro.in.',hi:'tools.shopbillpro.in पर कैलकुलेटर, कन्वर्टर, डेवलपर, AI और टेक्स्ट टूल्स का पूरा संग्रह देखें।'},
+    cta:{en:'Explore All 184+ Tools ↗',hi:'सभी 184+ टूल्स देखें ↗'},href:TOOLS_URL + '/tools'}
+];
+
+const BADGES={
+  free:{en:'LIVE HERE · FREE',hi:'यहीं लाइव · मुफ्त',cls:'badge-free'},
+  paid:{en:'APP.SHOPBILLPRO.IN',hi:'APP.SHOPBILLPRO.IN',cls:'badge-paid'},
+  hub:{en:'TOOLS.SHOPBILLPRO.IN',hi:'TOOLS.SHOPBILLPRO.IN',cls:'badge-hub'}
+};
+const FILTERS=[
+  {k:'all',en:'All (184+)',hi:'सभी (184+)'},
+  {k:'local',en:'Built-in Here (2)',hi:'यहीं उपलब्ध (2)'},
+  {k:'hub',en:'Tools Portal (184+)',hi:'टूल्स पोर्टल (184+)'},
+  {k:'software',en:'Billing Software',hi:'बिलिंग सॉफ्टवेयर'}
+];
+let activeFilter='all';
+
+function renderFilters(){
+  document.getElementById('filters').innerHTML=FILTERS.map(f=>
+    '<button class="filter'+(f.k===activeFilter?' on':'')+'" data-f="'+f.k+'"><span class="lang-en">'+f.en+'</span><span class="lang-hi">'+f.hi+'</span></button>').join('');
+  document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{activeFilter=b.dataset.f;renderFilters();renderCards();});
+}
+function match(item){
+  if(activeFilter==='all')return true;
+  if(activeFilter==='local')return !item.external;
+  if(activeFilter==='hub')return item.external;
+  return item.type===activeFilter;
+}
+function renderCards(){
+  const wrap=document.getElementById('cards');
+  wrap.innerHTML=CATALOG.filter(match).map(it=>{
+    const b=BADGES[it.badge];
+    const targetAttr=it.external?' target="_blank" rel="noopener"':'';
+    return '<a href="'+it.href+'"'+targetAttr+' class="card tool-card">'+
+      '<div class="card-top"><div class="card-icon">'+it.icon+'</div>'+
+      '<span class="tool-badge '+b.cls+'"><span class="lang-en">'+b.en+'</span><span class="lang-hi">'+b.hi+'</span></span></div>'+
+      '<div class="card-h"><span class="lang-en">'+it.name.en+'</span><span class="lang-hi">'+it.name.hi+'</span></div>'+
+      '<p class="card-p"><span class="lang-en">'+it.desc.en+'</span><span class="lang-hi">'+it.desc.hi+'</span></p>'+
+      '<div><span class="btn btn-sec btn-sm"><span class="lang-en">'+it.cta.en+'</span><span class="lang-hi">'+it.cta.hi+'</span></span></div>'+
+      '</a>';
+  }).join('');
+}
+renderFilters();renderCards();
+
+function setLang(lang){document.documentElement.setAttribute('data-lang',lang);try{localStorage.setItem('sbp_marketing_lang',lang);}catch(e){}
+  document.querySelectorAll('#lt-en, #lt-en-m, #lt-en-f').forEach(b=>b.classList.toggle('on',lang==='en'));
+  document.querySelectorAll('#lt-hi, #lt-hi-m, #lt-hi-f').forEach(b=>b.classList.toggle('on',lang==='hi'));}
+function openDrawer(){var d=document.getElementById('nav-drawer');if(d){d.classList.add('open');document.body.style.overflow='hidden';}}
+function closeDrawer(){var d=document.getElementById('nav-drawer');if(d){d.classList.remove('open');document.body.style.overflow='';}}
+var nd=document.getElementById('nav-drawer');if(nd)nd.addEventListener('click',e=>{if(e.target.id==='nav-drawer')closeDrawer();});
+(function(){var l=document.documentElement.getAttribute('data-lang')||'en';
+  document.querySelectorAll('#lt-en, #lt-en-m, #lt-en-f').forEach(b=>b.classList.toggle('on',l==='en'));
+  document.querySelectorAll('#lt-hi, #lt-hi-m, #lt-hi-f').forEach(b=>b.classList.toggle('on',l==='hi'));})();
+</script>
+</body>
+</html>
