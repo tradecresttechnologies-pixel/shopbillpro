@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script src="einvoice.js"></script>
@@ -2184,9 +2184,21 @@ html,body{height:100%;width:100%;margin:0;padding:0;overflow:hidden;background:v
           <span class="bw-pay-em">📒</span>
           <span><span class="lang-en">Credit</span><span class="lang-hi">उधार</span></span>
         </button>
+        <button class="bw-pay-method" data-method="Folio" onclick="setPayMethod('Folio')">
+          <span class="bw-pay-em">🏨</span>
+          <span><span class="lang-en">Room Folio</span><span class="lang-hi">रूम फोलियो</span></span>
+        </button>
+      </div>
+
+      <div class="bw-field" id="ro-folio-wrap" style="display:none;margin-top:8px">
+        <label class="bw-lbl"><span class="lang-en">Checked-In Room / Guest</span><span class="lang-hi">चेक-इन रूम / अतिथि</span></label>
+        <select class="bw-inp" id="ro-folio-select">
+          <option value="">-- Select Checked-In Room --</option>
+        </select>
       </div>
 
       <div class="bw-field bw-pay-amt-field">
+        <div id="ro-cash-denoms" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" class="bw-btn bw-btn-ghost" style="padding:4px 10px;font-size:12px" onclick="roSetCashDenom(100)">₹100</button><button type="button" class="bw-btn bw-btn-ghost" style="padding:4px 10px;font-size:12px" onclick="roSetCashDenom(500)">₹500</button><button type="button" class="bw-btn bw-btn-ghost" style="padding:4px 10px;font-size:12px" onclick="roSetCashDenom(1000)">₹1000</button><button type="button" class="bw-btn bw-btn-ghost" style="padding:4px 10px;font-size:12px" onclick="roSetCashDenom(2000)">₹2000</button><button type="button" class="bw-btn bw-btn-ghost" style="padding:4px 10px;font-size:12px" onclick="roFocusCustomCash()">Custom</button></div>
         <label class="bw-lbl"><span class="lang-en">Amount Received</span><span class="lang-hi">प्राप्त राशि</span></label>
         <input type="number" class="bw-inp bw-pay-amt" id="bw-pay-amt"
           step="0.01" min="0"
@@ -3970,38 +3982,22 @@ function roFocusCustomCash(){
   onPayAmtInput();
 }
 
-async function roPopulateFolioSelect(){
-  const sel = document.getElementById('ro-folio-select');
-  if (!sel) return;
-  sel.innerHTML = '<option value="">Loading in-house guests...</option>';
-  const shopObj = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
-  const hotelShopId = shopObj.parent_shop_id || shopObj.hotel_shop_id || window._shopId;
-  if (!window.SBPHotel?.folio?.listInHouse) {
-    sel.innerHTML = '<option value="">Folio module unavailable</option>';
-    return;
-  }
-  const res = await window.SBPHotel.folio.listInHouse(hotelShopId);
-  const list = res?.bookings || [];
-  if (!list.length) {
-    sel.innerHTML = '<option value="">No checked-in guests found</option>';
-    return;
-  }
-  sel.innerHTML = '<option value="">-- Select Checked-In Room --</option>' + list.map(b => {
-    const rm = b.room_number || b.room?.room_number || 'Room';
-    const gn = b.guest_name || b.customer_name || 'Guest';
-    const id = b.id || b.booking_id;
-    return `<option value="${id}" data-hotel-id="${hotelShopId}">Room ${rm} — ${gn}</option>`;
-  }).join('');
-}
-
 function setPayMethod(m){
   _bwPayMethod = m;
   document.querySelectorAll('.bw-pay-method').forEach(btn => {
     btn.classList.toggle('on', btn.dataset.method === m);
   });
-  // Credit defaults paid to 0; others default to grand total
+  const folioWrap = document.getElementById('ro-folio-wrap');
+  const denomWrap = document.getElementById('ro-cash-denoms');
+  if (folioWrap) {
+    folioWrap.style.display = (m === 'Folio') ? '' : 'none';
+    if (m === 'Folio') roPopulateFolioSelect();
+  }
+  if (denomWrap) {
+    denomWrap.style.display = (m === 'Cash') ? 'flex' : 'none';
+  }
   const amtEl = document.getElementById('bw-pay-amt');
-  if(m === 'Credit'){
+  if(m === 'Credit' || m === 'Folio'){
     _bwPayAmt = 0;
     if(amtEl) amtEl.value = '0';
   } else {
@@ -4010,7 +4006,6 @@ function setPayMethod(m){
   }
   onPayAmtInput();
 }
-
 function onPayAmtInput(){
   const amtEl = document.getElementById('bw-pay-amt');
   _bwPayAmt = parseFloat(amtEl?.value || '0') || 0;
@@ -5852,3 +5847,5 @@ if(document.readyState === 'loading'){
 </script>
 </body>
 </html>
+
+
