@@ -24,6 +24,7 @@ function isFree(){return _sbpPlanInfo().plan==='free';}
 <script src="lang.js"></script>
 <script src="lib/sidebar-engine.js"></script>
 <script src="lib/auth-pin.js"></script>
+<script src="lib/hospitality.js"></script>
 <script src="conversion.js"></script>
 <script>
 const SB_URL='https://jfqeirfrkjdkqqixivru.supabase.co';
@@ -4468,8 +4469,40 @@ async function confirmAndSaveBill(){
         } catch(e) { console.warn('E-Invoice failed', e); }
     }
     // --- SAFE E-INVOICING INJECTION END ---
-    const { data: bill, error: bErr } = await _sb.from('bills').insert(billData).select().single();
+        let folioBookingId = '';
+    let folioHotelShopId = '';
+    if (_bwPayMethod === 'Folio') {
+      const folioSel = document.getElementById('ro-folio-select');
+      folioBookingId = folioSel?.value || '';
+      const selOpt = folioSel?.options?.[folioSel.selectedIndex];
+      const shopObj = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+      folioHotelShopId = selOpt?.dataset?.hotelId || shopObj.parent_shop_id || shopObj.hotel_shop_id || window._shopId || '';
+      if (!folioBookingId) {
+        throw new Error('Please select a checked-in room / guest for Room Folio settlement.');
+      }
+      if (!window.SBPHotel?.folio?.postOutletBill) {
+        throw new Error('Folio module unavailable.');
+      }
+    }const { data: bill, error: bErr } = await _sb.from('bills').insert(billData).select().single();
     if(bErr) throw new Error('Bill insert: ' + bErr.message);
+    if (_bwPayMethod === 'Folio' && folioBookingId && window.SBPHotel?.folio?.postOutletBill) {
+      const shopObj = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+      const folioRes = await window.SBPHotel.folio.postOutletBill(folioHotelShopId, folioBookingId, {
+        title: 'Running Order Bill',
+        category: 'food',
+        amount: _bwTotals.grand,
+        subtotal: _bwTotals.subtotal,
+        taxAmount: _bwTotals.gst,
+        outletId: _shopId,
+        outletName: shopObj.name || shopObj.shop_name || 'Running Order',
+        invoiceNo: invNo,
+        billId: bill.id,
+        notes: 'Table ' + String(_tableNum || '') + ' (' + invNo + ')'
+      });
+      if (folioRes && folioRes.ok === false) {
+        throw new Error('Folio charge failed: ' + (folioRes.error || 'unknown_error'));
+      }
+    }
 
     // 5. Insert items
     const itemPayload = _bwItemsCache.map(it => ({
@@ -5847,5 +5880,6 @@ if(document.readyState === 'loading'){
 </script>
 </body>
 </html>
+
 
 
