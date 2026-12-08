@@ -63,6 +63,11 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lib/sidebar-engine.js"></script>
 <script src="lib/auth-pin.js"></script>
 <script src="conversion.js"></script>
+<!-- v9 Payments -->
+<script src="lib/pay-link.js"></script>
+<script src="lib/pay-announce.js"></script>
+<script src="lib/pay-realtime.js"></script>
+<script src="lib/pay-push.js"></script>
 
 
 <link rel="stylesheet" href="/styles.css"><!-- BATCH UI-1: canonical design system -->
@@ -293,20 +298,32 @@ body{background:var(--bg);color:var(--text)}
   padding:10px 13px;border-radius:11px;cursor:pointer;
   text-decoration:none;color:var(--t2);
   font-size:13.5px;font-weight:600;letter-spacing:-.1px;
-  transition:background .16s ease,color .16s ease,transform .12s ease;
+  transition:background .18s cubic-bezier(.4,0,.2,1),
+             color .18s cubic-bezier(.4,0,.2,1),
+             transform .15s cubic-bezier(.4,0,.2,1);
   white-space:nowrap;border:none;background:none;width:100%;
+  will-change:transform;
 }
 .dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
-.dsb-item:active{transform:scale(.985)}
+.dsb-item:active{transform:scale(.97)}
+.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
 .dsb-item.active{
   background: color-mix(in srgb, var(--acc) 14%, transparent);
-  color:var(--acc);font-weight:700;
+  color:var(--acc);
 }
-.dsb-item.active::before{
+.dsb-item::before{
   content:"";position:absolute;left:-10px;top:50%;
-  width:3px;height:62%;transform:translateY(-50%);
+  width:3px;height:62%;
+  transform:translateY(-50%) scaleY(0);
+  transform-origin:center;
   background:var(--acc);border-radius:0 3px 3px 0;
   box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
+  opacity:0;
+  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+}
+.dsb-item.active::before{
+  transform:translateY(-50%) scaleY(1);
+  opacity:1;
 }
 .dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
 .dsb-item.fab-sb{
@@ -752,13 +769,19 @@ function openBillPreview(billId){
       const voided=it.voided;
       const gstRate=parseFloat(it.gst_rate||0);
       const gstAmt=parseFloat(it.gst_amount||(parseFloat(it.line_total||0)*gstRate/(100+gstRate))||0);
-      // Batch 019: kind badge
+      // Batch 019 + v8.4: kind badge — suppressed for food shop_types
+      // because restaurant menu items are stored as `services` in DB but
+      // labeling them "Service" on the bill is wrong (they're food).
       const _kind = (it.kind || 'product').toLowerCase();
-      const _kindBadge = _kind === 'service'
-        ? '<span style="display:inline-block;padding:1px 6px;background:rgba(236,72,153,.15);color:#EC4899;font-size:9px;font-weight:700;border-radius:6px;margin-left:6px;text-transform:uppercase;letter-spacing:.5px">✂️ Service</span>'
-        : _kind === 'room'
-          ? '<span style="display:inline-block;padding:1px 6px;background:rgba(16,185,129,.15);color:#10B981;font-size:9px;font-weight:700;border-radius:6px;margin-left:6px;text-transform:uppercase;letter-spacing:.5px">🛏️ Room</span>'
-          : '';
+      const _shopType = (_shop && _shop.shop_type ? String(_shop.shop_type) : '').toLowerCase();
+      const _isFoodShop = ['restaurant','cafe','qsr','ice_cream','cloud_kitchen','tiffin','catering','bar_lounge','food_other'].indexOf(_shopType) !== -1;
+      const _kindBadge = _isFoodShop
+        ? ''
+        : _kind === 'service'
+          ? '<span style="display:inline-block;padding:1px 6px;background:rgba(236,72,153,.15);color:#EC4899;font-size:9px;font-weight:700;border-radius:6px;margin-left:6px;text-transform:uppercase;letter-spacing:.5px">✂️ Service</span>'
+          : _kind === 'room'
+            ? '<span style="display:inline-block;padding:1px 6px;background:rgba(16,185,129,.15);color:#10B981;font-size:9px;font-weight:700;border-radius:6px;margin-left:6px;text-transform:uppercase;letter-spacing:.5px">🛏️ Room</span>'
+            : '';
       const _qtyLabel = it.qty_unit_label || (it.unit ? `${it.qty||1} ${it.unit}${(it.qty||1)>1?'s':''}` : `Qty: ${it.qty||1}`);
       return `<div class="bdoc-table-row" style="${voided?'opacity:.4;text-decoration:line-through':''}">
         <div><div class="bdoc-item-nm">${it.item_name||'Item'}${_kindBadge}${voided?' <span style="color:var(--acc2);font-size:10px">[VOID]</span>':''}</div><div class="bdoc-item-sub">${_qtyLabel} × ₹${it.rate||0} | GST ${gstRate}%${gstRate>0?' (₹'+gstAmt.toFixed(2)+')':''}${it.hsn_code?' · HSN:'+it.hsn_code:''}</div></div>
@@ -833,12 +856,24 @@ function openBillPreview(billId){
   openModal('bill-preview-modal');
 }
 
-function sendBillWA(){
+async function sendBillWA(){
   const b=_curPreviewBill;if(!b)return;
   const wa=(b.customer_wa||'').replace(/\D/g,'');
   if(!wa||wa.length<10){toast('No WhatsApp number for this customer','e');return}
   const s=_shop||{};
-  const msg=`🧾 *INVOICE — ${s.name||'ShopBill Pro'}*\n━━━━━━━━━━━━━━━━━━\n📋 Invoice: *${b.invoice_no}*\n📅 Date: ${fDate(b.invoice_date)}\n━━━━━━━━━━━━━━━━━━\n👤 *${b.customer_name}*\n\n✅ *Grand Total: ${fINR(b.grand_total)}*\n💳 Payment: ${b.payment_mode}\n${s.upi?'📲 UPI: '+s.upi:''}\n\n🙏 Thank you!\n_ShopBill Pro by TradeCrest Technologies_`;
+  // v9 Payments: public bill link (+ Razorpay auto-confirm link for Pro/Business)
+  let linkLine='', payLine='';
+  try{
+    if(window.SBPPay){
+      const link=await SBPPay.getBillLink(b.id);
+      if(link&&link.ok){ linkLine='\n🔗 View/Download: '+link.url; }
+      if(typeof isPro==='function' && isPro()){
+        const g=await SBPPay.createGatewayLink(b.id,'link');
+        if(g && g.ok && g.short_url){ payLine='\n💸 Pay online: '+g.short_url; }
+      }
+    }
+  }catch(_){}
+  const msg=`🧾 *INVOICE — ${s.name||'ShopBill Pro'}*\n━━━━━━━━━━━━━━━━━━\n📋 Invoice: *${b.invoice_no}*\n📅 Date: ${fDate(b.invoice_date)}\n━━━━━━━━━━━━━━━━━━\n👤 *${b.customer_name}*\n\n✅ *Grand Total: ${fINR(b.grand_total)}*\n💳 Payment: ${b.payment_mode}\n${s.upi?'📲 UPI: '+s.upi:''}${linkLine}${payLine}\n\n🙏 Thank you!\n_ShopBill Pro by TradeCrest Technologies_`;
   window.open('https://wa.me/91'+String(wa).replace(/\D/g,'').slice(-10)+'?text='+encodeURIComponent(msg),'_blank');
 }
 
@@ -1452,6 +1487,16 @@ async function init(){
   _shopId = localStorage.getItem('sbp_shop_id');
   _shop   = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   _bills  = JSON.parse(localStorage.getItem('sbp_bills')||'[]');
+  // v9 Payments: unlock audio on first tap + start the soundbox (Pro/Business)
+  document.addEventListener('click', function _sbpUnlock(){
+    if(window.SBPAnnounce) SBPAnnounce.unlock();
+    document.removeEventListener('click', _sbpUnlock);
+  }, {once:true});
+  try{
+    if(typeof isPro==='function' && isPro() && _shopId && window.SBPPayRealtime){
+      SBPPayRealtime.start(_shopId);
+    }
+  }catch(_){}
   // Force clear any stale content before rendering
   const _bl=document.getElementById('bills-list');
   if(_bl&&_bl.querySelector('.spinner'))_bl.innerHTML='';

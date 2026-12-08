@@ -521,6 +521,128 @@ body{
   .bnav, .bnav-drawer, .bnav-overlay{display:none !important}
   #app{ margin-left:220px; }
 }
+
+/* ============================================================
+   SIDEBAR REDESIGN v2 — rolled out (approved on dashboard).
+   Modern app aesthetic: no native scrollbar, accent-bar active
+   state, smooth hover, polished header/footer. Pure CSS; engine,
+   DOM, mobile drawer, and any per-page #dsb position override are
+   intentionally preserved (see POSITION_KEEP note per page).
+   ============================================================ */
+/* layout-safe: do NOT set position/width here — these pages own their
+   own #dsb layout (flex sibling / shared-css box). Cosmetic only. */
+#dsb{
+  background: var(--surf);
+  border-right:1px solid color-mix(in srgb, var(--bord) 60%, transparent);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+.dsb-logo{
+  display:flex;align-items:center;gap:11px;
+  padding:20px 18px 16px;
+  border-bottom:1px solid color-mix(in srgb, var(--bord) 55%, transparent);
+  flex-shrink:0;
+}
+.dsb-logo img,.dsb-logo svg{width:26px;height:26px;border-radius:7px;flex-shrink:0}
+.dsb-brand{
+  font-family:var(--font-h);font-size:15.5px;font-weight:800;
+  color:var(--text);letter-spacing:-.2px;line-height:1;
+}
+.dsb-brand .accent,.dsb-brand b{color:var(--acc)}
+.dsb-nav{
+  flex:1;min-height:0;padding:12px 10px;
+  display:flex;flex-direction:column;gap:3px;
+  overflow-y:auto;overflow-x:hidden;
+  scrollbar-width:thin;
+  scrollbar-color: color-mix(in srgb, var(--t3) 55%, transparent) transparent;
+  -webkit-overflow-scrolling:touch;scroll-behavior:smooth;
+}
+.dsb-nav::-webkit-scrollbar{width:6px}
+.dsb-nav::-webkit-scrollbar-track{background:transparent}
+.dsb-nav::-webkit-scrollbar-thumb{
+  background: color-mix(in srgb, var(--t3) 45%, transparent);border-radius:99px;
+}
+.dsb-nav:hover::-webkit-scrollbar-thumb{
+  background: color-mix(in srgb, var(--t3) 70%, transparent);
+}
+.dsb-item{
+  position:relative;display:flex;align-items:center;gap:12px;
+  padding:10px 13px;border-radius:11px;cursor:pointer;
+  text-decoration:none;color:var(--t2);
+  font-size:13.5px;font-weight:600;letter-spacing:-.1px;
+  transition:background .18s cubic-bezier(.4,0,.2,1),
+             color .18s cubic-bezier(.4,0,.2,1),
+             transform .15s cubic-bezier(.4,0,.2,1);
+  white-space:nowrap;border:none;background:none;width:100%;
+  will-change:transform;
+}
+.dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
+.dsb-item:active{transform:scale(.97)}
+.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
+.dsb-item.active{
+  background: color-mix(in srgb, var(--acc) 14%, transparent);
+  color:var(--acc);
+}
+.dsb-item::before{
+  content:"";position:absolute;left:-10px;top:50%;
+  width:3px;height:62%;
+  transform:translateY(-50%) scaleY(0);
+  transform-origin:center;
+  background:var(--acc);border-radius:0 3px 3px 0;
+  box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
+  opacity:0;
+  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+}
+.dsb-item.active::before{
+  transform:translateY(-50%) scaleY(1);
+  opacity:1;
+}
+.dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
+.dsb-item.fab-sb{
+  background:linear-gradient(135deg,var(--acc),#FF8A00);
+  color:#0A0E1A;margin:2px 0 10px;font-weight:800;
+  box-shadow:0 6px 16px color-mix(in srgb, var(--acc) 38%, transparent);
+}
+.dsb-item.fab-sb:hover{filter:brightness(1.05);color:#0A0E1A}
+.dsb-item.fab-sb::before{display:none}
+.dsb-item.coming-soon{opacity:.5;cursor:default}
+.dsb-item.coming-soon:hover{background:none;color:var(--t2)}
+.dsb-ic{
+  font-size:18px;width:24px;text-align:center;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+}
+.dsb-badge{
+  margin-left:auto;font-size:9px;font-weight:800;letter-spacing:.4px;
+  border-radius:5px;padding:2px 6px;line-height:1;
+}
+.dsb-sep{height:1px;background:color-mix(in srgb, var(--bord) 55%, transparent);margin:9px 14px}
+.dsb-more-label,.dsb-more-toggle{
+  font-size:10.5px;font-weight:700;letter-spacing:.6px;
+  text-transform:uppercase;color:var(--t3);
+}
+.dsb-more-toggle{
+  display:flex;align-items:center;gap:8px;padding:9px 13px;
+  cursor:pointer;border-radius:10px;transition:background .15s ease;
+}
+.dsb-more-toggle:hover{background:color-mix(in srgb, var(--surf2) 70%, transparent)}
+.dsb-more-arr{margin-left:auto;transition:transform .2s ease;font-size:11px}
+.dsb-more-group.open .dsb-more-arr{transform:rotate(180deg)}
+.dsb-footer{
+  padding:10px 10px 12px;flex-shrink:0;
+  border-top:1px solid color-mix(in srgb, var(--bord) 55%, transparent);
+}
+.dsb-logout{
+  display:flex;align-items:center;gap:12px;width:100%;
+  padding:10px 13px;border-radius:11px;cursor:pointer;
+  background:none;border:none;text-decoration:none;
+  color:var(--t2);font-size:13.5px;font-weight:600;
+  transition:background .15s ease,color .15s ease;
+}
+.dsb-logout:hover{background: color-mix(in srgb, #EF4444 14%, transparent);color:#EF4444}
+.dsb-ver{
+  font-size:10px;color:var(--t3);text-align:center;
+  padding:9px 0 2px;letter-spacing:.4px;opacity:.75;
+}
 </style>
 </head>
 <body>
@@ -714,6 +836,56 @@ body{
           <p id="room-empty-note" style="font-size:12px;color:var(--muted);margin:6px 0 0">
             <span class="lang-en">No rooms added. AI will invent plausible rooms from your description.</span>
             <span class="lang-hi">कमरे नहीं जोड़े। AI विवरण से बनाएगा।</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- ── 4b. Stylists (DESIGN_04 F4) — beauty macro only, hidden by default ── -->
+      <div class="sec" id="sec-stylists" style="display:none">
+        <div class="sec-hd">
+          <div class="sec-hd-ic">💇</div>
+          <div class="sec-hd-grow">
+            <h2><span class="lang-en">4. Your Stylists</span><span class="lang-hi">4. आपके स्टाइलिस्ट</span></h2>
+            <div class="sub">
+              <span class="lang-en">Add named team members customers can book with — optional, leave empty if you prefer not to feature individuals</span>
+              <span class="lang-hi">अपनी टीम के सदस्य जोड़ें — वैकल्पिक</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-pri" onclick="stylistShowForm()">
+            <span>+</span> <span class="lang-en">Add</span><span class="lang-hi">जोड़ें</span>
+          </button>
+        </div>
+        <div class="sec-bd">
+          <div id="stylist-list"></div>
+          <div id="stylist-form-wrap" style="display:none"></div>
+          <p id="stylist-empty-note" style="font-size:12px;color:var(--muted);margin:6px 0 0">
+            <span class="lang-en">No stylists added. Your website will simply describe your team.</span>
+            <span class="lang-hi">कोई स्टाइलिस्ट नहीं — वेबसाइट सिर्फ टीम का वर्णन करेगी।</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- ── 4c. Doctors (DESIGN_04 F4) — healthcare macro only, hidden by default ── -->
+      <div class="sec" id="sec-doctors" style="display:none">
+        <div class="sec-hd">
+          <div class="sec-hd-ic">👨‍⚕️</div>
+          <div class="sec-hd-grow">
+            <h2><span class="lang-en">4. Doctors & Practitioners</span><span class="lang-hi">4. डॉक्टर</span></h2>
+            <div class="sub">
+              <span class="lang-en">Add doctors with their qualifications and specialties — optional but builds patient trust</span>
+              <span class="lang-hi">डॉक्टरों की योग्यता और विशेषज्ञता जोड़ें — वैकल्पिक</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-pri" onclick="doctorShowForm()">
+            <span>+</span> <span class="lang-en">Add</span><span class="lang-hi">जोड़ें</span>
+          </button>
+        </div>
+        <div class="sec-bd">
+          <div id="doctor-list"></div>
+          <div id="doctor-form-wrap" style="display:none"></div>
+          <p id="doctor-empty-note" style="font-size:12px;color:var(--muted);margin:6px 0 0">
+            <span class="lang-en">No doctors added. Website will describe the clinic generally.</span>
+            <span class="lang-hi">डॉक्टर नहीं जोड़े। वेबसाइट सामान्य विवरण देगी।</span>
           </p>
         </div>
       </div>
@@ -1044,6 +1216,7 @@ body{
 <script src="lib/sidebar-engine.js"></script>
 <script src="lib/services.js"></script>
 <script src="lib/shop-images.js"></script>
+<script src="lib/website-builder-fields.js"></script>
 
 <script>
 const SB_URL = 'https://jfqeirfrkjdkqqixivru.supabase.co';
@@ -1066,6 +1239,8 @@ let _websiteState = null;       // sbp_get_website_builder_state response
 let _services = [];              // current services array
 let _gallery = [];               // current gallery URLs
 let _rooms = [];                 // v4.8c: room types added by shop owner
+let _stylists = [];              // F4: beauty macro repeating group
+let _doctors  = [];              // F4: healthcare macro repeating group
 let _amenities = [];             // v4.8c: selected amenity names
 let _editingSvcId = null;
 let _previewMode = 'desktop';
@@ -1485,6 +1660,205 @@ function roomDelete(idx){
   toast('Removed');
 }
 
+// ── STYLISTS (F4) — local state only, saved to content_json ─────────
+
+function renderStylists(){
+  const list = document.getElementById('stylist-list');
+  const note = document.getElementById('stylist-empty-note');
+  if (!list) return;
+  if (_stylists.length === 0){
+    list.innerHTML = '';
+    if (note) note.style.display = '';
+    return;
+  }
+  if (note) note.style.display = 'none';
+  list.innerHTML = _stylists.map((s, i) => `
+    <div class="room-item">
+      <div class="room-item-info">
+        <div class="room-item-name">${escHtml(s.name)}</div>
+        <div class="room-item-meta">${s.specialty ? escHtml(s.specialty) : ''}${s.experience ? ' · ' + escHtml(s.experience) : ''}</div>
+      </div>
+      <button class="icon-btn" onclick="stylistEdit(${i})" title="Edit">✏️</button>
+      <button class="icon-btn" onclick="stylistDelete(${i})" title="Remove">🗑️</button>
+    </div>`).join('');
+  if (typeof updateCompletion === 'function') updateCompletion();
+}
+
+function stylistShowForm(idx){
+  const wrap = document.getElementById('stylist-form-wrap');
+  const s = (idx !== undefined) ? _stylists[idx] : {};
+  wrap.style.display = '';
+  wrap.innerHTML = `
+    <div class="svc-form" style="margin-top:10px">
+      <div class="svc-form-row">
+        <div>
+          <label class="lbl">Stylist name <span class="req">*</span></label>
+          <input class="inp" id="sf-name" value="${escHtml(s.name||'')}" placeholder="e.g. Priya Sharma" maxlength="60">
+        </div>
+        <div>
+          <label class="lbl">Specialty</label>
+          <input class="inp" id="sf-specialty" value="${escHtml(s.specialty||'')}" placeholder="e.g. Bridal Makeup, Hair Color" maxlength="80">
+        </div>
+      </div>
+      <div class="svc-form-row">
+        <div>
+          <label class="lbl">Experience</label>
+          <input class="inp" id="sf-experience" value="${escHtml(s.experience||'')}" placeholder="e.g. 8 years" maxlength="40">
+        </div>
+        <div>
+          <label class="lbl">Photo URL (optional)</label>
+          <input class="inp" id="sf-photo" value="${escHtml(s.photo||'')}" placeholder="https://…" maxlength="500">
+        </div>
+      </div>
+      <div>
+        <label class="lbl">Brief intro</label>
+        <textarea class="inp" id="sf-desc" rows="2" maxlength="200" placeholder="A line or two about this stylist…">${escHtml(s.description||'')}</textarea>
+      </div>
+      <div class="svc-form-acts" style="margin-top:10px">
+        <button class="btn btn-sm" type="button" onclick="stylistCancelForm()">Cancel</button>
+        <button class="btn btn-sm btn-pri" type="button" onclick="stylistSaveForm(${idx !== undefined ? idx : -1})">
+          ${idx !== undefined ? 'Update' : 'Add Stylist'}
+        </button>
+      </div>
+    </div>`;
+}
+
+function stylistCancelForm(){
+  const wrap = document.getElementById('stylist-form-wrap');
+  if (wrap){ wrap.innerHTML=''; wrap.style.display='none'; }
+}
+
+function stylistSaveForm(idx){
+  const name = document.getElementById('sf-name').value.trim();
+  if (!name){ toast('Stylist name required', 'e'); return; }
+  const stylist = {
+    name,
+    specialty:   document.getElementById('sf-specialty').value.trim(),
+    experience:  document.getElementById('sf-experience').value.trim(),
+    photo:       document.getElementById('sf-photo').value.trim(),
+    description: document.getElementById('sf-desc').value.trim()
+  };
+  if (idx >= 0){ _stylists[idx] = stylist; }
+  else { _stylists.push(stylist); }
+  stylistCancelForm();
+  renderStylists();
+  toast(idx >= 0 ? 'Stylist updated' : 'Stylist added');
+}
+
+function stylistEdit(idx){ stylistShowForm(idx); }
+
+function stylistDelete(idx){
+  _stylists.splice(idx, 1);
+  renderStylists();
+  toast('Removed');
+}
+
+// ── DOCTORS (F4) — local state only, saved to content_json ──────────
+
+function renderDoctors(){
+  const list = document.getElementById('doctor-list');
+  const note = document.getElementById('doctor-empty-note');
+  if (!list) return;
+  if (_doctors.length === 0){
+    list.innerHTML = '';
+    if (note) note.style.display = '';
+    return;
+  }
+  if (note) note.style.display = 'none';
+  list.innerHTML = _doctors.map((d, i) => `
+    <div class="room-item">
+      <div class="room-item-info">
+        <div class="room-item-name">${escHtml(d.name)}${d.qualifications ? ', ' + escHtml(d.qualifications) : ''}</div>
+        <div class="room-item-meta">${d.specialty ? escHtml(d.specialty) : ''}${d.experience ? ' · ' + escHtml(d.experience) : ''}</div>
+      </div>
+      <button class="icon-btn" onclick="doctorEdit(${i})" title="Edit">✏️</button>
+      <button class="icon-btn" onclick="doctorDelete(${i})" title="Remove">🗑️</button>
+    </div>`).join('');
+  if (typeof updateCompletion === 'function') updateCompletion();
+}
+
+function doctorShowForm(idx){
+  const wrap = document.getElementById('doctor-form-wrap');
+  const d = (idx !== undefined) ? _doctors[idx] : {};
+  wrap.style.display = '';
+  wrap.innerHTML = `
+    <div class="svc-form" style="margin-top:10px">
+      <div class="svc-form-row">
+        <div>
+          <label class="lbl">Doctor name <span class="req">*</span></label>
+          <input class="inp" id="df-name" value="${escHtml(d.name||'')}" placeholder="e.g. Dr. Rajesh Kumar" maxlength="60">
+        </div>
+        <div>
+          <label class="lbl">Qualifications</label>
+          <input class="inp" id="df-quals" value="${escHtml(d.qualifications||'')}" placeholder="MBBS, MD" maxlength="60">
+        </div>
+      </div>
+      <div class="svc-form-row">
+        <div>
+          <label class="lbl">Specialty</label>
+          <input class="inp" id="df-specialty" value="${escHtml(d.specialty||'')}" placeholder="e.g. Pediatrics, Skin" maxlength="60">
+        </div>
+        <div>
+          <label class="lbl">Experience</label>
+          <input class="inp" id="df-experience" value="${escHtml(d.experience||'')}" placeholder="e.g. 15 years" maxlength="40">
+        </div>
+      </div>
+      <div class="svc-form-row">
+        <div>
+          <label class="lbl">Consultation hours</label>
+          <input class="inp" id="df-hours" value="${escHtml(d.hours||'')}" placeholder="e.g. Mon-Sat 10am-1pm, 5pm-8pm" maxlength="100">
+        </div>
+        <div>
+          <label class="lbl">Photo URL (optional)</label>
+          <input class="inp" id="df-photo" value="${escHtml(d.photo||'')}" placeholder="https://…" maxlength="500">
+        </div>
+      </div>
+      <div>
+        <label class="lbl">Brief bio</label>
+        <textarea class="inp" id="df-desc" rows="2" maxlength="200" placeholder="A line or two about this doctor…">${escHtml(d.description||'')}</textarea>
+      </div>
+      <div class="svc-form-acts" style="margin-top:10px">
+        <button class="btn btn-sm" type="button" onclick="doctorCancelForm()">Cancel</button>
+        <button class="btn btn-sm btn-pri" type="button" onclick="doctorSaveForm(${idx !== undefined ? idx : -1})">
+          ${idx !== undefined ? 'Update' : 'Add Doctor'}
+        </button>
+      </div>
+    </div>`;
+}
+
+function doctorCancelForm(){
+  const wrap = document.getElementById('doctor-form-wrap');
+  if (wrap){ wrap.innerHTML=''; wrap.style.display='none'; }
+}
+
+function doctorSaveForm(idx){
+  const name = document.getElementById('df-name').value.trim();
+  if (!name){ toast('Doctor name required', 'e'); return; }
+  const doctor = {
+    name,
+    qualifications: document.getElementById('df-quals').value.trim(),
+    specialty:      document.getElementById('df-specialty').value.trim(),
+    experience:     document.getElementById('df-experience').value.trim(),
+    hours:          document.getElementById('df-hours').value.trim(),
+    photo:          document.getElementById('df-photo').value.trim(),
+    description:    document.getElementById('df-desc').value.trim()
+  };
+  if (idx >= 0){ _doctors[idx] = doctor; }
+  else { _doctors.push(doctor); }
+  doctorCancelForm();
+  renderDoctors();
+  toast(idx >= 0 ? 'Doctor updated' : 'Doctor added');
+}
+
+function doctorEdit(idx){ doctorShowForm(idx); }
+
+function doctorDelete(idx){
+  _doctors.splice(idx, 1);
+  renderDoctors();
+  toast('Removed');
+}
+
+
 // ── AMENITIES (v4.8c) ──────────────────────────────────────────────
 
 function getSelectedAmenities(){
@@ -1682,6 +2056,8 @@ async function handleSaveAll(){
       upi:      $('c-upi').value.trim(),
       gallery:  _gallery,
       rooms:    _rooms,          // v4.8c
+      stylists: _stylists,       // F4: beauty macro
+      doctors:  _doctors,        // F4: healthcare macro
       amenities: getSelectedAmenities()  // v4.8c
     };
     const { data: cdata, error: cerr } = await _sb.rpc('sbp_update_website_content', {
@@ -1729,24 +2105,24 @@ async function handleGenerate(){
   // Save everything first
   await handleSaveAll();
 
-  // Then trigger generation
+  // Single-page generation — one call to Edge Function generates the whole site.
   loadingOn('ShopBill Pro AI is building your website…\nTakes 15–30 seconds');
+
+  const payload = {
+    shop_name:         $('shop-name').value.trim(),
+    business_type:     $('business-type').value,
+    headline:          $('headline').value.trim(),
+    description:       $('description').value.trim(),
+    design_style:      _design.design_style,
+    color_primary:     _design.color_primary.toLowerCase(),
+    color_primary_hex: _design.color_primary_hex,
+    color_accent:      _design.color_accent.toLowerCase(),
+    color_accent_hex:  _design.color_accent_hex,
+    vertical_spec:     (window.SBPVerticalSpec ? window.SBPVerticalSpec($('business-type').value) : '')
+  };
+
   try {
-    const payload = {
-      shop_name:         $('shop-name').value.trim(),
-      business_type:     $('business-type').value,
-      headline:          $('headline').value.trim(),
-      description:       $('description').value.trim(),
-      design_style:      _design.design_style,
-      color_primary:     _design.color_primary.toLowerCase(),
-      color_primary_hex: _design.color_primary_hex,
-      color_accent:      _design.color_accent.toLowerCase(),
-      color_accent_hex:  _design.color_accent_hex,
-      vertical_spec:     (window.SBPVerticalSpec ? window.SBPVerticalSpec($('business-type').value) : '')
-    };
-
     const { data, error } = await _sb.functions.invoke('generate-ai-website', { body: payload });
-
     if (error){ toast('Generation failed: ' + error.message, 'e'); return; }
     if (!data || !data.ok){
       const reason = (data && (data.error || data.reason)) || 'unknown';
@@ -1754,28 +2130,24 @@ async function handleGenerate(){
       return;
     }
 
-    toast('Website generated! Click Push Live to publish it.');
+    toast('Website generated! Click Push Live to publish.');
     await loadWebsiteState();
 
     // Force-show Push Live immediately after generation.
-    // loadWebsiteState may return stale state (has_ai_draft=false)
-    // due to DB replication lag. We know the generation just succeeded
-    // so we force the button visible rather than waiting for state sync.
-    if (_websiteState) {
+    // loadWebsiteState may return stale state due to DB replication lag.
+    if (_websiteState){
       _websiteState.has_ai_draft = true;
     } else {
-      // State didn't load — create minimal state so buttons work
       _websiteState = { has_ai_draft: true, ai_published: false, ok: true };
     }
     updatePublishButton();
     updatePreview();
 
-    // Also directly show push live button as belt-and-braces
     const _pb = $('push-live-btn');
     const _isAlreadyLive = _websiteState && _websiteState.ai_published;
-    if (_pb && !_isAlreadyLive) { _pb.style.display = 'flex'; }
+    if (_pb && !_isAlreadyLive){ _pb.style.display = 'flex'; }
 
-    const _eb=$('gen-btn-text-en'); if(_eb)_eb.textContent='Regenerate Website';
+    const _eb = $('gen-btn-text-en'); if (_eb) _eb.textContent = 'Regenerate Website';
   } catch(e){
     toast('Generation error: ' + (e.message || e), 'e');
   } finally {
@@ -2013,7 +2385,10 @@ async function loadContentJson(){
     if (!$('c-upi').value     && c.upi)     $('c-upi').value     = c.upi;
     // v4.8c: restore rooms + amenities
     _rooms = Array.isArray(c.rooms) ? c.rooms : [];
-    renderRooms();
+    // F4: restore stylists + doctors
+    _stylists = Array.isArray(c.stylists) ? c.stylists : [];
+    _doctors  = Array.isArray(c.doctors)  ? c.doctors  : [];
+    renderRooms(); renderStylists(); renderDoctors();
     if (Array.isArray(c.amenities) && c.amenities.length > 0){
       setSelectedAmenities(c.amenities);
     }
@@ -2076,6 +2451,22 @@ async function init(){
   // Pre-fill shop info
   $('shop-name').value  = _shop.name    || '';
   $('business-type').value = _shop.shop_type || '';
+
+  // F1 (DESIGN_04): Hide/relabel sections per vertical.
+  // For food shops, this hides 'Rooms' and replaces hotel amenities
+  // with restaurant-relevant ones. For shops where no per-macro config
+  // exists yet (everything except food in F1), this is a no-op — the
+  // form renders as before.
+  try {
+    if (window.SBPBuilderFields) {
+      const macro = window.SBPBuilderFields.macroFor(_shop.shop_type);
+      window.SBPBuilderFields.applyConfigToForm(macro);
+    }
+  } catch (e) {
+    console.warn('[F1] vertical-aware form config failed:', e);
+    // Fall through — form renders default, no user-facing break.
+  }
+
   $('c-phone').value    = _shop.phone   || '';
   $('c-whatsapp').value = _shop.wa      || _shop.phone || '';
   $('c-email').value    = _shop.email   || '';

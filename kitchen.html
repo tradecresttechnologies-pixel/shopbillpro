@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<script src="lib/auth-guard.js"></script>
 <script>(function(){try{var t=localStorage.getItem('sbp_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}})();</script>
 <script>(function(){try{document.documentElement.lang=localStorage.getItem('sbp_lang')||'en';}catch(e){}})();</script>
 <meta charset="UTF-8">
@@ -91,20 +90,32 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
   padding:10px 13px;border-radius:11px;cursor:pointer;
   text-decoration:none;color:var(--t2);
   font-size:13.5px;font-weight:600;letter-spacing:-.1px;
-  transition:background .16s ease,color .16s ease,transform .12s ease;
+  transition:background .18s cubic-bezier(.4,0,.2,1),
+             color .18s cubic-bezier(.4,0,.2,1),
+             transform .15s cubic-bezier(.4,0,.2,1);
   white-space:nowrap;border:none;background:none;width:100%;
+  will-change:transform;
 }
 .dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
-.dsb-item:active{transform:scale(.985)}
+.dsb-item:active{transform:scale(.97)}
+.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
 .dsb-item.active{
   background: color-mix(in srgb, var(--acc) 14%, transparent);
-  color:var(--acc);font-weight:700;
+  color:var(--acc);
 }
-.dsb-item.active::before{
+.dsb-item::before{
   content:"";position:absolute;left:-10px;top:50%;
-  width:3px;height:62%;transform:translateY(-50%);
+  width:3px;height:62%;
+  transform:translateY(-50%) scaleY(0);
+  transform-origin:center;
   background:var(--acc);border-radius:0 3px 3px 0;
   box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
+  opacity:0;
+  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+}
+.dsb-item.active::before{
+  transform:translateY(-50%) scaleY(1);
+  opacity:1;
 }
 .dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
 .dsb-item.fab-sb{
@@ -331,25 +342,25 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     <!-- Header -->
     <div class="kds-hdr">
       <div>
-        <div class="kds-title">ðŸ‘¨â€ðŸ³ <span class="lang-en">Kitchen</span><span class="lang-hi">à¤•à¤¿à¤šà¤¨</span></div>
+        <div class="kds-title">👨‍🍳 <span class="lang-en">Kitchen</span><span class="lang-hi">किचन</span></div>
       </div>
       <div id="pending-badge" class="kds-badge none">—</div>
       <button class="kds-add-btn" onclick="openAddModal()">+ <span class="lang-en">Add Order</span></button>
-      <button class="kds-add-btn" onclick="loadOrders()" title="Refresh">â†»</button>
+      <button class="kds-add-btn" onclick="loadOrders()" title="Refresh">↻</button>
     </div>
 
     <!-- Filters -->
     <div class="kds-filters">
-      <button class="kf on" data-f="active" onclick="setFilter('active',this)">ðŸ”´ <span class="lang-en">Active</span></button>
-      <button class="kf" data-f="pending" onclick="setFilter('pending',this)">â³ <span class="lang-en">Pending</span></button>
-      <button class="kf" data-f="in_progress" onclick="setFilter('in_progress',this)">ðŸ”¥ <span class="lang-en">In Progress</span></button>
-      <button class="kf" data-f="done" onclick="setFilter('done',this)">âœ… <span class="lang-en">Done (4h)</span></button>
+      <button class="kf on" data-f="active" onclick="setFilter('active',this)">🔴 <span class="lang-en">Active</span></button>
+      <button class="kf" data-f="pending" onclick="setFilter('pending',this)">⏳ <span class="lang-en">Pending</span></button>
+      <button class="kf" data-f="in_progress" onclick="setFilter('in_progress',this)">🔥 <span class="lang-en">In Progress</span></button>
+      <button class="kf" data-f="done" onclick="setFilter('done',this)">✅ <span class="lang-en">Done (4h)</span></button>
     </div>
 
     <!-- Orders grid -->
     <div class="kds-grid" id="kds-grid">
       <div class="kds-empty">
-        <div class="kds-empty-icon">â³</div>
+        <div class="kds-empty-icon">⏳</div>
         <div class="kds-empty-title">Loading...</div>
       </div>
     </div>
@@ -368,7 +379,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
   <div class="sheet">
     <div class="sheet-title">
       <span>+ <span class="lang-en">Manual Order</span></span>
-      <button onclick="closeModal()" style="background:none;border:none;color:var(--t2);font-size:22px;cursor:pointer">Ã—</button>
+      <button onclick="closeModal()" style="background:none;border:none;color:var(--t2);font-size:22px;cursor:pointer">×</button>
     </div>
     <div class="ff">
       <label>Table Number *</label>
@@ -394,7 +405,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     </div>
     <div style="display:flex;gap:8px;margin-top:16px">
       <button class="btn-sec" onclick="closeModal()">Cancel</button>
-      <button class="btn-pri" onclick="submitManualOrder()">ðŸ³ Send to Kitchen</button>
+      <button class="btn-pri" onclick="submitManualOrder()">🍳 Send to Kitchen</button>
     </div>
   </div>
 </div>
@@ -447,7 +458,7 @@ let _miCount  = 1;
 function toast(msg,type='i'){const h=document.getElementById('toast-host');const e=document.createElement('div');e.className='toast '+type;e.textContent=msg;h.appendChild(e);setTimeout(()=>{e.style.opacity='0';setTimeout(()=>e.remove(),200)},2500);}
 function escHtml(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
-// â”€â”€ Load â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Load ──────────────────────────────────────────────────────────
 async function loadOrders(){
   if(!_shopId) return;
   const { data, error } = await _sb.rpc('sbp_orders_list',{p_shop_id:_shopId, p_status:_filter});
@@ -467,17 +478,17 @@ async function loadOrders(){
 function updateRefreshLabel(){
   const t = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'});
   const el = document.getElementById('refresh-label');
-  if(el) el.textContent = 'Updated ' + t + ' Â· Auto-refresh every 20s';
+  if(el) el.textContent = 'Updated ' + t + ' · Auto-refresh every 20s';
 }
 
-// â”€â”€ Filter â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Filter ────────────────────────────────────────────────────────
 function setFilter(f, el){
   _filter = f;
   document.querySelectorAll('.kf').forEach(k=>k.classList.toggle('on',k.dataset.f===f));
   loadOrders();
 }
 
-// â”€â”€ Elapsed time â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Elapsed time ──────────────────────────────────────────────────
 function elapsed(isoStr){
   const ms = Date.now() - new Date(isoStr).getTime();
   const m  = Math.floor(ms/60000);
@@ -492,12 +503,12 @@ function elapsedColor(isoStr){
   return '#10B981';               // green — fresh
 }
 
-// â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Render ────────────────────────────────────────────────────────
 function render(){
   const grid = document.getElementById('kds-grid');
   if(!_orders.length){
-    const msgs = {active:'No active orders ðŸŽ‰',pending:'No pending orders',in_progress:'Nothing in progress',done:'No completed orders in last 4h'};
-    grid.innerHTML=`<div class="kds-empty" style="grid-column:1/-1"><div class="kds-empty-icon">âœ…</div><div class="kds-empty-title">${msgs[_filter]||'No orders'}</div><div class="kds-empty-msg">Orders from tables will appear here automatically.</div></div>`;
+    const msgs = {active:'No active orders 🎉',pending:'No pending orders',in_progress:'Nothing in progress',done:'No completed orders in last 4h'};
+    grid.innerHTML=`<div class="kds-empty" style="grid-column:1/-1"><div class="kds-empty-icon">✅</div><div class="kds-empty-title">${msgs[_filter]||'No orders'}</div><div class="kds-empty-msg">Orders from tables will appear here automatically.</div></div>`;
     SBPSidebar.render('kitchen');
     return;
   }
@@ -513,20 +524,20 @@ function render(){
     const t = elapsed(o.created_at);
     const tColor = elapsedColor(o.created_at);
     const kotNum = o.kot_number ? `KOT-${String(o.kot_number).padStart(3,'0')}` : '';
-    const srcIcon = o.source==='qr'?'ðŸ“±':o.source==='manual'?'âœï¸':'ðŸ–¥ï¸';
+    const srcIcon = o.source==='qr'?'📱':o.source==='manual'?'✍️':'🖥️';
 
     let actions = '';
     if(o.status==='pending'){
       actions = `
-        <button class="oc-btn start" onclick="setStatus('${o.id}','in_progress')">ðŸ”¥ Start</button>
-        <button class="oc-btn done"  onclick="setStatus('${o.id}','done')">âœ… Done</button>
-        <button class="oc-btn cancel" onclick="setStatus('${o.id}','cancelled')">âœ•</button>`;
+        <button class="oc-btn start" onclick="setStatus('${o.id}','in_progress')">🔥 Start</button>
+        <button class="oc-btn done"  onclick="setStatus('${o.id}','done')">✅ Done</button>
+        <button class="oc-btn cancel" onclick="setStatus('${o.id}','cancelled')">✕</button>`;
     } else if(o.status==='in_progress'){
       actions = `
-        <button class="oc-btn done" onclick="setStatus('${o.id}','done')">âœ… Mark Done</button>
-        <button class="oc-btn cancel" onclick="setStatus('${o.id}','cancelled')">âœ• Cancel</button>`;
+        <button class="oc-btn done" onclick="setStatus('${o.id}','done')">✅ Mark Done</button>
+        <button class="oc-btn cancel" onclick="setStatus('${o.id}','cancelled')">✕ Cancel</button>`;
     } else if(o.status==='done'){
-      actions = `<button class="oc-btn" onclick="setStatus('${o.id}','pending')">â†© Re-open</button>`;
+      actions = `<button class="oc-btn" onclick="setStatus('${o.id}','pending')">↩ Re-open</button>`;
     }
 
     return `
@@ -536,14 +547,14 @@ function render(){
           <div class="oc-table">T${escHtml(o.table_number)}</div>
           <div class="oc-kot">${kotNum} ${srcIcon}</div>
         </div>
-        <div class="oc-status ${escHtml(o.status)}">${o.status==='pending'?'â³ Pending':o.status==='in_progress'?'ðŸ”¥ Cooking':'âœ… Done'}</div>
+        <div class="oc-status ${escHtml(o.status)}">${o.status==='pending'?'⏳ Pending':o.status==='in_progress'?'🔥 Cooking':'✅ Done'}</div>
         <div class="oc-time">
           <div style="color:${tColor}">${t}</div>
           <div class="oc-elapsed">${new Date(o.created_at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})}</div>
         </div>
       </div>
       <div class="oc-items">${itemsHtml}</div>
-      ${o.notes?`<div class="oc-note-bar">ðŸ“ ${escHtml(o.notes)}</div>`:''}
+      ${o.notes?`<div class="oc-note-bar">📝 ${escHtml(o.notes)}</div>`:''}
       <div class="oc-actions">${actions}</div>
     </div>`;
   }).join('');
@@ -551,14 +562,14 @@ function render(){
   SBPSidebar.render('kitchen');
 }
 
-// â”€â”€ Set status â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Set status ────────────────────────────────────────────────────
 async function setStatus(orderId, newStatus){
   const { data, error } = await _sb.rpc('sbp_orders_set_status',{
     p_shop_id:_shopId, p_order_id:orderId, p_status:newStatus
   });
   if(error || !data?.ok){ toast('Update failed','e'); return; }
 
-  const msgs = {in_progress:'ðŸ”¥ Order started',done:'âœ… Order complete',cancelled:'Order cancelled',pending:'Order re-opened'};
+  const msgs = {in_progress:'🔥 Order started',done:'✅ Order complete',cancelled:'Order cancelled',pending:'Order re-opened'};
   toast(msgs[newStatus]||'Updated','s');
 
   // Optimistic UI update
@@ -566,7 +577,7 @@ async function setStatus(orderId, newStatus){
   if(idx>=0){ _orders[idx].status=newStatus; render(); }
 }
 
-// â”€â”€ Manual order modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Manual order modal ────────────────────────────────────────────
 function openAddModal(){
   document.getElementById('m-table').value='';
   document.getElementById('m-notes').value='';
@@ -618,20 +629,20 @@ async function submitManualOrder(){
   if(error || !data?.ok){toast('Failed: '+(data?.error||error?.message||'?'),'e');return;}
 
   closeModal();
-  toast('ðŸ³ KOT-'+String(data.kot_number||'').padStart(3,'0')+' sent to kitchen','s');
+  toast('🍳 KOT-'+String(data.kot_number||'').padStart(3,'0')+' sent to kitchen','s');
   await loadOrders();
 }
 
-// â”€â”€ Auto refresh â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Auto refresh ──────────────────────────────────────────────────
 function startTimer(){
   if(_timer) clearInterval(_timer);
   _timer = setInterval(loadOrders, 20_000);
 }
 
-// â”€â”€ Init â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Init ──────────────────────────────────────────────────────────
 (async function init(){
   if(!isBiz()){
-    document.getElementById('kds-grid').innerHTML=`<div class="kds-empty" style="grid-column:1/-1"><div class="kds-empty-icon">ðŸ‘¨â€ðŸ³</div><div class="kds-empty-title">Kitchen Display — Business</div><div class="kds-empty-msg">The Kitchen Display System is part of the Business plan (₹499/mo). Restaurants get a 60-day free trial.</div></div>`;
+    document.getElementById('kds-grid').innerHTML=`<div class="kds-empty" style="grid-column:1/-1"><div class="kds-empty-icon">👨‍🍳</div><div class="kds-empty-title">Kitchen Display — Business</div><div class="kds-empty-msg">The Kitchen Display System is part of the Business plan (₹499/mo). Restaurants get a 60-day free trial.</div></div>`;
     SBPSidebar.render('kitchen');
     return;
   }
@@ -642,4 +653,3 @@ function startTimer(){
 </script>
 </body>
 </html>
-

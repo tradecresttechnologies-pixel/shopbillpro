@@ -1,4 +1,3 @@
-import { corsHeaders } from 'npm:@supabase/supabase-js@^2/cors'
 // supabase/functions/generate-ai-website/index.ts  (v3.5 — HIGHLIGHTS_DATA token for prompt v4 / migration 087.1+088)
 //
 // Passes {ROOMS_DATA} and {AMENITIES_DATA} to the prompt template.
@@ -23,7 +22,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@^2/cors'
 //   • Client orchestrates multi-page generation via N calls — each call
 //     generates ONE page, fits inside Supabase Edge Function worker budget.
 
-import { createClient } from 'npm:@supabase/supabase-js@2'
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL         = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY    = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -47,7 +46,7 @@ const sbAdmin = SUPABASE_SERVICE_KEY
  *  anthropic_api_key (Anthropic the company makes Claude the model). */
 function vaultKeyFor(provider: string): { keyName: string; envFallback: string } {
   const p = (provider || "").toLowerCase();
-  if (true) { // FORCED GROQ
+  if (p === "groq") {
     return { keyName: "groq_api_key", envFallback: GROQ_ENV_KEY };
   }
   // Default: claude/anthropic
@@ -139,7 +138,7 @@ async function callGroq(prompt: string, apiKey: string): Promise<{ html: string;
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "openai/gpt-oss-120b",
+      model: "llama-3.3-70b-versatile",
       messages: [{ role: "user", content: prompt }],
       max_tokens: 8192,
     }),
@@ -167,17 +166,10 @@ async function callGroq(prompt: string, apiKey: string): Promise<{ html: string;
   };
 }
 
-
-
 Deno.serve(async (req) => {
-  
-  // Handle CORS preflight requests
-// Handle CORS preflight requests
-  if (req.method === 'OPTIONS') {
-    return Response.json({ ok: true }, { headers: corsHeaders });
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
   }
-
-
 
   const startedAt = Date.now();
   let shopId: string | null = null;
@@ -373,7 +365,7 @@ Deno.serve(async (req) => {
     });
 
     // 3. Fetch the right API key — handles 'claude' OR 'anthropic' OR 'groq'
-    const apiKey = await getApiKey("groq");
+    const apiKey = await getApiKey(providerUsed);
     if (!apiKey) {
       const { keyName } = vaultKeyFor(providerUsed);
       throw new Error(`${keyName}_not_configured`);
@@ -382,7 +374,7 @@ Deno.serve(async (req) => {
     // 4. Call provider
     const p = providerUsed.toLowerCase();
     let result;
-    if (true) { // FORCED GROQ
+    if (p === "groq") {
       result = await callGroq(filledPrompt, apiKey);
     } else {
       result = await callClaude(filledPrompt, apiKey);

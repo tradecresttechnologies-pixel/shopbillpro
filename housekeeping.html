@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<script src="lib/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Housekeeping</title>
@@ -26,7 +25,7 @@
 html[lang="hi"] .lang-hi{display:inline!important}
 html[lang="hi"] .lang-en{display:none!important}
 
-/* â”€â”€ Design tokens â”€â”€ */
+/* ── Design tokens ── */
 :root{
   --acc:#F5A623;--acc2:#EF4444;--acc3:#10B981;--acc4:#6366F1;
   --bg:#0A0E1A;--surf:#131826;--surf2:#1A2035;--bord:#252D3D;
@@ -43,7 +42,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 /* BATCH HOTFIX (scroll): body was height:100% with no scroll container -> room list taller than viewport could not scroll. Let the body grow and scroll; sticky .hdr still works. Additive only. */
 html,body{height:auto;min-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch}
 
-/* â”€â”€ Header â”€â”€ */
+/* ── Header ── */
 .hdr{
   position:sticky;top:0;z-index:50;
   background:var(--surf);border-bottom:1px solid var(--bord);
@@ -61,7 +60,7 @@ html,body{height:auto;min-height:100%;overflow-y:auto;-webkit-overflow-scrolling
 .btn-logout:hover{border-color:var(--acc2);color:var(--acc2)}
 .theme-btn{width:34px;height:34px;border-radius:10px;border:1px solid var(--bord);background:var(--surf2);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
 
-/* â”€â”€ Summary strip â”€â”€ */
+/* ── Summary strip ── */
 .summary{
   display:grid;grid-template-columns:repeat(4,1fr);
   gap:8px;padding:12px 14px;
@@ -70,17 +69,17 @@ html,body{height:auto;min-height:100%;overflow-y:auto;-webkit-overflow-scrolling
 .sum-v{font-size:24px;font-weight:900;line-height:1}
 .sum-l{font-size:10px;color:var(--t2);margin-top:4px;text-transform:uppercase;letter-spacing:.5px;font-weight:600}
 
-/* â”€â”€ Filter chips â”€â”€ */
+/* ── Filter chips ── */
 .filters{display:flex;gap:6px;padding:0 14px 10px;overflow-x:auto;scrollbar-width:none}
 .filters::-webkit-scrollbar{display:none}
 .chip{flex-shrink:0;padding:6px 13px;border-radius:20px;border:1px solid var(--bord);background:var(--surf2);color:var(--t2);font-size:12px;font-weight:700;cursor:pointer;transition:var(--tr);font-family:inherit}
 .chip.on{background:rgba(245,166,35,.15);border-color:var(--acc);color:var(--acc)}
 
-/* â”€â”€ Board grid â”€â”€ */
+/* ── Board grid ── */
 .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;padding:0 14px 80px}
 .floor-hd{grid-column:1/-1;font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.6px;padding:8px 0 4px;border-bottom:1px solid var(--bord)}
 
-/* â”€â”€ Room card â”€â”€ */
+/* ── Room card ── */
 .room-card{
   border-radius:14px;border:1.5px solid var(--bord);
   background:var(--surf2);padding:13px 11px;
@@ -114,12 +113,12 @@ html,body{height:auto;min-height:100%;overflow-y:auto;-webkit-overflow-scrolling
 .act-btn.clean{background:rgba(16,185,129,.12);border-color:#10B981;color:#10B981}
 .act-btn.clean:hover{background:rgba(16,185,129,.25)}
 
-/* â”€â”€ Loading / empty â”€â”€ */
+/* ── Loading / empty ── */
 .loading{display:flex;align-items:center;justify-content:center;padding:60px;color:var(--t2);gap:10px;font-size:14px}
 .spin{width:20px;height:20px;border:2px solid var(--bord);border-top-color:var(--acc);border-radius:50%;animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-/* â”€â”€ Refresh badge â”€â”€ */
+/* ── Refresh badge ── */
 .refresh-badge{
   position:fixed;bottom:20px;right:16px;
   padding:10px 16px;border-radius:14px;background:var(--surf);
@@ -131,7 +130,7 @@ html,body{height:auto;min-height:100%;overflow-y:auto;-webkit-overflow-scrolling
 .refresh-dot{width:7px;height:7px;border-radius:50%;background:#10B981;animation:pulse-dot 2s infinite}
 @keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
 
-/* â”€â”€ Toast â”€â”€ */
+/* ── Toast ── */
 .toast-host{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);z-index:999;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
 .toast{padding:10px 18px;border-radius:12px;background:#1A2035;color:#fff;font-size:13px;font-weight:600;border:1px solid var(--bord);opacity:1;transition:opacity .2s;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.4)}
 .toast.s{border-color:#10B981;color:#10B981}
@@ -143,11 +142,11 @@ html,body{height:auto;min-height:100%;overflow-y:auto;-webkit-overflow-scrolling
 <!-- Header -->
 <div class="hdr">
   <div>
-    <div class="hdr-title" id="hdr-shop">ðŸ§¹ Housekeeping</div>
+    <div class="hdr-title" id="hdr-shop">🧹 Housekeeping</div>
     <div class="hdr-sub" id="hdr-sub">Loading...</div>
   </div>
   <div class="hdr-right">
-    <button class="theme-btn" onclick="toggleTheme()" id="theme-btn">â˜€ï¸</button>
+    <button class="theme-btn" onclick="toggleTheme()" id="theme-btn">☀️</button>
     <button class="btn-logout" onclick="doLogout()">Logout</button>
   </div>
 </div>
@@ -163,10 +162,10 @@ html,body{height:auto;min-height:100%;overflow-y:auto;-webkit-overflow-scrolling
 <!-- Filter chips -->
 <div class="filters">
   <button class="chip on" onclick="setFilter('all',this)">All</button>
-  <button class="chip" onclick="setFilter('cleaning',this)">ðŸ§¹ Cleaning</button>
-  <button class="chip" onclick="setFilter('available',this)">âœ… Available</button>
-  <button class="chip" onclick="setFilter('occupied',this)">ðŸ”´ Occupied</button>
-  <button class="chip" onclick="setFilter('maintenance',this)">ðŸ”§ Maintenance</button>
+  <button class="chip" onclick="setFilter('cleaning',this)">🧹 Cleaning</button>
+  <button class="chip" onclick="setFilter('available',this)">✅ Available</button>
+  <button class="chip" onclick="setFilter('occupied',this)">🔴 Occupied</button>
+  <button class="chip" onclick="setFilter('maintenance',this)">🔧 Maintenance</button>
 </div>
 
 <!-- Board -->
@@ -197,17 +196,17 @@ let _guestMap = {};   // room_id → guest_name
 let _filter   = 'all';
 let _refreshTimer = null;
 
-// â”€â”€ Theme â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Theme ──────────────────────────────────────────────────────────
 function toggleTheme(){
   const cur = document.documentElement.getAttribute('data-theme') || 'dark';
   const next = cur === 'light' ? 'dark' : 'light';
   if (next === 'light') document.documentElement.setAttribute('data-theme','light');
   else document.documentElement.removeAttribute('data-theme');
   localStorage.setItem('sbp_theme', next);
-  document.getElementById('theme-btn').textContent = next === 'light' ? 'ðŸŒ™' : 'â˜€ï¸';
+  document.getElementById('theme-btn').textContent = next === 'light' ? '🌙' : '☀️';
 }
 
-// â”€â”€ Toast â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Toast ──────────────────────────────────────────────────────────
 function toast(msg, type='i') {
   const host = document.getElementById('toast-host');
   const el = document.createElement('div');
@@ -217,7 +216,7 @@ function toast(msg, type='i') {
   setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 200); }, 2500);
 }
 
-// â”€â”€ Auth + role gate â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Auth + role gate ───────────────────────────────────────────────
 async function checkAuth() {
   const { data: { session } } = await _sb.auth.getSession();
   if (!session) {
@@ -243,7 +242,7 @@ async function checkAuth() {
   // Set header
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
   document.getElementById('hdr-shop').textContent =
-    'ðŸ§¹ ' + (shop.name || 'Housekeeping');
+    '🧹 ' + (shop.name || 'Housekeeping');
   document.title = 'Housekeeping — ' + (shop.name || 'ShopBill Pro');
 
   return true;
@@ -258,7 +257,7 @@ async function doLogout() {
   window.location.href = 'index.html';
 }
 
-// â”€â”€ Load data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Load data ──────────────────────────────────────────────────────
 async function loadAll() {
   document.getElementById('refresh-label').textContent = 'Refreshing...';
 
@@ -285,10 +284,10 @@ async function loadAll() {
   const t = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
   document.getElementById('refresh-label').textContent = 'Last updated ' + t;
   document.getElementById('hdr-sub').textContent =
-    _rooms.length + ' rooms Â· Updated ' + t;
+    _rooms.length + ' rooms · Updated ' + t;
 }
 
-// â”€â”€ Filter â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Filter ─────────────────────────────────────────────────────────
 function setFilter(f, el) {
   _filter = f;
   document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
@@ -296,13 +295,13 @@ function setFilter(f, el) {
   render();
 }
 
-// â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Render ─────────────────────────────────────────────────────────
 const ST = {
-  available:   { label: 'âœ… Available',   cls: 'available' },
-  occupied:    { label: 'ðŸ”´ Occupied',    cls: 'occupied' },
-  cleaning:    { label: 'ðŸ§¹ Cleaning',    cls: 'cleaning' },
-  maintenance: { label: 'ðŸ”§ Maintenance', cls: 'maintenance' },
-  blocked:     { label: 'â›” Blocked',     cls: 'blocked' },
+  available:   { label: '✅ Available',   cls: 'available' },
+  occupied:    { label: '🔴 Occupied',    cls: 'occupied' },
+  cleaning:    { label: '🧹 Cleaning',    cls: 'cleaning' },
+  maintenance: { label: '🔧 Maintenance', cls: 'maintenance' },
+  blocked:     { label: '⛔ Blocked',     cls: 'blocked' },
 };
 
 function render() {
@@ -333,7 +332,7 @@ function render() {
 
   let html = '';
   Object.entries(floors).forEach(([floor, rooms]) => {
-    html += `<div class="floor-hd">ðŸ“ ${esc(floor)} (${rooms.length})</div>`;
+    html += `<div class="floor-hd">📍 ${esc(floor)} (${rooms.length})</div>`;
     rooms.forEach(r => {
       const st    = r.status || 'available';
       const badge = ST[st] || ST.available;
@@ -343,15 +342,15 @@ function render() {
       // They CANNOT set to "occupied" or "blocked" — those are system-managed
       let btns = '';
       if (st === 'cleaning') {
-        btns  = `<button class="act-btn clean" onclick="setStatus('${r.id}','available',this)">âœ… Mark Clean</button>`;
-        btns += `<button class="act-btn" onclick="setStatus('${r.id}','maintenance',this)">ðŸ”§</button>`;
+        btns  = `<button class="act-btn clean" onclick="setStatus('${r.id}','available',this)">✅ Mark Clean</button>`;
+        btns += `<button class="act-btn" onclick="setStatus('${r.id}','maintenance',this)">🔧</button>`;
       } else if (st === 'available') {
-        btns = `<button class="act-btn" onclick="setStatus('${r.id}','cleaning',this)">ðŸ§¹ Start Clean</button>`;
+        btns = `<button class="act-btn" onclick="setStatus('${r.id}','cleaning',this)">🧹 Start Clean</button>`;
       } else if (st === 'maintenance') {
-        btns = `<button class="act-btn clean" onclick="setStatus('${r.id}','available',this)">âœ… Mark Ready</button>`;
+        btns = `<button class="act-btn clean" onclick="setStatus('${r.id}','available',this)">✅ Mark Ready</button>`;
       } else if (st === 'occupied') {
         // Occupied rooms — housekeeper can only flag for maintenance
-        btns = `<button class="act-btn" onclick="setStatus('${r.id}','maintenance',this)">ðŸ”§ Flag Issue</button>`;
+        btns = `<button class="act-btn" onclick="setStatus('${r.id}','maintenance',this)">🔧 Flag Issue</button>`;
       } else if (st === 'blocked') {
         btns = '<span style="font-size:11px;color:var(--t2)">Blocked by owner</span>';
       }
@@ -363,7 +362,7 @@ function render() {
           ${r.room_type_name ? `<div class="room-type">${esc(r.room_type_name)}</div>` : ''}
         </div>
         <div class="st-badge ${badge.cls}">${badge.label}</div>
-        ${guest ? `<div class="guest-lbl">ðŸ‘¤ ${esc(guest)}</div>` : ''}
+        ${guest ? `<div class="guest-lbl">👤 ${esc(guest)}</div>` : ''}
         <div class="action-row">${btns}</div>
       </div>`;
     });
@@ -377,7 +376,7 @@ function esc(s) {
     .replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-// â”€â”€ Set room status â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Set room status ────────────────────────────────────────────────
 async function setStatus(roomId, newStatus, btnEl) {
   const room = _rooms.find(r => r.id === roomId);
   if (!room) return;
@@ -409,25 +408,25 @@ async function setStatus(roomId, newStatus, btnEl) {
   if (idx >= 0) _rooms[idx].status = newStatus;
 
   const msgs = {
-    available:   'âœ… Room marked clean & available',
-    cleaning:    'ðŸ§¹ Cleaning started',
-    maintenance: 'ðŸ”§ Flagged for maintenance',
+    available:   '✅ Room marked clean & available',
+    cleaning:    '🧹 Cleaning started',
+    maintenance: '🔧 Flagged for maintenance',
   };
   toast(msgs[newStatus] || 'Updated', 's');
   render();
 }
 
-// â”€â”€ Auto-refresh every 60 seconds â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Auto-refresh every 60 seconds ─────────────────────────────────
 function startAutoRefresh() {
   if (_refreshTimer) clearInterval(_refreshTimer);
   _refreshTimer = setInterval(loadAll, 60_000);
 }
 
-// â”€â”€ Init â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Init ───────────────────────────────────────────────────────────
 (async function init() {
   // Theme button init
   const theme = localStorage.getItem('sbp_theme') || 'dark';
-  document.getElementById('theme-btn').textContent = theme === 'light' ? 'ðŸŒ™' : 'â˜€ï¸';
+  document.getElementById('theme-btn').textContent = theme === 'light' ? '🌙' : '☀️';
 
   // Plan gate: housekeeping is part of the hotel/Business suite.
   // Self-contained (page has no shared plan helpers); mirrors the
@@ -440,7 +439,7 @@ function startAutoRefresh() {
     const exp = s.plan_expires_at;
     if (exp && plan !== 'free' && new Date(exp) < new Date()) plan = 'free';
     if (plan !== 'business') {
-      document.body.innerHTML = '<div style="max-width:460px;margin:80px auto;text-align:center;font-family:system-ui;color:#F1F5F9;background:#121826;padding:40px 28px;border-radius:16px;border:1px solid #252F44"><div style="font-size:42px">ðŸ§¹</div><div style="font-family:Outfit,sans-serif;font-size:19px;font-weight:800;margin:12px 0 8px">Housekeeping — Business</div><div style="font-size:13px;color:#94A3B8;line-height:1.6;margin-bottom:22px">Housekeeping management is part of the Business plan (₹499/mo). Hotels get a 60-day free trial.</div><button onclick="window.location.href=\'subscription.html\'" style="background:#F5A623;color:#0A0E1A;border:none;border-radius:10px;padding:11px 20px;font-weight:800;cursor:pointer">Upgrade to Business</button></div>';
+      document.body.innerHTML = '<div style="max-width:460px;margin:80px auto;text-align:center;font-family:system-ui;color:#F1F5F9;background:#121826;padding:40px 28px;border-radius:16px;border:1px solid #252F44"><div style="font-size:42px">🧹</div><div style="font-family:Outfit,sans-serif;font-size:19px;font-weight:800;margin:12px 0 8px">Housekeeping — Business</div><div style="font-size:13px;color:#94A3B8;line-height:1.6;margin-bottom:22px">Housekeeping management is part of the Business plan (₹499/mo). Hotels get a 60-day free trial.</div><button onclick="window.location.href=\'subscription.html\'" style="background:#F5A623;color:#0A0E1A;border:none;border-radius:10px;padding:11px 20px;font-weight:800;cursor:pointer">Upgrade to Business</button></div>';
       return;
     }
   }
@@ -454,4 +453,3 @@ function startAutoRefresh() {
 </script>
 </body>
 </html>
-

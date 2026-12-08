@@ -112,6 +112,19 @@ body{background:var(--bg);color:var(--text);min-height:100dvh;overflow-x:hidden}
 
 /* Service list */
 .svc-list{padding:4px 14px}
+
+.svc-star{
+  background:transparent;border:1px solid var(--bord,#e5e7eb);
+  color:#9ca3af;width:32px;height:32px;border-radius:50%;
+  font-size:18px;cursor:pointer;padding:0;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:all .15s ease;flex-shrink:0;
+}
+.svc-star:hover{ border-color:#f59e0b;color:#f59e0b; }
+.svc-star.on{ background:#f59e0b;border-color:#f59e0b;color:#fff; }
+.svc-star.on:hover{ background:#d97706; }
+.svc-actions{ display:flex;align-items:center;gap:8px; }
+
 .svc-card{background:var(--surf);border:1px solid var(--bord);border-radius:var(--rs);padding:12px;margin-bottom:8px;display:flex;gap:12px;align-items:center;transition:var(--tr)}
 .svc-card:hover{border-color:rgba(245,166,35,.3)}
 .svc-card.inactive{opacity:.55}
@@ -372,20 +385,32 @@ body{background:var(--bg);color:var(--text);min-height:100dvh;overflow-x:hidden}
   padding:10px 13px;border-radius:11px;cursor:pointer;
   text-decoration:none;color:var(--t2);
   font-size:13.5px;font-weight:600;letter-spacing:-.1px;
-  transition:background .16s ease,color .16s ease,transform .12s ease;
+  transition:background .18s cubic-bezier(.4,0,.2,1),
+             color .18s cubic-bezier(.4,0,.2,1),
+             transform .15s cubic-bezier(.4,0,.2,1);
   white-space:nowrap;border:none;background:none;width:100%;
+  will-change:transform;
 }
 .dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
-.dsb-item:active{transform:scale(.985)}
+.dsb-item:active{transform:scale(.97)}
+.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
 .dsb-item.active{
   background: color-mix(in srgb, var(--acc) 14%, transparent);
-  color:var(--acc);font-weight:700;
+  color:var(--acc);
 }
-.dsb-item.active::before{
+.dsb-item::before{
   content:"";position:absolute;left:-10px;top:50%;
-  width:3px;height:62%;transform:translateY(-50%);
+  width:3px;height:62%;
+  transform:translateY(-50%) scaleY(0);
+  transform-origin:center;
   background:var(--acc);border-radius:0 3px 3px 0;
   box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
+  opacity:0;
+  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+}
+.dsb-item.active::before{
+  transform:translateY(-50%) scaleY(1);
+  opacity:1;
 }
 .dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
 .dsb-item.fab-sb{
@@ -588,6 +613,10 @@ body{background:var(--bg);color:var(--text);min-height:100dvh;overflow-x:hidden}
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
         <input type="checkbox" id="sv-active" checked style="width:16px;height:16px;accent-color:var(--acc3)">
         <span><span class="lang-en">Active (visible on website &amp; in billing)</span><span class="lang-hi">सक्रिय (वेबसाइट और बिलिंग पर दिखे)</span></span>
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="sv-featured" style="width:16px;height:16px;accent-color:var(--acc3)">
+        <span><span class="lang-en">Featured ⭐ (signature item — shown prominently on website home)</span><span class="lang-hi">विशेष ⭐ (वेबसाइट के मुख्य पेज पर दिखे)</span></span>
       </label>
     </div>
 
@@ -796,6 +825,12 @@ function renderList(){
         </div>
       </div>
       <div class="svc-actions">
+        <button class="svc-star ${s.is_featured?'on':''}"
+                onclick="event.stopPropagation();toggleFeatured('${s.id}')"
+                title="${s.is_featured?'Featured on website':'Mark as signature'}"
+                aria-label="${s.is_featured?'Remove from featured':'Add to featured'}">
+          ${s.is_featured?'★':'☆'}
+        </button>
         <label class="tgl" onclick="event.stopPropagation()">
           <input type="checkbox" ${s.active?'checked':''} onchange="toggleActive('${s.id}')">
           <span class="tgl-track"></span>
@@ -862,6 +897,7 @@ function openEditService(id){
   document.getElementById('sv-hsn').value = s.hsn_sac_code || '';
   document.getElementById('sv-image').value = s.image_url || '';
   document.getElementById('sv-active').checked = !!s.active;
+  document.getElementById('sv-featured').checked = !!s.is_featured;
   openModal('svc-modal');
 }
 
@@ -880,7 +916,8 @@ async function saveService(){
     gst_rate: parseFloat(document.getElementById('sv-gst').value) || 0,
     hsn_sac_code: document.getElementById('sv-hsn').value.trim() || null,
     image_url: document.getElementById('sv-image').value.trim() || null,
-    active: document.getElementById('sv-active').checked
+    active: document.getElementById('sv-active').checked,
+    is_featured: document.getElementById('sv-featured').checked
   };
 
   const btn = document.getElementById('btn-save-svc');
@@ -930,6 +967,24 @@ async function toggleActive(id){
     await loadServices();
   }
 }
+async function toggleFeatured(id){
+  const s = _services.find(x=>x.id===id);
+  if(!s) return;
+  const wasFeatured = !!s.is_featured;
+  // Optimistic UI update
+  s.is_featured = !wasFeatured;
+  applyFilters();
+  const res = await SBPServices.update(id, { is_featured: s.is_featured });
+  if(!res.ok){
+    // Revert on failure
+    s.is_featured = wasFeatured;
+    applyFilters();
+    toast('Could not update: ' + (res.error||'error'), 'e');
+  } else {
+    toast(s.is_featured ? '⭐ Marked as signature' : 'Removed from featured', 's');
+  }
+}
+
 
 // ── Export ───────────────────────────────────────────────
 function exportServices(){

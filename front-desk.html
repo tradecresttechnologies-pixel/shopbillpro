@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<script src="lib/auth-guard.js"></script>
 <script>
 // Pre-paint theme — eliminates dark→light flash
 (function(){try{var t=localStorage.getItem('sbp_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}})();
@@ -70,7 +69,7 @@ html,body{font-family:'Noto Sans','Noto Sans Devanagari',sans-serif;-webkit-font
 }
 body{background:var(--bg);color:var(--text);min-height:100dvh;overflow-x:hidden}
 
-/* â”€â”€ Bilingual visibility (lang.js sets <html lang="..">) â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Bilingual visibility (lang.js sets <html lang="..">) ──────── */
 .lang-hi{display:none!important}
 .lang-en{display:inline!important}
 html[lang="hi"] .lang-hi{display:inline!important}
@@ -78,7 +77,7 @@ html[lang="hi"] .lang-en{display:none!important}
 
 #app{max-width:560px;margin:0 auto;padding-bottom:80px;min-height:100dvh}
 
-/* â”€â”€ Sidebar engine: full styling block (mirrors rooms.html / bookings.html) â”€â”€â”€ */
+/* ── Sidebar engine: full styling block (mirrors rooms.html / bookings.html) ─── */
 .bnav{display:flex;align-items:stretch;background:var(--surf);border-top:1px solid var(--bord);flex-shrink:0;padding-bottom:var(--safe-bottom);z-index:100}
 .ni{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px;gap:3px;cursor:pointer;position:relative;min-height:56px;user-select:none}
 .ni-ic{font-size:20px;line-height:1}
@@ -152,20 +151,32 @@ html[lang="hi"] .lang-en{display:none!important}
   padding:10px 13px;border-radius:11px;cursor:pointer;
   text-decoration:none;color:var(--t2);
   font-size:13.5px;font-weight:600;letter-spacing:-.1px;
-  transition:background .16s ease,color .16s ease,transform .12s ease;
+  transition:background .18s cubic-bezier(.4,0,.2,1),
+             color .18s cubic-bezier(.4,0,.2,1),
+             transform .15s cubic-bezier(.4,0,.2,1);
   white-space:nowrap;border:none;background:none;width:100%;
+  will-change:transform;
 }
 .dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
-.dsb-item:active{transform:scale(.985)}
+.dsb-item:active{transform:scale(.97)}
+.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
 .dsb-item.active{
   background: color-mix(in srgb, var(--acc) 14%, transparent);
-  color:var(--acc);font-weight:700;
+  color:var(--acc);
 }
-.dsb-item.active::before{
+.dsb-item::before{
   content:"";position:absolute;left:-10px;top:50%;
-  width:3px;height:62%;transform:translateY(-50%);
+  width:3px;height:62%;
+  transform:translateY(-50%) scaleY(0);
+  transform-origin:center;
   background:var(--acc);border-radius:0 3px 3px 0;
   box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
+  opacity:0;
+  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+}
+.dsb-item.active::before{
+  transform:translateY(-50%) scaleY(1);
+  opacity:1;
 }
 .dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
 .dsb-item.fab-sb{
@@ -218,7 +229,7 @@ html[lang="hi"] .lang-en{display:none!important}
 @media(min-width:1024px){#app{margin-left:220px!important;max-width:calc(100vw - 220px)!important;width:calc(100vw - 220px)!important;box-shadow:none!important}.bnav{display:none!important}}
 @media(max-width:1023px){.bnav{position:fixed;bottom:0;left:0;right:0;height:60px;z-index:55}}
 
-/* â”€â”€ Topbar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Topbar ──────────────────────────────────────────────────── */
 .topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 10px;background:var(--bg);position:sticky;top:0;z-index:50;border-bottom:1px solid var(--bord)}
 .tb-l{display:flex;align-items:center;gap:10px}
 .tb-r{display:flex;gap:8px;align-items:center}
@@ -229,7 +240,7 @@ html[lang="hi"] .lang-en{display:none!important}
 .ic-btn:hover{background:var(--surf2)}
 .ic-btn.spinning{animation:spin 1s linear infinite}
 
-/* â”€â”€ Hero header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Hero header ─────────────────────────────────────────────── */
 .hero{padding:18px 14px 6px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .hero-left .hero-eyebrow{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:1.2px;color:var(--t3);text-transform:uppercase;margin-bottom:4px}
 .hero-left .hero-date{font-family:var(--font-h);font-size:24px;font-weight:800;letter-spacing:-.5px;line-height:1.1}
@@ -242,14 +253,14 @@ html[lang="hi"] .lang-en{display:none!important}
 .occ-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--font-h);font-size:13px;font-weight:800;letter-spacing:-.3px}
 .occ-label{font-size:9px;color:var(--t3);font-weight:600;letter-spacing:.6px;text-transform:uppercase;margin-top:3px}
 
-/* â”€â”€ Live indicator â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Live indicator ──────────────────────────────────────────── */
 .live-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:11px;background:var(--surf);border:1px solid var(--bord);font-size:10px;font-weight:600;color:var(--t2);font-family:var(--font-mono);letter-spacing:.5px;text-transform:uppercase}
 .live-dot{width:6px;height:6px;border-radius:50%;background:var(--acc3);animation:pulse 2s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.9)}}
 .live-pill.offline .live-dot{background:var(--rose);animation:none}
 .live-pill.offline{color:var(--rose)}
 
-/* â”€â”€ 2x2 (mobile) → 1x4 (desktop â‰¥1024px) tile grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── 2x2 (mobile) → 1x4 (desktop ≥1024px) tile grid ─────────── */
 .tile-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px}
 @media (min-width:1024px){
   #app{max-width:1280px}
@@ -298,7 +309,7 @@ html[lang="hi"] .lang-en{display:none!important}
 /* Vacant-room item shows room number prominently */
 .tile.vac .ti-av{background:var(--surf3);color:var(--text);font-family:var(--font-mono);font-size:10px}
 
-/* â”€â”€ Quick actions row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Quick actions row ──────────────────────────────────────── */
 .qa-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px 14px}
 @media (min-width:1024px){.qa-row{grid-template-columns:repeat(4,1fr);padding:0 24px 18px}}
 .qa-btn{display:flex;align-items:center;gap:10px;padding:14px;background:var(--surf);border:1px solid var(--bord);border-radius:14px;cursor:pointer;transition:var(--tr);text-decoration:none;color:var(--text);text-align:left;font-family:inherit;font-weight:600;font-size:13px}
@@ -311,7 +322,7 @@ html[lang="hi"] .lang-en{display:none!important}
 .qa-sub{font-size:10px;color:var(--t3);font-weight:500;margin-top:1px;letter-spacing:.2px}
 .qa-btn.primary .qa-sub{color:rgba(10,14,26,.6)}
 
-/* â”€â”€ Loader / states â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Loader / states ─────────────────────────────────────────── */
 .skeleton{background:linear-gradient(90deg,var(--surf2) 0%,var(--surf3) 50%,var(--surf2) 100%);background-size:200% 100%;animation:shim 1.4s ease-in-out infinite;border-radius:6px}
 @keyframes shim{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .sk-count{height:36px;width:60px;margin-bottom:6px}
@@ -356,26 +367,26 @@ html[lang="hi"] .lang-en{display:none!important}
 
   <div class="topbar">
     <div class="tb-l">
-      <button class="back-btn" onclick="window.location.href='dashboard.html'" aria-label="Back">â†</button>
+      <button class="back-btn" onclick="window.location.href='dashboard.html'" aria-label="Back">←</button>
       <span class="tb-title">Front Desk</span>
     </div>
     <div class="tb-r">
       <span id="live-pill" class="live-pill"><span class="live-dot"></span><span id="live-txt">LIVE</span></span>
-      <button class="ic-btn" id="refresh-btn" onclick="refreshNow()" aria-label="Refresh">â†»</button>
+      <button class="ic-btn" id="refresh-btn" onclick="refreshNow()" aria-label="Refresh">↻</button>
     </div>
   </div>
 
   <!-- Free plan lock -->
   <div id="locked" class="locked" style="display:none">
-    <h3><span class="lang-en">ðŸ¨ Front Desk is a Pro feature</span><span class="lang-hi">ðŸ¨ à¤«à¥à¤°à¤‚à¤Ÿ à¤¡à¥‡à¤¸à¥à¤• à¤ªà¥à¤°à¥‹ à¤«à¤¼à¥€à¤šà¤° à¤¹à¥ˆ</span></h3>
-    <p><span class="lang-en">Real-time arrivals, departures, and walk-in fast-path. Upgrade to unlock.</span><span class="lang-hi">à¤°à¥€à¤¯à¤²-à¤Ÿà¤¾à¤‡à¤® à¤†à¤—à¤®à¤¨, à¤ªà¥à¤°à¤¸à¥à¤¥à¤¾à¤¨ à¤”à¤° à¤µà¥‰à¤•-à¤‡à¤¨ à¤«à¤¼à¤¾à¤¸à¥à¤Ÿ-à¤ªà¤¾à¤¥à¥¤ à¤…à¤¨à¤²à¥‰à¤• à¤•à¤°à¤¨à¥‡ à¤•à¥‡ à¤²à¤¿à¤ à¤…à¤ªà¤—à¥à¤°à¥‡à¤¡ à¤•à¤°à¥‡à¤‚à¥¤</span></p>
-    <button class="btn-pri" onclick="window.location.href='subscription.html'">âš¡ Upgrade</button>
+    <h3><span class="lang-en">🏨 Front Desk is a Pro feature</span><span class="lang-hi">🏨 फ्रंट डेस्क प्रो फ़ीचर है</span></h3>
+    <p><span class="lang-en">Real-time arrivals, departures, and walk-in fast-path. Upgrade to unlock.</span><span class="lang-hi">रीयल-टाइम आगमन, प्रस्थान और वॉक-इन फ़ास्ट-पाथ। अनलॉक करने के लिए अपग्रेड करें।</span></p>
+    <button class="btn-pri" onclick="window.location.href='subscription.html'">⚡ Upgrade</button>
   </div>
 
   <!-- Hero -->
   <div id="hero" class="hero" style="display:none">
     <div class="hero-left">
-      <div class="hero-eyebrow"><span class="lang-en">TODAY</span><span class="lang-hi">à¤†à¤œ</span></div>
+      <div class="hero-eyebrow"><span class="lang-en">TODAY</span><span class="lang-hi">आज</span></div>
       <div class="hero-date" id="hero-date">—</div>
       <div class="hero-day" id="hero-day"></div>
     </div>
@@ -388,7 +399,7 @@ html[lang="hi"] .lang-en{display:none!important}
         </svg>
         <div class="occ-pct" id="occ-pct">—</div>
       </div>
-      <div class="occ-label"><span class="lang-en">OCCUPANCY</span><span class="lang-hi">à¤…à¤§à¤¿à¤­à¥‹à¤—</span></div>
+      <div class="occ-label"><span class="lang-en">OCCUPANCY</span><span class="lang-hi">अधिभोग</span></div>
     </div>
   </div>
 
@@ -400,20 +411,20 @@ html[lang="hi"] .lang-en{display:none!important}
   <!-- Quick actions -->
   <div id="qa-row" class="qa-row" style="display:none">
     <button class="qa-btn primary" onclick="window.location.href='walk-in.html'">
-      <div class="qa-ic">âš¡</div>
-      <div class="qa-lbl"><span class="lang-en">Walk-in</span><span class="lang-hi">à¤µà¥‰à¤•-à¤‡à¤¨</span><div class="qa-sub"><span class="lang-en">Quick check-in</span><span class="lang-hi">à¤¤à¥à¤µà¤°à¤¿à¤¤ à¤šà¥‡à¤•-à¤‡à¤¨</span></div></div>
+      <div class="qa-ic">⚡</div>
+      <div class="qa-lbl"><span class="lang-en">Walk-in</span><span class="lang-hi">वॉक-इन</span><div class="qa-sub"><span class="lang-en">Quick check-in</span><span class="lang-hi">त्वरित चेक-इन</span></div></div>
     </button>
     <button class="qa-btn" onclick="window.location.href='bookings.html'">
-      <div class="qa-ic">ðŸ“‹</div>
-      <div class="qa-lbl"><span class="lang-en">Bookings</span><span class="lang-hi">à¤¬à¥à¤•à¤¿à¤‚à¤—</span><div class="qa-sub"><span class="lang-en">All reservations</span><span class="lang-hi">à¤¸à¤­à¥€ à¤†à¤°à¤•à¥à¤·à¤£</span></div></div>
+      <div class="qa-ic">📋</div>
+      <div class="qa-lbl"><span class="lang-en">Bookings</span><span class="lang-hi">बुकिंग</span><div class="qa-sub"><span class="lang-en">All reservations</span><span class="lang-hi">सभी आरक्षण</span></div></div>
     </button>
     <button class="qa-btn" onclick="window.location.href='rooms.html'">
-      <div class="qa-ic">ðŸ </div>
-      <div class="qa-lbl"><span class="lang-en">Rooms</span><span class="lang-hi">à¤•à¤®à¤°à¥‡</span><div class="qa-sub"><span class="lang-en">Inventory</span><span class="lang-hi">à¤¸à¥‚à¤šà¥€</span></div></div>
+      <div class="qa-ic">🏠</div>
+      <div class="qa-lbl"><span class="lang-en">Rooms</span><span class="lang-hi">कमरे</span><div class="qa-sub"><span class="lang-en">Inventory</span><span class="lang-hi">सूची</span></div></div>
     </button>
     <button class="qa-btn" onclick="window.location.href='reports.html'">
-      <div class="qa-ic">ðŸ“Š</div>
-      <div class="qa-lbl"><span class="lang-en">Reports</span><span class="lang-hi">à¤°à¤¿à¤ªà¥‹à¤°à¥à¤Ÿ</span><div class="qa-sub"><span class="lang-en">Analytics</span><span class="lang-hi">à¤µà¤¿à¤¶à¥à¤²à¥‡à¤·à¤£</span></div></div>
+      <div class="qa-ic">📊</div>
+      <div class="qa-lbl"><span class="lang-en">Reports</span><span class="lang-hi">रिपोर्ट</span><div class="qa-sub"><span class="lang-en">Analytics</span><span class="lang-hi">विश्लेषण</span></div></div>
     </button>
   </div>
 
@@ -435,9 +446,9 @@ html[lang="hi"] .lang-en{display:none!important}
 <div class="bnav-drawer"></div>
 
 <script>
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 // State
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 let _shopId = null;
 let _shop   = null;
 let _data   = null;            // last dashboard payload
@@ -445,9 +456,9 @@ let _prevCounts = {};          // for flash animation
 let _refreshTimer = null;
 const REFRESH_MS = 30000;      // 30s auto-refresh
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 // Helpers
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 const $  = s => document.querySelector(s);
 
 function toast(msg, kind='', dur=3000){
@@ -495,9 +506,9 @@ function fmtDayName(d){
   return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {weekday:'long'});
 }
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 // Online/offline live pill
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 function setLivePill(){
   const p = $('#live-pill');
   const t = $('#live-txt');
@@ -512,9 +523,9 @@ function setLivePill(){
 window.addEventListener('online',  setLivePill);
 window.addEventListener('offline', setLivePill);
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 // Render
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 function renderHero(payload){
   $('#hero').style.display = 'flex';
   $('#hero-date').textContent = fmtDateLong(payload.date);
@@ -522,7 +533,7 @@ function renderHero(payload){
 
   const pct = parseInt(payload.counts?.occupancy_pct || 0, 10);
   $('#occ-pct').textContent = pct + '%';
-  // Circle: r=22 → circumference â‰ˆ 138.23
+  // Circle: r=22 → circumference ≈ 138.23
   const C = 138.23;
   const offset = C * (1 - pct/100);
   $('#occ-fill').setAttribute('stroke-dashoffset', offset);
@@ -537,8 +548,8 @@ function renderTiles(payload){
   const c = payload.counts || {};
   const tiles = [
     {
-      key:'arr', cls:'arr', icon:'→', label:'ARRIVALS', labelHi:'à¤†à¤—à¤®à¤¨',
-      count: c.arrivals_today, sub:'Expected today', subHi:'à¤†à¤œ à¤…à¤ªà¥‡à¤•à¥à¤·à¤¿à¤¤',
+      key:'arr', cls:'arr', icon:'→', label:'ARRIVALS', labelHi:'आगमन',
+      count: c.arrivals_today, sub:'Expected today', subHi:'आज अपेक्षित',
       list: payload.arrivals || [],
       onClick:`window.location.href='bookings.html?filter=today'`,
       itemRender: (b)=>`
@@ -549,8 +560,8 @@ function renderTiles(payload){
         </div>`
     },
     {
-      key:'dep', cls:'dep', icon:'â†', label:'DEPARTURES', labelHi:'à¤ªà¥à¤°à¤¸à¥à¤¥à¤¾à¤¨',
-      count: c.departures_today, sub:'Checking out today', subHi:'à¤†à¤œ à¤šà¥‡à¤•-à¤†à¤‰à¤Ÿ',
+      key:'dep', cls:'dep', icon:'←', label:'DEPARTURES', labelHi:'प्रस्थान',
+      count: c.departures_today, sub:'Checking out today', subHi:'आज चेक-आउट',
       list: payload.departures || [],
       onClick:`window.location.href='bookings.html?filter=in_house'`,
       itemRender: (b)=>`
@@ -561,8 +572,8 @@ function renderTiles(payload){
         </div>`
     },
     {
-      key:'inh', cls:'inh', icon:'â—', label:'IN-HOUSE', labelHi:'à¤®à¥Œà¤œà¥‚à¤¦',
-      count: c.in_house, sub:'Currently checked-in', subHi:'à¤…à¤­à¥€ à¤šà¥‡à¤•-à¤‡à¤¨',
+      key:'inh', cls:'inh', icon:'●', label:'IN-HOUSE', labelHi:'मौजूद',
+      count: c.in_house, sub:'Currently checked-in', subHi:'अभी चेक-इन',
       list: payload.in_house || [],
       onClick:`window.location.href='bookings.html?filter=in_house'`,
       itemRender: (b)=>{
@@ -572,13 +583,13 @@ function renderTiles(payload){
         <div class="tile-item" onclick="event.stopPropagation();openBooking('${b.id}')">
           <div class="ti-av" style="background:${avColor(b.customer_name)}">${initials(b.customer_name)}</div>
           <div class="ti-nm">${escHtml(b.customer_name||'Guest')}</div>
-          <div class="ti-meta">${escHtml(b.room_number||'—')} Â· ${drTxt}</div>
+          <div class="ti-meta">${escHtml(b.room_number||'—')} · ${drTxt}</div>
         </div>`;
       }
     },
     {
-      key:'vac', cls:'vac', icon:'â—‹', label:'VACANT', labelHi:'à¤–à¤¾à¤²à¥€',
-      count: c.vacant_rooms, sub:`of ${c.total_rooms||0} total`, subHi:`${c.total_rooms||0} à¤®à¥‡à¤‚ à¤¸à¥‡`,
+      key:'vac', cls:'vac', icon:'○', label:'VACANT', labelHi:'खाली',
+      count: c.vacant_rooms, sub:`of ${c.total_rooms||0} total`, subHi:`${c.total_rooms||0} में से`,
       list: payload.vacant_rooms || [],
       onClick:`window.location.href='rooms.html'`,
       itemRender: (r)=>`
@@ -598,7 +609,7 @@ function renderTiles(payload){
       : `<div class="tile-empty">${t.key==='arr'?'No arrivals scheduled':t.key==='dep'?'No departures today':t.key==='inh'?'No guests in-house':'All rooms occupied'}</div>`;
     const moreCount = Math.max(0, t.list.length - 3);
     const moreHtml = moreCount > 0
-      ? `<div class="tile-more">+${moreCount} more Â· tap to view all</div>`
+      ? `<div class="tile-more">+${moreCount} more · tap to view all</div>`
       : (t.list.length > 0 ? `<div class="tile-more">Tap to view all</div>` : '');
     return `
       <div class="tile ${t.cls}" onclick="${t.onClick}" role="button" tabindex="0">
@@ -635,9 +646,9 @@ function openBooking(id){
   window.location.href = 'bookings.html?id=' + encodeURIComponent(id);
 }
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 // Fetch + refresh
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 async function fetchDashboard(){
   if(!_sb || !_shopId) return null;
   try {
@@ -684,9 +695,9 @@ document.addEventListener('visibilitychange', ()=>{
   }
 });
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 // Init
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ════════════════════════════════════════════════════════════════════
 async function init(){
   setLivePill();
   if(typeof langInit === 'function') try { langInit(); } catch(e){}
@@ -732,4 +743,3 @@ init();
 </script>
 </body>
 </html>
-

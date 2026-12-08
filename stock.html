@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<script src="lib/auth-guard.js"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -59,7 +58,7 @@ const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const _sb=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
 window._sb=_sb;
 
-// â”€â”€ Plan Helper â”€â”€
+// ── Plan Helper ──
 
 
 window.SBP=window.SBP||{};window.SBP.online=navigator.onLine;
@@ -68,7 +67,7 @@ window.addEventListener('offline',()=>{window.SBP.online=false});
 </script>
 <script>
 
-/* â•â• Language System â•â• */
+/* ══ Language System ══ */
 const TRANSLATIONS = {
   en: {
     'nav.home':'Home','nav.bills':'Bills','nav.customers':'Customers','nav.more':'More',
@@ -83,16 +82,16 @@ const TRANSLATIONS = {
     'stock.in':'Stock IN','stock.out':'Stock OUT','stock.set':'Set Stock',
   },
   hi: {
-    'nav.home':'à¤¹à¥‹à¤®','nav.bills':'à¤¬à¤¿à¤²','nav.customers':'à¤—à¥à¤°à¤¾à¤¹à¤•','nav.more':'à¤…à¤§à¤¿à¤•',
-    'dash.title':'à¤¶à¥‰à¤ªà¤¬à¤¿à¤² à¤ªà¥à¤°à¥‹','dash.today_sales':'à¤†à¤œ à¤•à¥€ à¤¬à¤¿à¤•à¥à¤°à¥€','dash.total_bills':'à¤•à¥à¤² à¤¬à¤¿à¤²',
-    'dash.outstanding':'à¤¬à¤•à¤¾à¤¯à¤¾','dash.gst_payable':'GST à¤¦à¥‡à¤¯',
-    'dash.quick_actions':'à¤¤à¥à¤µà¤°à¤¿à¤¤ à¤•à¤¾à¤°à¥à¤¯','dash.new_bill':'à¤¨à¤¯à¤¾ à¤¬à¤¿à¤²','dash.pos':'POS',
-    'dash.recent_bills':'à¤¹à¤¾à¤² à¤•à¥‡ à¤¬à¤¿à¤²','dash.top_customers':'à¤¶à¥€à¤°à¥à¤· à¤—à¥à¤°à¤¾à¤¹à¤•',
-    'dash.good_morning':'à¤¶à¥à¤­ à¤ªà¥à¤°à¤­à¤¾à¤¤','dash.good_afternoon':'à¤¶à¥à¤­ à¤¦à¥‹à¤ªà¤¹à¤°','dash.good_evening':'à¤¶à¥à¤­ à¤¸à¤‚à¤§à¥à¤¯à¤¾',
-    'btn.save':'à¤¸à¤¹à¥‡à¤œà¥‡à¤‚','btn.cancel':'à¤°à¤¦à¥à¤¦ à¤•à¤°à¥‡à¤‚','btn.delete':'à¤¹à¤Ÿà¤¾à¤à¤‚','btn.edit':'à¤¸à¤‚à¤ªà¤¾à¤¦à¤¿à¤¤ à¤•à¤°à¥‡à¤‚',
-    'btn.add':'à¤œà¥‹à¤¡à¤¼à¥‡à¤‚','btn.search':'à¤–à¥‹à¤œà¥‡à¤‚','btn.export':'à¤¨à¤¿à¤°à¥à¤¯à¤¾à¤¤','btn.print':'à¤ªà¥à¤°à¤¿à¤‚à¤Ÿ',
-    'status.paid':'à¤­à¥à¤—à¤¤à¤¾à¤¨ à¤¹à¥‹ à¤—à¤¯à¤¾','status.pending':'à¤²à¤‚à¤¬à¤¿à¤¤','status.overdue':'à¤…à¤¤à¤¿à¤¦à¥‡à¤¯','status.credit':'à¤‰à¤§à¤¾à¤°',
-    'stock.in':'à¤¸à¥à¤Ÿà¥‰à¤• IN','stock.out':'à¤¸à¥à¤Ÿà¥‰à¤• OUT','stock.set':'à¤¸à¥à¤Ÿà¥‰à¤• à¤¸à¥‡à¤Ÿ à¤•à¤°à¥‡à¤‚',
+    'nav.home':'होम','nav.bills':'बिल','nav.customers':'ग्राहक','nav.more':'अधिक',
+    'dash.title':'शॉपबिल प्रो','dash.today_sales':'आज की बिक्री','dash.total_bills':'कुल बिल',
+    'dash.outstanding':'बकाया','dash.gst_payable':'GST देय',
+    'dash.quick_actions':'त्वरित कार्य','dash.new_bill':'नया बिल','dash.pos':'POS',
+    'dash.recent_bills':'हाल के बिल','dash.top_customers':'शीर्ष ग्राहक',
+    'dash.good_morning':'शुभ प्रभात','dash.good_afternoon':'शुभ दोपहर','dash.good_evening':'शुभ संध्या',
+    'btn.save':'सहेजें','btn.cancel':'रद्द करें','btn.delete':'हटाएं','btn.edit':'संपादित करें',
+    'btn.add':'जोड़ें','btn.search':'खोजें','btn.export':'निर्यात','btn.print':'प्रिंट',
+    'status.paid':'भुगतान हो गया','status.pending':'लंबित','status.overdue':'अतिदेय','status.credit':'उधार',
+    'stock.in':'स्टॉक IN','stock.out':'स्टॉक OUT','stock.set':'स्टॉक सेट करें',
   }
 };
 
@@ -256,7 +255,7 @@ body{background:var(--bg);color:var(--text)}
 @keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 
 
-/* â•â• Desktop Sidebar Layout â•â• */
+/* ══ Desktop Sidebar Layout ══ */
 /* ============================================================
    SIDEBAR REDESIGN v2 — rolled out (approved on dashboard).
    Modern app aesthetic: no native scrollbar, accent-bar active
@@ -305,20 +304,32 @@ body{background:var(--bg);color:var(--text)}
   padding:10px 13px;border-radius:11px;cursor:pointer;
   text-decoration:none;color:var(--t2);
   font-size:13.5px;font-weight:600;letter-spacing:-.1px;
-  transition:background .16s ease,color .16s ease,transform .12s ease;
+  transition:background .18s cubic-bezier(.4,0,.2,1),
+             color .18s cubic-bezier(.4,0,.2,1),
+             transform .15s cubic-bezier(.4,0,.2,1);
   white-space:nowrap;border:none;background:none;width:100%;
+  will-change:transform;
 }
 .dsb-item:hover{background: color-mix(in srgb, var(--surf2) 85%, transparent);color:var(--text)}
-.dsb-item:active{transform:scale(.985)}
+.dsb-item:active{transform:scale(.97)}
+.dsb-item:focus-visible{outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent);outline-offset:-2px}
 .dsb-item.active{
   background: color-mix(in srgb, var(--acc) 14%, transparent);
-  color:var(--acc);font-weight:700;
+  color:var(--acc);
 }
-.dsb-item.active::before{
+.dsb-item::before{
   content:"";position:absolute;left:-10px;top:50%;
-  width:3px;height:62%;transform:translateY(-50%);
+  width:3px;height:62%;
+  transform:translateY(-50%) scaleY(0);
+  transform-origin:center;
   background:var(--acc);border-radius:0 3px 3px 0;
   box-shadow:0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
+  opacity:0;
+  transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .2s ease;
+}
+.dsb-item.active::before{
+  transform:translateY(-50%) scaleY(1);
+  opacity:1;
 }
 .dsb-item .lang-en,.dsb-item .lang-hi{display:inline}
 .dsb-item.fab-sb{
@@ -384,7 +395,7 @@ body{background:var(--bg);color:var(--text)}
   #toast-container{left:calc(220px + 50%)!important;transform:translateX(-50%)}
 }
 
-/* â•â• Mobile Clarity Fixes â•â• */
+/* ══ Mobile Clarity Fixes ══ */
 @media(max-width:480px){
   /* Larger base font */
   body{font-size:14px}
@@ -421,7 +432,7 @@ body{background:var(--bg);color:var(--text)}
   .topbar{padding:8px 10px;padding-top:calc(8px + var(--safe-top))}
 }
 
-/* â•â• Language System â•â• */
+/* ══ Language System ══ */
 .lang-hi{display:none!important}
 .lang-en{display:inline!important}
 html[lang="hi"] .lang-hi{display:inline!important}
@@ -442,7 +453,7 @@ html[lang="hi"] .lang-en{display:none!important}
 
 
 
-/* â•â• PWA SCROLL SYSTEM â•â• */
+/* ══ PWA SCROLL SYSTEM ══ */
 html,body{height:100%;overflow:hidden}
 #app{height:100vh;display:flex;flex-direction:column;overflow:hidden}
 .sb{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;overscroll-behavior:contain}
@@ -452,7 +463,7 @@ html,body{height:100%;overflow:hidden}
   .bnav{display:none!important}
 }
 
-/* â”€â”€ BATCH 1B-F-Scale: Mobile Drawer (full menu, slides in from right) â”€â”€ */
+/* ── BATCH 1B-F-Scale: Mobile Drawer (full menu, slides in from right) ── */
 .bnav-overlay{
   position:fixed;inset:0;background:rgba(0,0,0,.5);
   opacity:0;pointer-events:none;transition:opacity .25s ease;
@@ -525,23 +536,23 @@ html,body{height:100%;overflow:hidden}
 
   <div class="topbar">
     <div class="tb-l">
-      <div class="back-btn" onclick="goTo('settings.html')">â†</div>
-      <div class="tb-title">ðŸ“¦ Inventory & Stock</div>
+      <div class="back-btn" onclick="goTo('settings.html')">←</div>
+      <div class="tb-title">📦 Inventory & Stock</div>
     </div>
     <div class="tb-r">
-      <div class="ic-btn" onclick="openStockScanner()" title="Scan Barcode">ðŸ“·</div>
-      <div class="ic-btn" onclick="sendLowStockAlert()" title="WhatsApp Low Stock Alert">ðŸ“²</div>
-      <div class="ic-btn" onclick="toggleTheme()" id="theme-btn">â˜€ï¸</div>
-      <div class="ic-btn" onclick="exportStock()" title="Export CSV">ðŸ“¤</div>
-      <div class="ic-btn" onclick="goTo('pos-admin.html?tab=products')" title="Add Products">âž•</div>
+      <div class="ic-btn" onclick="openStockScanner()" title="Scan Barcode">📷</div>
+      <div class="ic-btn" onclick="sendLowStockAlert()" title="WhatsApp Low Stock Alert">📲</div>
+      <div class="ic-btn" onclick="toggleTheme()" id="theme-btn">☀️</div>
+      <div class="ic-btn" onclick="exportStock()" title="Export CSV">📤</div>
+      <div class="ic-btn" onclick="goTo('pos-admin.html?tab=products')" title="Add Products">➕</div>
     </div>
   </div>
 
   <!-- Summary -->
   <div class="sum-grid">
-    <div class="sum-card"><div class="sv" style="color:var(--acc)" id="s-total">0</div><div class="sl"><span class="lang-en">Products</span><span class="lang-hi">à¤‰à¤¤à¥à¤ªà¤¾à¤¦</span></div></div>
-    <div class="sum-card"><div class="sv" style="color:var(--amber)" id="s-low">0</div><div class="sl"><span class="lang-en">Low Stock</span><span class="lang-hi">à¤•à¤® à¤¸à¥à¤Ÿà¥‰à¤•</span></div></div>
-    <div class="sum-card"><div class="sv" style="color:var(--acc3)" id="s-value" onclick="showStockSummary()" style="cursor:pointer">₹0</div><div class="sl"><span class="lang-en">Stock Value</span><span class="lang-hi">à¤¸à¥à¤Ÿà¥‰à¤• à¤®à¥‚à¤²à¥à¤¯</span></div></div>
+    <div class="sum-card"><div class="sv" style="color:var(--acc)" id="s-total">0</div><div class="sl"><span class="lang-en">Products</span><span class="lang-hi">उत्पाद</span></div></div>
+    <div class="sum-card"><div class="sv" style="color:var(--amber)" id="s-low">0</div><div class="sl"><span class="lang-en">Low Stock</span><span class="lang-hi">कम स्टॉक</span></div></div>
+    <div class="sum-card"><div class="sv" style="color:var(--acc3)" id="s-value" onclick="showStockSummary()" style="cursor:pointer">₹0</div><div class="sl"><span class="lang-en">Stock Value</span><span class="lang-hi">स्टॉक मूल्य</span></div></div>
   </div>
 
   <!-- Search -->
@@ -552,15 +563,15 @@ html,body{height:100%;overflow:hidden}
   <!-- Filter Chips -->
   <div class="filter-row">
     <div class="chip on" onclick="filterStatus('all',this)">All</div>
-    <div class="chip" onclick="filterStatus('low',this)">âš ï¸ Low Stock</div>
-    <div class="chip" onclick="filterStatus('out',this)">ðŸš« Out of Stock</div>
-    <div class="chip" onclick="filterStatus('ok',this)">âœ… In Stock</div>
+    <div class="chip" onclick="filterStatus('low',this)">⚠️ Low Stock</div>
+    <div class="chip" onclick="filterStatus('out',this)">🚫 Out of Stock</div>
+    <div class="chip" onclick="filterStatus('ok',this)">✅ In Stock</div>
   </div>
 
 
   <!-- Category Filter Chips -->
   <div class="filter-row" id="cat-filter-row" style="padding-top:0">
-    <div class="chip on" data-cat="all" onclick="filterCat('all',this)"><span class="lang-en">All Categories</span><span class="lang-hi">à¤¸à¤­à¥€ à¤¶à¥à¤°à¥‡à¤£à¤¿à¤¯à¤¾à¤‚</span></div>
+    <div class="chip on" data-cat="all" onclick="filterCat('all',this)"><span class="lang-en">All Categories</span><span class="lang-hi">सभी श्रेणियां</span></div>
   </div>
   <!-- Stock List -->
   <div class="sb" id="stock-list" style="padding-bottom:12px">
@@ -587,14 +598,14 @@ html,body{height:100%;overflow:hidden}
 
     <!-- IN / OUT Toggle -->
     <div style="display:flex;gap:8px;margin-bottom:14px">
-      <div id="btn-stock-in" onclick="setEntryType('in')" style="flex:1;padding:12px;border-radius:var(--rs);border:1.5px solid rgba(16,185,129,.4);background:rgba(16,185,129,.1);text-align:center;cursor:pointer;font-family:var(--font-h);font-size:14px;font-weight:700;color:var(--acc3);transition:var(--tr)">ðŸ“¥ Stock IN</div>
-      <div id="btn-stock-out" onclick="setEntryType('out')" style="flex:1;padding:12px;border-radius:var(--rs);border:1.5px solid var(--bord);background:var(--surf2);text-align:center;cursor:pointer;font-family:var(--font-h);font-size:14px;font-weight:700;color:var(--t2);transition:var(--tr)">ðŸ“¤ Stock OUT</div>
+      <div id="btn-stock-in" onclick="setEntryType('in')" style="flex:1;padding:12px;border-radius:var(--rs);border:1.5px solid rgba(16,185,129,.4);background:rgba(16,185,129,.1);text-align:center;cursor:pointer;font-family:var(--font-h);font-size:14px;font-weight:700;color:var(--acc3);transition:var(--tr)">📥 Stock IN</div>
+      <div id="btn-stock-out" onclick="setEntryType('out')" style="flex:1;padding:12px;border-radius:var(--rs);border:1.5px solid var(--bord);background:var(--surf2);text-align:center;cursor:pointer;font-family:var(--font-h);font-size:14px;font-weight:700;color:var(--t2);transition:var(--tr)">📤 Stock OUT</div>
     </div>
 
     <div class="ff">
       <label id="entry-qty-lbl">Quantity to Add</label>
       <div class="qty-ctrl">
-        <button class="qb" onclick="adjQty(-1)">âˆ’</button>
+        <button class="qb" onclick="adjQty(-1)">−</button>
         <input type="number" class="qv" id="entry-qty" value="1" min="1" oninput="updateEntryPreview()">
         <button class="qb" onclick="adjQty(1)">+</button>
       </div>
@@ -605,20 +616,20 @@ html,body{height:100%;overflow:hidden}
     <div class="ff">
       <label>Reason</label>
       <select id="entry-reason">
-        <option value="Purchase">ðŸ“¦ Purchase / Stock Received</option>
-        <option value="Return">â†©ï¸ Customer Return</option>
-        <option value="Adjustment">ðŸ”„ Manual Adjustment</option>
-        <option value="Damaged">ðŸ’” Damaged / Expired</option>
-        <option value="Sale">ðŸ›’ Manual Sale</option>
-        <option value="Transfer">ðŸšš Transfer / Sent Elsewhere</option>
-        <option value="Opening">ðŸª Opening Stock Entry</option>
+        <option value="Purchase">📦 Purchase / Stock Received</option>
+        <option value="Return">↩️ Customer Return</option>
+        <option value="Adjustment">🔄 Manual Adjustment</option>
+        <option value="Damaged">💔 Damaged / Expired</option>
+        <option value="Sale">🛒 Manual Sale</option>
+        <option value="Transfer">🚚 Transfer / Sent Elsewhere</option>
+        <option value="Opening">🏪 Opening Stock Entry</option>
       </select>
     </div>
     <div class="row2">
       <div class="ff"><label>Date</label><input type="date" id="entry-date"></div>
       <div class="ff"><label>Note (optional)</label><input type="text" id="entry-note" placeholder="Reference / remarks"></div>
     </div>
-    <button class="btn-pri" id="entry-confirm-btn" onclick="confirmStockEntry()">ðŸ“¥ Confirm Stock IN</button>
+    <button class="btn-pri" id="entry-confirm-btn" onclick="confirmStockEntry()">📥 Confirm Stock IN</button>
     <button class="btn-sec" onclick="closeModal('stock-entry-modal')" style="margin-top:8px">Cancel</button>
     <div style="height:8px"></div>
   </div>
@@ -628,12 +639,12 @@ html,body{height:100%;overflow:hidden}
 <div class="overlay" id="set-stock-modal">
   <div class="sheet">
     <div class="handle"></div>
-    <div class="sheet-title">ðŸ”§ Set Stock Directly</div>
+    <div class="sheet-title">🔧 Set Stock Directly</div>
     <div id="set-stock-item-info" style="background:var(--surf2);border-radius:var(--rs);padding:12px;margin-bottom:14px;border:1px solid var(--bord)"></div>
     <div class="ff">
       <label>New Stock Quantity</label>
       <div class="qty-ctrl">
-        <button class="qb" onclick="adjSetQty(-1)">âˆ’</button>
+        <button class="qb" onclick="adjSetQty(-1)">−</button>
         <input type="number" class="qv" id="set-stock-qty" value="0" min="0">
         <button class="qb" onclick="adjSetQty(1)">+</button>
       </div>
@@ -646,7 +657,7 @@ html,body{height:100%;overflow:hidden}
         <option>System Reset</option>
       </select>
     </div>
-    <button class="btn-pri" onclick="confirmSetStock()">âœ… Update Stock</button>
+    <button class="btn-pri" onclick="confirmSetStock()">✅ Update Stock</button>
     <button class="btn-sec" onclick="closeModal('set-stock-modal')" style="margin-top:8px">Cancel</button>
     <div style="height:8px"></div>
   </div>
@@ -685,13 +696,13 @@ function _resetTimer(){clearTimeout(_actTimer);localStorage.setItem('sbp_last_ac
 
 function goTo(p){window.location.href=p}
 function toast(msg,type='',dur=3000){const c=document.getElementById('toast-container');const t=document.createElement('div');t.className='toast'+(type?' '+type:'');t.textContent=msg;c.appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transition='.2s';setTimeout(()=>t.remove(),220);},dur)}
-function toggleTheme(){_theme=_theme==='dark'?'light':'dark';localStorage.setItem('sbp_theme',_theme);document.documentElement.setAttribute('data-theme',_theme==='light'?'light':'');document.getElementById('theme-btn').textContent=_theme==='light'?'ðŸŒ™':'â˜€ï¸'}
+function toggleTheme(){_theme=_theme==='dark'?'light':'dark';localStorage.setItem('sbp_theme',_theme);document.documentElement.setAttribute('data-theme',_theme==='light'?'light':'');document.getElementById('theme-btn').textContent=_theme==='light'?'🌙':'☀️'}
 function openModal(id){const el=document.getElementById(id);el.classList.add('open');el.style.display='flex';el.addEventListener('click',e=>{if(e.target===el)closeModal(id);},{once:true})}
 function closeModal(id){const el=document.getElementById(id);el.classList.remove('open');el.style.display='none'}
 function fINR(n){return '₹'+(parseFloat(n)||0).toLocaleString('en-IN',{maximumFractionDigits:0})}
 function todayISO(){return sbpToday()}
 
-// â”€â”€ Render Stock â”€â”€
+// ── Render Stock ──
 function renderStock(list){
   const el=document.getElementById('stock-list');
   const low=list.filter(p=>parseFloat(p.stock_qty||0)>0&&parseFloat(p.stock_qty||0)<=parseFloat(p.low_stock_alert||10)).length;
@@ -704,10 +715,10 @@ function renderStock(list){
 
   if(!list.length){
     el.innerHTML=`<div class="empty-state">
-      <div class="es-ic">ðŸ“¦</div>
+      <div class="es-ic">📦</div>
       <div class="es-t">${_products.length?'No products match filter':'No products yet'}</div>
       <div class="es-s">${_products.length?'Try changing the filter above':'Add products first from<br><strong>POS Admin Panel</strong>'}</div>
-      ${!_products.length?`<button onclick="goTo('pos-admin.html')" style="margin-top:16px;padding:11px 24px;border-radius:var(--rs);background:linear-gradient(135deg,var(--acc),#FF8A00);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer">âš™ï¸ Go to POS Admin</button>`:''}
+      ${!_products.length?`<button onclick="goTo('pos-admin.html')" style="margin-top:16px;padding:11px 24px;border-radius:var(--rs);background:linear-gradient(135deg,var(--acc),#FF8A00);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer">⚙️ Go to POS Admin</button>`:''}
     </div>`;
     return;
   }
@@ -722,16 +733,16 @@ function renderStock(list){
     const cardClass=stock<=0?'out-bg':stock<=low?'low-bg':'';
     return `<div class="stock-card ${cardClass}">
       <div class="sc-top">
-        <div class="sc-emoji">${p.photo||p.photo_url?`<img src="${p.photo||p.photo_url}" style="width:46px;height:46px;object-fit:cover;border-radius:12px;border:1px solid var(--bord)">`:p.emoji||'ðŸ“¦'}</div>
+        <div class="sc-emoji">${p.photo||p.photo_url?`<img src="${p.photo||p.photo_url}" style="width:46px;height:46px;object-fit:cover;border-radius:12px;border:1px solid var(--bord)">`:p.emoji||'📦'}</div>
         <div style="flex:1;min-width:0">
           <div class="sc-nm">${p.name}</div>
-          <div class="sc-meta">${p.category||'General'} Â· ${p.unit||'Piece'} Â· GST ${p.gst_rate||0}%</div>
+          <div class="sc-meta">${p.category||'General'} · ${p.unit||'Piece'} · GST ${p.gst_rate||0}%</div>
           ${p.code?`<div style="font-size:10px;color:var(--t3);margin-top:1px">Code: ${p.code}</div>`:''}
         </div>
         <div class="sc-right">
           <div class="sc-stock-val ${sc}">${stock}</div>
           <div class="sc-stock-lbl">${p.unit||'Units'}</div>
-          <div style="font-size:10px;padding:2px 8px;border-radius:20px;margin-top:4px;font-weight:700;background:${stock<=0?'rgba(239,68,68,.1)':stock<=low?'rgba(245,158,11,.1)':'rgba(16,185,129,.1)'};color:${stock<=0?'var(--acc2)':stock<=low?'var(--amber)':'var(--acc3)'}">${stock<=0?'â›”':stock<=low?'âš ï¸':'âœ…'} ${label}</div>
+          <div style="font-size:10px;padding:2px 8px;border-radius:20px;margin-top:4px;font-weight:700;background:${stock<=0?'rgba(239,68,68,.1)':stock<=low?'rgba(245,158,11,.1)':'rgba(16,185,129,.1)'};color:${stock<=0?'var(--acc2)':stock<=low?'var(--amber)':'var(--acc3)'}">${stock<=0?'⛔':stock<=low?'⚠️':'✅'} ${label}</div>
         </div>
       </div>
       <div class="sc-bar-wrap">
@@ -739,10 +750,10 @@ function renderStock(list){
         <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-top:3px"><span>0</span><span>Alert: ${low}</span><span>${Math.round(max)}</span></div>
       </div>
       <div class="sc-actions">
-        <button class="sa-btn in" onclick="openStockEntry('${p.id}','in')">ðŸ“¥ Stock IN</button>
-        <button class="sa-btn out" onclick="openStockEntry('${p.id}','out')">ðŸ“¤ Stock OUT</button>
-        <button class="sa-btn set" onclick="openSetStock('${p.id}')">ðŸ”§ Set</button>
-        <button class="sa-btn info" onclick="openHistory('${p.id}')">ðŸ“‹ History</button>
+        <button class="sa-btn in" onclick="openStockEntry('${p.id}','in')">📥 Stock IN</button>
+        <button class="sa-btn out" onclick="openStockEntry('${p.id}','out')">📤 Stock OUT</button>
+        <button class="sa-btn set" onclick="openSetStock('${p.id}')">🔧 Set</button>
+        <button class="sa-btn info" onclick="openHistory('${p.id}')">📋 History</button>
       </div>
       <div class="sc-price-row">
         <span>Selling: <strong>${fINR(p.price)}</strong></span>
@@ -795,16 +806,16 @@ function buildCatChips(){
   });
 }
 
-// â”€â”€ Stock Entry â”€â”€
+// ── Stock Entry ──
 function openStockEntry(id,type){
   _curItem=_products.find(p=>String(p.id)===String(id));if(!_curItem)return;
   _entryType=type;
   const stock=parseFloat(_curItem.stock_qty||0);
   document.getElementById('entry-item-info').innerHTML=`
     <div style="display:flex;align-items:center;gap:11px">
-      <div style="font-size:26px">${_curItem.emoji||'ðŸ“¦'}</div>
+      <div style="font-size:26px">${_curItem.emoji||'📦'}</div>
       <div><div style="font-family:var(--font-h);font-size:14px;font-weight:800">${_curItem.name}</div>
-        <div style="font-size:11px;color:var(--t2);margin-top:2px">Current Stock: <strong style="color:var(--text)">${stock} ${_curItem.unit||''}</strong> Â· ${_curItem.category||'General'}</div>
+        <div style="font-size:11px;color:var(--t2);margin-top:2px">Current Stock: <strong style="color:var(--text)">${stock} ${_curItem.unit||''}</strong> · ${_curItem.category||'General'}</div>
       </div>
     </div>`;
   setEntryType(type);
@@ -823,7 +834,7 @@ function setEntryType(type){
   bi.style.background=isIn?'rgba(16,185,129,.1)':'var(--surf2)';bi.style.borderColor=isIn?'rgba(16,185,129,.4)':'var(--bord)';bi.style.color=isIn?'var(--acc3)':'var(--t2)';
   bo.style.background=!isIn?'rgba(239,68,68,.1)':'var(--surf2)';bo.style.borderColor=!isIn?'rgba(239,68,68,.4)':'var(--bord)';bo.style.color=!isIn?'var(--acc2)':'var(--t2)';
   document.getElementById('entry-qty-lbl').textContent=isIn?'Quantity to Add':'Quantity to Remove';
-  document.getElementById('entry-confirm-btn').textContent=isIn?'ðŸ“¥ Confirm Stock IN':'ðŸ“¤ Confirm Stock OUT';
+  document.getElementById('entry-confirm-btn').textContent=isIn?'📥 Confirm Stock IN':'📤 Confirm Stock OUT';
   document.getElementById('entry-confirm-btn').style.background=isIn?'linear-gradient(135deg,var(--acc3),#0891B2)':'linear-gradient(135deg,var(--acc2),#DC2626)';
   updateEntryPreview();
 }
@@ -849,7 +860,7 @@ async function confirmStockEntry(){
   if(_entryType==='out'&&qty>cur){toast('Cannot remove more than current stock ('+cur+')','e');return}
 
   const btn=document.getElementById('entry-confirm-btn');
-  btn.disabled=true;btn.textContent='â³ Saving...';
+  btn.disabled=true;btn.textContent='⏳ Saving...';
 
   const newStock=_entryType==='in'?cur+qty:cur-qty;
   const move={id:'mv_'+Date.now(),productId:_curItem.id,productName:_curItem.name,type:_entryType,qty,prevStock:cur,newStock,reason:document.getElementById('entry-reason').value,note:document.getElementById('entry-note').value,date:document.getElementById('entry-date').value||todayISO(),ts:Date.now()};
@@ -870,15 +881,15 @@ async function confirmStockEntry(){
   await saveMovementToSupabase(move);
   closeModal('stock-entry-modal');
   applyFilter();
-  toast(`${_entryType==='in'?'ðŸ“¥ +'+qty+' added':'ðŸ“¤ âˆ’'+qty+' removed'} — ${_curItem.name} now: ${newStock} ${_curItem.unit||'units'}`,'s',4000);
+  toast(`${_entryType==='in'?'📥 +'+qty+' added':'📤 −'+qty+' removed'} — ${_curItem.name} now: ${newStock} ${_curItem.unit||'units'}`,'s',4000);
   btn.disabled=false;
 }
 
-// â”€â”€ Set Stock â”€â”€
+// ── Set Stock ──
 function openSetStock(id){
   _curItem=_products.find(p=>String(p.id)===String(id));if(!_curItem)return;
   document.getElementById('set-stock-item-info').innerHTML=`
-    <div style="font-family:var(--font-h);font-size:14px;font-weight:800">${_curItem.emoji||'ðŸ“¦'} ${_curItem.name}</div>
+    <div style="font-family:var(--font-h);font-size:14px;font-weight:800">${_curItem.emoji||'📦'} ${_curItem.name}</div>
     <div style="font-size:11px;color:var(--t2);margin-top:3px">Current Stock: <strong>${_curItem.stock_qty||0} ${_curItem.unit||''}</strong></div>`;
   document.getElementById('set-stock-qty').value=_curItem.stock_qty||0;
   openModal('set-stock-modal');
@@ -902,35 +913,35 @@ async function confirmSetStock(){
   await saveMovementToSupabase(move);
   closeModal('set-stock-modal');
   applyFilter();
-  toast('âœ… '+_curItem.name+' stock set to '+newStock+' '+(_curItem.unit||'units'),'s');
+  toast('✅ '+_curItem.name+' stock set to '+newStock+' '+(_curItem.unit||'units'),'s');
 }
 
-// â”€â”€ History â”€â”€
+// ── History ──
 function openHistory(id){
   const p=_products.find(x=>String(x.id)===String(id));if(!p)return;
   const moves=_moves.filter(m=>String(m.productId)===String(id)).slice(0,20);
   document.getElementById('hist-header').innerHTML=`
     <div style="display:flex;align-items:center;gap:11px">
-      <div style="font-size:28px">${p.emoji||'ðŸ“¦'}</div>
+      <div style="font-size:28px">${p.emoji||'📦'}</div>
       <div><div style="font-family:var(--font-h);font-size:15px;font-weight:800">${p.name}</div>
-        <div style="font-size:11px;color:var(--t2)">Current: <strong>${p.stock_qty||0} ${p.unit||''}</strong> Â· ${p.category||''}</div>
+        <div style="font-size:11px;color:var(--t2)">Current: <strong>${p.stock_qty||0} ${p.unit||''}</strong> · ${p.category||''}</div>
       </div>
     </div>`;
   document.getElementById('hist-moves').innerHTML=moves.length
     ?moves.map(m=>`<div class="move-item">
-        <div class="move-ic ${m.type==='in'||m.type==='set'?'in':'out'}">${m.type==='in'?'ðŸ“¥':m.type==='set'?'ðŸ”§':'ðŸ“¤'}</div>
+        <div class="move-ic ${m.type==='in'||m.type==='set'?'in':'out'}">${m.type==='in'?'📥':m.type==='set'?'🔧':'📤'}</div>
         <div class="move-desc">
           <div class="move-title">${m.reason||'Stock Update'}</div>
-          <div class="move-meta">ðŸ“… ${m.date}${m.note?' Â· '+m.note:''}</div>
+          <div class="move-meta">📅 ${m.date}${m.note?' · '+m.note:''}</div>
           <div class="move-meta">Before: ${m.prevStock} → After: ${m.newStock}</div>
         </div>
-        <div class="move-amt ${m.type==='in'?'in':'out'}">${m.type==='in'?'+':m.type==='set'?'→':'âˆ’'}${m.qty}</div>
+        <div class="move-amt ${m.type==='in'?'in':'out'}">${m.type==='in'?'+':m.type==='set'?'→':'−'}${m.qty}</div>
       </div>`).join('')
     :'<div style="text-align:center;padding:24px;color:var(--t2);font-size:12px">No stock movements recorded yet</div>';
   openModal('prod-history-modal');
 }
 
-// â”€â”€ Export â”€â”€
+// ── Export ──
 function exportStock(){
   if(!_products.length){toast('No products to export','i');return}
   const rows=['Product,Code,Category,Unit,Price,Cost Price,Stock Qty,Stock Value,Low Alert,Status'];
@@ -941,12 +952,12 @@ function exportStock(){
   });
   const blob=new Blob([rows.join('\n')],{type:'text/csv'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='stock_report_'+todayISO()+'.csv';a.click();
-  toast('ðŸ“¤ Stock exported!','s');
+  toast('📤 Stock exported!','s');
 }
 
-// â”€â”€ Init â”€â”€
+// ── Init ──
 async function init(){
-  if(_theme==='light'){document.documentElement.setAttribute('data-theme','light');document.getElementById('theme-btn').textContent='ðŸŒ™'}
+  if(_theme==='light'){document.documentElement.setAttribute('data-theme','light');document.getElementById('theme-btn').textContent='🌙'}
   const{data:{session}}=await _sb.auth.getSession();
   if(!session){window.location.href='index.html';return}
   const last=parseInt(localStorage.getItem('sbp_last_activity')||'0');
@@ -960,7 +971,8 @@ async function init(){
   buildCatChips();
   renderStock(_products);
 
-  if(isPro()&&_online&&_shopId){
+  /* v8.2 — Cloud-for-everyone: read products from cloud regardless of plan. */
+  if(_online&&_shopId){
     try{
       const{data}=await _sb.from('products').select('*').eq('shop_id',_shopId).order('name');
       if(data){
@@ -976,31 +988,31 @@ async function init(){
 
   // Low stock alert
   const lowCount=_products.filter(p=>{const s=parseFloat(p.stock_qty||0),l=parseFloat(p.low_stock_alert||10);return s<=l}).length;
-  if(lowCount>0)setTimeout(()=>toast(`âš ï¸ ${lowCount} product${lowCount>1?'s':''} at low/zero stock`,'i',5000),800);
+  if(lowCount>0)setTimeout(()=>toast(`⚠️ ${lowCount} product${lowCount>1?'s':''} at low/zero stock`,'i',5000),800);
 }
 init();
 
-/* â•â• Desktop Sidebar â•â• */
+/* ══ Desktop Sidebar ══ */
 (function(){
   if(window.innerWidth<1024||window.SBPSidebar)return;/* BATCH 1B-C/F-Scale: bail if lib is loaded */
   var page=(window.location.pathname.split('/').pop()||'dashboard.html');
   var nav=[
-    {ic:'ðŸ ',lb:'Dashboard',    url:'dashboard.html'},
-    {ic:'ðŸ§¾',lb:'New Bill',     url:'billing.html',    fab:true},
-    {ic:'ðŸ“‹',lb:'Bills',        url:'bills.html'},
-    {ic:'ðŸ‘¥',lb:'Customers',    url:'customers.html'},
-    {ic:'ðŸ“¦',lb:'Inventory',    url:'stock.html'},
-    {ic:'ðŸ“Š',lb:'Reports',      url:'reports.html'},
-    {ic:'ðŸ›’',lb:'POS Admin',    url:'pos-admin.html'},
-    {ic:'ðŸ’¬',lb:'WhatsApp',     url:'wa-center.html'},
-    {ic:'ðŸ“¢',lb:'Marketing',url:'marketing.html'},
-    {ic:'ðŸ’°',lb:'Cash Register',url:'cash-register.html'},
-    {ic:'ðŸšš',lb:'Suppliers',    url:'supplier.html'},
-    {ic:'ðŸ”„',lb:'Recurring',    url:'recurring.html'},
-    {ic:'ðŸ—‚ï¸',lb:'Bill Templates',url:'bill-templates.html'},
-    {ic:'ðŸ‘¥',lb:'Team & Users', url:'team.html'},
-    {ic:'ðŸš€',lb:'Plans & Pricing',url:'subscription.html'},
-    {ic:'âš™ï¸',lb:'Settings',     url:'settings.html'},
+    {ic:'🏠',lb:'Dashboard',    url:'dashboard.html'},
+    {ic:'🧾',lb:'New Bill',     url:'billing.html',    fab:true},
+    {ic:'📋',lb:'Bills',        url:'bills.html'},
+    {ic:'👥',lb:'Customers',    url:'customers.html'},
+    {ic:'📦',lb:'Inventory',    url:'stock.html'},
+    {ic:'📊',lb:'Reports',      url:'reports.html'},
+    {ic:'🛒',lb:'POS Admin',    url:'pos-admin.html'},
+    {ic:'💬',lb:'WhatsApp',     url:'wa-center.html'},
+    {ic:'📢',lb:'Marketing',url:'marketing.html'},
+    {ic:'💰',lb:'Cash Register',url:'cash-register.html'},
+    {ic:'🚚',lb:'Suppliers',    url:'supplier.html'},
+    {ic:'🔄',lb:'Recurring',    url:'recurring.html'},
+    {ic:'🗂️',lb:'Bill Templates',url:'bill-templates.html'},
+    {ic:'👥',lb:'Team & Users', url:'team.html'},
+    {ic:'🚀',lb:'Plans & Pricing',url:'subscription.html'},
+    {ic:'⚙️',lb:'Settings',     url:'settings.html'},
   ];
   var sb=document.createElement('div');
   sb.id='dsb';
@@ -1011,7 +1023,7 @@ init();
       return '<a class="'+cls+'" href="'+n.url+'"><span class="dsb-ic">'+n.ic+'</span><span>'+n.lb+'</span></a>';
     }).join('')
     +'</div>'
-    +'<div class="dsb-footer"><button class="dsb-item" id="dsb-logout-btn"><span class="dsb-ic">ðŸšª</span><span>Logout</span></button><div class="dsb-ver">ShopBill Pro v1.0</div></div>';
+    +'<div class="dsb-footer"><button class="dsb-item" id="dsb-logout-btn"><span class="dsb-ic">🚪</span><span>Logout</span></button><div class="dsb-ver">ShopBill Pro v1.0</div></div>';
   document.body.prepend(sb);
 })();
 
@@ -1024,7 +1036,7 @@ document.addEventListener('DOMContentLoaded', function(){
   });
 });
 
-/* â•â• Stock Management — Enhanced â•â• */
+/* ══ Stock Management — Enhanced ══ */
 
 /* Save stock movement to Supabase stock_movements table */
 async function saveMovementToSupabase(move) {
@@ -1048,9 +1060,9 @@ async function saveMovementToSupabase(move) {
 /* Bulk low-stock WhatsApp alert */
 function sendLowStockAlert() {
   const low = _products.filter(p => parseFloat(p.stock_qty||0) <= parseFloat(p.low_stock_alert||10));
-  if (!low.length) { toast('âœ… All products have sufficient stock', 's'); return; }
+  if (!low.length) { toast('✅ All products have sufficient stock', 's'); return; }
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
-  const lines = low.map(p => `â€¢ ${p.name}: ${p.stock_qty||0} ${p.unit||'units'} left`).join('\n');
+  const lines = low.map(p => `• ${p.name}: ${p.stock_qty||0} ${p.unit||'units'} left`).join('\n');
   const msg = encodeURIComponent(`*${shop.name || 'ShopBill Pro'} — Low Stock Alert*\n\n${lines}\n\n_Generated by ShopBill Pro_`);
   window.open('https://wa.me/?text=' + msg, '_blank');
 }
@@ -1063,10 +1075,10 @@ function showStockSummary() {
   const out    = _products.filter(p => parseFloat(p.stock_qty||0) <= 0).length;
   const value  = _products.reduce((s,p) => s + parseFloat(p.price||0)*parseFloat(p.stock_qty||0), 0);
   const cost   = _products.reduce((s,p) => s + parseFloat(p.cost_price||0)*parseFloat(p.stock_qty||0), 0);
-  toast(`ðŸ“¦ ${total} items Â· âœ… ${inStock} OK Â· âš ï¸ ${low} Low Â· â›” ${out} Out Â· Value: ₹${Math.round(value).toLocaleString('en-IN')}`, 'i', 6000);
+  toast(`📦 ${total} items · ✅ ${inStock} OK · ⚠️ ${low} Low · ⛔ ${out} Out · Value: ₹${Math.round(value).toLocaleString('en-IN')}`, 'i', 6000);
 }
 
-/* â•â• Stock Barcode Scanner (powered by scanner.js) â•â• */
+/* ══ Stock Barcode Scanner (powered by scanner.js) ══ */
 const _STOCK_SCAN_OPTS = {
   modalId:'stock-scanner-modal', videoId:'stock-scan-video',
   statusId:'stock-scan-status', manualInputId:'stock-scan-inp', torchBtnId:'stock-torch-btn'
@@ -1084,10 +1096,10 @@ function handleStockScanResult(code){
   closeStockScanner();
   const product = SBPScanner.matchProduct(_products, code);
   if(product){
-    toast('ðŸ“¦ Found: '+product.name,'i',2000);
+    toast('📦 Found: '+product.name,'i',2000);
     setTimeout(()=>openStockEntry(String(product.id),'in'),400);
   } else {
-    toast('âŒ No product found for: '+code,'e',4000);
+    toast('❌ No product found for: '+code,'e',4000);
     const si=document.getElementById('stock-search');
     if(si){si.value=code;filterStock(code);}
   }
@@ -1124,7 +1136,7 @@ async function refreshShopPlan() {
   } catch(e) {}
 }
 
-/* â•â• Staff Activity Tracking (Business Plan) â•â• */
+/* ══ Staff Activity Tracking (Business Plan) ══ */
 function logActivity(action, detail) {
   // BATCH 1B-E: normalize plan name + recognize beta as full Business
   const shop = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
@@ -1155,7 +1167,7 @@ SBPScanner.setHardwareScanCallback(function(code){
 
 </script>
 
-<!-- â•â• Stock Barcode Scanner â•â• -->
+<!-- ══ Stock Barcode Scanner ══ -->
 <div id="stock-scanner-modal" style="display:none;position:fixed;inset:0;z-index:9000;background:#000;flex-direction:column">
   <div style="flex:1;position:relative;overflow:hidden">
     <video id="stock-scan-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
@@ -1164,16 +1176,16 @@ SBPScanner.setHardwareScanCallback(function(code){
         <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#F5A623,transparent);animation:scanLine 1.8s ease-in-out infinite"></div>
       </div>
     </div>
-    <button onclick="closeStockScanner()" style="position:absolute;top:16px;right:16px;background:rgba(0,0,0,.65);border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:18px;cursor:pointer">âœ•</button>
-    <button id="stock-torch-btn" onclick="SBPScanner.toggleTorch()" style="display:none;position:absolute;top:16px;right:64px;background:rgba(0,0,0,.65);border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:18px;cursor:pointer;align-items:center;justify-content:center">ðŸ”¦</button>
+    <button onclick="closeStockScanner()" style="position:absolute;top:16px;right:16px;background:rgba(0,0,0,.65);border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:18px;cursor:pointer">✕</button>
+    <button id="stock-torch-btn" onclick="SBPScanner.toggleTorch()" style="display:none;position:absolute;top:16px;right:64px;background:rgba(0,0,0,.65);border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:18px;cursor:pointer;align-items:center;justify-content:center">🔦</button>
     <div style="position:absolute;bottom:10px;left:0;right:0;text-align:center;color:rgba(255,255,255,.75);font-size:12px">Scan product barcode to update stock</div>
   </div>
   <div style="padding:14px;background:var(--surf);display:flex;flex-direction:column;gap:10px">
-    <div id="stock-scan-status" style="font-family:'Outfit',sans-serif;font-size:14px;font-weight:700;color:#F5A623;text-align:center">ðŸ“· Camera starting...</div>
+    <div id="stock-scan-status" style="font-family:'Outfit',sans-serif;font-size:14px;font-weight:700;color:#F5A623;text-align:center">📷 Camera starting...</div>
     <input id="stock-scan-inp" type="text" placeholder="Or type barcode / product code..." style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #2A2A3A;background:#1C1C28;color:#F0EFF8;font-size:16px;text-align:center;outline:none" onkeydown="if(event.key==='Enter')handleStockScan(this.value)">
     <div style="display:flex;gap:8px">
-      <button onclick="handleStockScan(document.getElementById('stock-scan-inp').value)" style="flex:1;padding:12px;border-radius:12px;background:#F5A623;color:#fff;border:none;font-weight:700;font-size:13px;cursor:pointer">ðŸ” Find Product</button>
-      <button onclick="closeStockScanner()" style="flex:1;padding:12px;border-radius:12px;background:#252534;color:#8A8AA8;border:1px solid #2A2A3A;font-weight:700;font-size:13px;cursor:pointer">âœ• Close</button>
+      <button onclick="handleStockScan(document.getElementById('stock-scan-inp').value)" style="flex:1;padding:12px;border-radius:12px;background:#F5A623;color:#fff;border:none;font-weight:700;font-size:13px;cursor:pointer">🔍 Find Product</button>
+      <button onclick="closeStockScanner()" style="flex:1;padding:12px;border-radius:12px;background:#252534;color:#8A8AA8;border:1px solid #2A2A3A;font-weight:700;font-size:13px;cursor:pointer">✕ Close</button>
     </div>
   </div>
 </div>
@@ -1220,4 +1232,3 @@ SBPScanner.setHardwareScanCallback(function(code){
 <script src="lib/beta-banner.js"></script>
 </body>
 </html>
-
