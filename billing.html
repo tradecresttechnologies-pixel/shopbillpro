@@ -1687,7 +1687,7 @@ function previewAndSave(){
   openModal('bill-preview-modal');
 }
 
-async window._sbpCashMeta = { tendered: 0, change: 0 };
+window._sbpCashMeta = { tendered: 0, change: 0 };
 
 function sbpUpdateCashCalc(totalAmt, tenderedVal, outId){
   const tot = Math.max(0, parseFloat(totalAmt || 0) || 0);
@@ -1742,7 +1742,7 @@ function sbpReadCashMeta(inputId, totalAmt){
   return { tendered: Number(ten.toFixed(2)), change: chg };
 }
 
-function sbpPopulateFolioSelect(selectId){
+async function sbpPopulateFolioSelect(selectId){
   const sel = document.getElementById(selectId);
   if (!sel) return;
   sel.innerHTML = '<option value="">Loading in-house guests...</option>';
@@ -1859,7 +1859,9 @@ async function confirmSettle(){
     const billData={
       shop_id:_shopId,invoice_no:b.invno,invoice_date:b.invdate,due_date:b.duedate||null,
       customer_name:b.nm,customer_wa:b.wa,customer_gstin:b.custGSTIN||b.gst||'',
-      payment_mode:_payMethod,status,\n      cash_tendered:_payMethod==='Cash'?sbpReadCashMeta('bm-cash-paid',b.grand).tendered:null,\n      change_returned:_payMethod==='Cash'?sbpReadCashMeta('bm-cash-paid',b.grand).change:null,
+      payment_mode:_payMethod,status,
+      cash_tendered:_payMethod==='Cash'?sbpReadCashMeta('bm-cash-paid',b.grand).tendered:null,
+      change_returned:_payMethod==='Cash'?sbpReadCashMeta('bm-cash-paid',b.grand).change:null,
       subtotal:b.sub,gst_amount:b.gstAmt,discount:b.discAmt,
       grand_total:b.grand,paid_amount:paid,balance_due:balance,
       is_gst_invoice:b.isGSTInvoice||false,
@@ -2025,7 +2027,8 @@ async function confirmSettle(){
       const cached=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
       cached.unshift({...savedBill,bill_items:b.items});
       localStorage.setItem('sbp_bills',JSON.stringify(cached));
-      toast('✅ Bill saved!','s');\n      if(_payMethod==='Folio'){const fRes=await sbpPostBillToSelectedFolio('bm-folio-select',{title:b.invno||'Outlet Bill',invoiceNo:b.invno,billId:savedBill?.id||null,subtotal:b.sub,taxAmount:b.gstAmt,amount:b.grand,category:'food'});if(fRes?.ok){toast('🏨 Posted ₹'+Number(b.grand||0).toFixed(2)+' to room folio','s');}else{toast('⚠️ Bill saved, folio post failed: '+(fRes?.error||'unknown'),'e');}}
+      toast('✅ Bill saved!','s');
+      if(_payMethod==='Folio'){const fRes=await sbpPostBillToSelectedFolio('bm-folio-select',{title:b.invno||'Outlet Bill',invoiceNo:b.invno,billId:savedBill?.id||null,subtotal:b.sub,taxAmount:b.gstAmt,amount:b.grand,category:'food'});if(fRes?.ok){toast('🏨 Posted ₹'+Number(b.grand||0).toFixed(2)+' to room folio','s');}else{toast('⚠️ Bill saved, folio post failed: '+(fRes?.error||'unknown'),'e');}}
       // Loyalty hook (009_loyalty)
       if(typeof _loyaltyHookAfterBillSave === 'function') _loyaltyHookAfterBillSave(savedBill);
       // Free restaurant table if this was a table-linked bill
@@ -3252,7 +3255,8 @@ async function confirmPOSCheckout(){
     return{nm:item.name,q:cart[id],r:item.price,rate:item.gst_rate||0,disc:0,lineAmt,lineNet:lineAmt,lineGST,tot:(lineAmt+lineGST).toFixed(2),productId:item.id,hsn:item.hsn_code||''};
   }).filter(Boolean);
 
-  if(_pcoPayMethod==='Folio' && !document.getElementById('pco-folio-select')?.value){toast('Select a checked-in room folio first','e');return;}\n  const isEditMode=!!window._editBillId;
+  if(_pcoPayMethod==='Folio' && !document.getElementById('pco-folio-select')?.value){toast('Select a checked-in room folio first','e');return;}
+  const isEditMode=!!window._editBillId;
   const editBillId=window._editBillId||null;
 
   const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
@@ -3278,7 +3282,9 @@ async function confirmPOSCheckout(){
     const billData={
       shop_id:_shopId,invoice_no:invNo,invoice_date:todayISO(),
       customer_name:custName,customer_wa:custWA,
-      payment_mode:_pcoPayMethod,status:_pcoPayMethod==='Folio'?'Room Folio':status,\n      cash_tendered:_pcoPayMethod==='Cash'?sbpReadCashMeta('pco-cash-paid',grand).tendered:null,\n      change_returned:_pcoPayMethod==='Cash'?sbpReadCashMeta('pco-cash-paid',grand).change:null,
+      payment_mode:_pcoPayMethod,status:_pcoPayMethod==='Folio'?'Room Folio':status,
+      cash_tendered:_pcoPayMethod==='Cash'?sbpReadCashMeta('pco-cash-paid',grand).tendered:null,
+      change_returned:_pcoPayMethod==='Cash'?sbpReadCashMeta('pco-cash-paid',grand).change:null,
       subtotal:sub,gst_amount:gstTotal,discount:billDisc,
       grand_total:grand,paid_amount:paid,balance_due:balance,
       bill_mode:'pos',
