@@ -1407,12 +1407,35 @@ async function init() {
     if (_online) {
       _sb.from('shops').select('*').eq('owner_id', _user.id).limit(1).then(({data:shops})=>{
         if(shops?.length){
-          _shop=shops[0];_shopId=shops[0].id;
-          localStorage.setItem('sbp_shop',JSON.stringify(shops[0]));
-          localStorage.setItem('sbp_shop_id',shops[0].id);
-          // Refresh dashboard if plan changed
-          if(_shop.plan!==JSON.parse(localStorage.getItem('sbp_shop')||'{}').plan)loadDashboard();
+        const prevUid = localStorage.getItem('sbp_auth_uid');
+        if(prevUid && prevUid !== _user.id){
+          Object.keys(localStorage).filter(k=>k.startsWith('sbp_')).forEach(k=>localStorage.removeItem(k));
         }
+        localStorage.setItem('sbp_auth_uid', _user.id);
+        localStorage.setItem('sbp_last_activity', Date.now().toString());
+        _shop=shops[0];_shopId=shops[0].id;
+        localStorage.setItem('sbp_shop',JSON.stringify(shops[0]));
+        localStorage.setItem('sbp_shop_id',shops[0].id);
+        loadDashboard();
+      } else {
+        const meta = _user.user_metadata || {};
+        const ownerName = meta.full_name || meta.name || (_user.email || 'Owner').split('@')[0];
+        const shopName = ownerName + "'s Shop";
+        const chosenType = localStorage.getItem('sbp_google_shop_type') || meta.shop_type || 'general_retail';
+        localStorage.removeItem('sbp_google_shop_type');
+        _sb.rpc('sbp_ensure_shop', {
+          p_shop_name: shopName, p_owner_name: ownerName, p_phone: '', p_shop_type: chosenType
+        }).then(({data:es})=>{
+          if(es && es.ok && es.shop){
+            localStorage.setItem('sbp_auth_uid', _user.id);
+            localStorage.setItem('sbp_last_activity', Date.now().toString());
+            _shop=es.shop;_shopId=es.shop.id;
+            localStorage.setItem('sbp_shop',JSON.stringify(es.shop));
+            localStorage.setItem('sbp_shop_id',es.shop.id);
+            window.location.reload();
+          }
+        });
+      }
       }).catch(()=>{});
     }
   } catch(e) { /* offline — continue with cached data */ }
@@ -1824,4 +1847,5 @@ function renderBizAlerts() {
 </script>
 </body>
 </html>
+
 
