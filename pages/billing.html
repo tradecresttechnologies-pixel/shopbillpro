@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script>
@@ -557,6 +557,12 @@ html,body{height:100%;overflow:hidden}
         <div class="pm-card" onclick="selPayMethod('Bank',this)"><span class="pm-ic">🏦</span><span class="pm-nm">Bank</span></div>
         <div class="pm-card" onclick="selPayMethod('Cheque',this)"><span class="pm-ic">📑</span><span class="pm-nm">Cheque</span></div>
         <div class="pm-card" onclick="selPayMethod('Credit',this)"><span class="pm-ic">📒</span><span class="pm-nm">Credit</span></div>
+        <div class="pm-card" id="bm-folio-card" onclick="selPayMethod('Folio',this)"><span class="pm-ic">🏨</span><span class="pm-nm">Room Folio</span></div>
+      </div>
+      <div id="bm-folio-wrap" style="display:none;margin-bottom:10px">
+        <div class="ff" style="margin:0"><label>Checked-In Room / Guest</label>
+          <select id="bm-folio-select"><option value="">Loading in-house guests...</option></select>
+        </div>
       </div>
       <div style="display:flex;gap:7px;margin-bottom:10px">
         <div id="bm-full-btn" onclick="setPartial('full')" style="flex:1;padding:9px;border-radius:var(--rs);border:1.5px solid var(--acc);background:rgba(245,166,35,.1);text-align:center;font-size:12px;font-weight:700;color:var(--acc);cursor:pointer">✅ Full Amount</div>
@@ -658,6 +664,12 @@ html,body{height:100%;overflow:hidden}
       <div class="pm-card" onclick="selPCOPay('Bank',this)"><span class="pm-ic">🏦</span><span class="pm-nm">Bank</span></div>
       <div class="pm-card" onclick="selPCOPay('Cheque',this)"><span class="pm-ic">📑</span><span class="pm-nm">Cheque</span></div>
       <div class="pm-card" onclick="selPCOPay('Credit',this)"><span class="pm-ic">📒</span><span class="pm-nm">Credit</span></div>
+        <div class="pm-card" id="pco-folio-card" onclick="selPCOPay('Folio',this)"><span class="pm-ic">🏨</span><span class="pm-nm">Room Folio</span></div>
+      </div>
+      <div id="pco-folio-wrap" style="display:none;margin-bottom:10px">
+        <div class="ff" style="margin:0"><label>Checked-In Room / Guest</label>
+          <select id="pco-folio-select"><option value="">Loading in-house guests...</option></select>
+        </div>
     </div>
 
     <!-- Send options -->
@@ -1435,8 +1447,8 @@ async function confirmSettle(){
     if(partAmt>b.grand){toast('Amount cannot exceed grand total','e');return}
   }
 
-  const status=_payMethod==='Credit'?'Credit':_settleType==='full'?'Paid':'Partial';
-  const paid=_payMethod==='Credit'?0:partAmt;
+  const status=_payMethod==='Folio'?'Room Folio':_payMethod==='Credit'?'Credit':_settleType==='full'?'Paid':'Partial';
+  const paid=(_payMethod==='Credit'||_payMethod==='Folio')?0:partAmt;
   const balance=Math.max(0,b.grand-paid);
 
   const btn=document.getElementById('confirm-settle-btn');
@@ -1620,6 +1632,22 @@ async function confirmSettle(){
       try { await sbpAutoSaveCustomer(b.nm, b.wa||'', b.custGSTIN||b.gst||''); } catch(e) {}
     }
 
+    if (_payMethod === 'Folio') {
+      const fRes = await pbPostBillToSelectedFolio('bm-folio-select', {
+        title: b.invno || 'Outlet Bill',
+        invoiceNo: b.invno,
+        billId: savedBill?.id || null,
+        subtotal: b.sub,
+        taxAmount: b.gstAmt,
+        amount: b.grand,
+        category: 'food'
+      });
+      if (fRes?.ok) {
+        toast('🏨 Posted ₹' + Number(b.grand || 0).toFixed(2) + ' to room folio', 's');
+      } else {
+        toast('⚠️ Bill saved, folio post failed: ' + (fRes?.error || 'unknown'), 'e');
+      }
+    }
     closeModal('bill-preview-modal');
 
     // Auto-send WhatsApp if user enabled the preference
@@ -2391,6 +2419,13 @@ function pcoCalcTotal(){
   const count=Object.values(cart).reduce((a,b)=>a+b,0);
   document.getElementById('pco-grand-big').textContent='₹'+grand.toLocaleString('en-IN');
   document.getElementById('pco-items-count').textContent=count+' item'+(count!==1?'s':'')+' · GST ₹'+gstTotal.toFixed(0);
+  if (_pcoPayMethod === 'Folio') {
+    const pSel = document.getElementById('pco-folio-select');
+    if (!pSel || !pSel.value) {
+      toast('Please select a checked-in room folio', 'e');
+      return;
+    }
+  }
   const btn=document.getElementById('pco-confirm-btn');
   if(btn)btn.textContent='✅ Confirm — '+_pcoPayMethod+' · ₹'+grand.toLocaleString('en-IN');
   return{sub,gstTotal,billDisc,grand};
@@ -2449,10 +2484,17 @@ async function confirmPOSCheckout(){
     const counter=shop.invoice_counter||1;
     invNo=prefix+'-'+String(counter).padStart(4,'0');
   }
-  const status=_pcoPayMethod==='Credit'?'Credit':'Paid';
-  const paid=_pcoPayMethod==='Credit'?0:grand;
+  const status=_pcoPayMethod==='Folio'?'Room Folio':_pcoPayMethod==='Credit'?'Credit':'Paid';
+  const paid=(_pcoPayMethod==='Credit'||_pcoPayMethod==='Folio')?0:grand;
   const balance=Math.max(0,grand-paid);
 
+  if (_pcoPayMethod === 'Folio') {
+    const pSel = document.getElementById('pco-folio-select');
+    if (!pSel || !pSel.value) {
+      toast('Please select a checked-in room folio', 'e');
+      return;
+    }
+  }
   const btn=document.getElementById('pco-confirm-btn');
   btn.disabled=true;btn.textContent='⏳ Saving...';
 
@@ -2560,6 +2602,22 @@ async function confirmPOSCheckout(){
       try { await sbpAutoSaveCustomer(custName, custWA, ''); } catch(e) {}
     }
 
+    if (_pcoPayMethod === 'Folio') {
+      const fRes = await pbPostBillToSelectedFolio('pco-folio-select', {
+        title: invNo || 'POS Bill',
+        invoiceNo: invNo,
+        billId: savedBill?.id || null,
+        subtotal: sub,
+        taxAmount: gstTotal,
+        amount: grand,
+        category: 'food'
+      });
+      if (fRes?.ok) {
+        toast('🏨 Posted ₹' + Number(grand || 0).toFixed(2) + ' to room folio', 's');
+      } else {
+        toast('⚠️ Bill saved, folio post failed: ' + (fRes?.error || 'unknown'), 'e');
+      }
+    }
     closeModal('pos-checkout-modal');
     cart={};renderCart();renderPOS();
     toast('✅ '+(_pcoPayMethod==='Credit'?'Added to ledger':'PAID — ')+invNo,'s');
@@ -3558,6 +3616,8 @@ function showCollectPayment(billId) {
   openPaymentModal(bill);
 }
 </script>
+<script src="lib/hospitality.js"></script>
 <script src="lib/beta-banner.js"></script>
 </body>
 </html>
+
