@@ -1084,7 +1084,7 @@ html,body{height:100%;width:100%;margin:0;padding:0;overflow:hidden;background:v
   font-family:var(--font-h);letter-spacing:-1.5px;line-height:1;
 }
 .bw-pay-methods{
-  display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;
+  display:grid;grid-template-columns:repeat(5, 1fr);gap:8px;
 }
 .bw-pay-method{
   padding:13px 6px;border-radius:10px;
@@ -3931,6 +3931,45 @@ function recomputeBillTotal(){
 // ─────────────────────────────────────────────────────────────────
 // STEP 3: Payment
 // ─────────────────────────────────────────────────────────────────
+async function roPopulateFolioSelect(){
+  const sel = document.getElementById('ro-folio-select');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">Loading in-house guests...</option>';
+  const shopObj = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+  const hotelShopId = shopObj.parent_shop_id || shopObj.hotel_shop_id || window._shopId;
+  if (!window.SBPHotel?.folio?.listInHouse) {
+    sel.innerHTML = '<option value="">Folio module unavailable</option>';
+    return;
+  }
+  const res = await window.SBPHotel.folio.listInHouse(hotelShopId);
+  const list = res?.bookings || [];
+  if (!list.length) {
+    sel.innerHTML = '<option value="">No checked-in guests found</option>';
+    return;
+  }
+  sel.innerHTML = '<option value="">-- Select Checked-In Room --</option>' + list.map(b => {
+    const rm = b.room_number || b.room?.room_number || 'Room';
+    const gn = b.guest_name || b.customer_name || 'Guest';
+    const id = b.id || b.booking_id;
+    return `<option value="${id}" data-hotel-id="${hotelShopId}">Room ${rm} — ${gn}</option>`;
+  }).join('');
+}
+
+function roSetCashDenom(val){
+  const amtEl = document.getElementById('bw-pay-amt');
+  if(!amtEl) return;
+  amtEl.value = Number(val || 0).toFixed(2);
+  onPayAmtInput();
+}
+
+function roFocusCustomCash(){
+  const amtEl = document.getElementById('bw-pay-amt');
+  if(!amtEl) return;
+  amtEl.value = '';
+  amtEl.focus();
+  onPayAmtInput();
+}
+
 async function roPopulateFolioSelect(){
   const sel = document.getElementById('ro-folio-select');
   if (!sel) return;
