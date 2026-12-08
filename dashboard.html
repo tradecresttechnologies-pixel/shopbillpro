@@ -1405,17 +1405,17 @@ async function init() {
 
     // Sync fresh shop data in background (non-blocking)
     if (_online) {
-      _sb.from('shops').select('*').eq('owner_id', _user.id).limit(1).then(({data:shops})=>{
-        if(shops?.length){
+      _sb.from('shops').select('*').eq('owner_id', _user.id).then(({data:shops})=>{
+        if(shops?.length){ const savedId = localStorage.getItem('sbp_shop_id'); const activeShop = shops.find(s => s.id === savedId) || shops[0]; localStorage.setItem('sbp_outlets', JSON.stringify(shops));
         const prevUid = localStorage.getItem('sbp_auth_uid');
         if(prevUid && prevUid !== _user.id){
           Object.keys(localStorage).filter(k=>k.startsWith('sbp_')).forEach(k=>localStorage.removeItem(k));
         }
         localStorage.setItem('sbp_auth_uid', _user.id);
         localStorage.setItem('sbp_last_activity', Date.now().toString());
-        _shop=shops[0];_shopId=shops[0].id;
-        localStorage.setItem('sbp_shop',JSON.stringify(shops[0]));
-        localStorage.setItem('sbp_shop_id',shops[0].id);
+        _shop=activeShop;_shopId=activeShop.id;
+        localStorage.setItem('sbp_shop',JSON.stringify(activeShop));
+        localStorage.setItem('sbp_shop_id',activeShop.id);
         loadDashboard();
       } else {
         const meta = _user.user_metadata || {};
@@ -1847,5 +1847,6 @@ function renderBizAlerts() {
 </script>
 </body>
 </html>
+
 
 
