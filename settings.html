@@ -2803,6 +2803,38 @@ if (document.readyState === 'loading') {
   }
 })();
 </script>
+<script>
+(async function loadOwnerIdBadge() {
+  function renderBadge(uid, outlets) {
+    const poi = document.getElementById('prof-owner-id');
+    if (poi && uid) poi.textContent = uid;
+    const poc = document.getElementById('prof-outlet-count');
+    if (poc && Array.isArray(outlets) && outlets.length > 0) {
+      poc.textContent = outlets.length > 1 ? (outlets.length + ' Linked Outlets') : '1 Outlet';
+    }
+  }
+
+  try {
+    const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
+    const outlets = JSON.parse(localStorage.getItem('sbp_outlets') || '[]');
+    let uid = shop.owner_id || localStorage.getItem('sbp_auth_uid') || '';
+    if (uid) renderBadge(uid, outlets);
+
+    if (window._sb && window._sb.auth) {
+      const { data } = await window._sb.auth.getUser();
+      if (data && data.user && data.user.id) {
+        uid = data.user.id;
+        localStorage.setItem('sbp_auth_uid', uid);
+        const { data: res } = await window._sb.rpc('sbp_list_my_outlets');
+        const list = (res && res.ok && Array.isArray(res.outlets)) ? res.outlets : outlets;
+        if (list.length > 0) localStorage.setItem('sbp_outlets', JSON.stringify(list));
+        renderBadge(uid, list);
+      }
+    }
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>
+
 
