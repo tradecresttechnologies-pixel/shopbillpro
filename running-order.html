@@ -3957,50 +3957,10 @@ async function roPopulateFolioSelect(){
   const activeShopId = (typeof _shopId !== 'undefined' && _shopId)
     ? _shopId
     : (localStorage.getItem('sbp_shop_id') || shopObj.id || '');
-  const candidateIds = Array.from(new Set([
-    shopObj.parent_shop_id,
-    shopObj.hotel_shop_id,
-    activeShopId,
-    window._shopId
-  ].filter(Boolean)));
+  const seedShopId = shopObj.parent_business_id || shopObj.parent_shop_id || shopObj.hotel_shop_id || activeShopId || window._shopId || '';
 
-  let matchedShopId = candidateIds[0] || '';
-  let list = [];
-
-  for (const sid of candidateIds) {
-    const res = await window.SBPHotel.folio.listInHouse(sid);
-    const rows = Array.isArray(res?.bookings) ? res.bookings : (Array.isArray(res?.data) ? res.data : []);
-    if (rows.length) {
-      list = rows;
-      matchedShopId = sid;
-      break;
-    }
-  }
-
-  // Fallback: check other shops owned by the signed-in user if hotel is a separate shop
-  if (!list.length && window._sb) {
-    try {
-      const { data: { user } } = await window._sb.auth.getUser();
-      if (user?.id) {
-        const { data: userShops } = await window._sb
-          .from('shops')
-          .select('id')
-          .eq('owner_id', user.id);
-        for (const sh of (userShops || [])) {
-          if (!sh?.id || candidateIds.includes(sh.id)) continue;
-          const res = await window.SBPHotel.folio.listInHouse(sh.id);
-          const rows = Array.isArray(res?.bookings) ? res.bookings : (Array.isArray(res?.data) ? res.data : []);
-          if (rows.length) {
-            list = rows;
-            matchedShopId = sh.id;
-            break;
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('[roPopulateFolioSelect shop fallback]', e);
-    }
-  }
+  const res = await window.SBPHotel.folio.listInHouse(seedShopId);
+  const list = Array.isArray(res?.bookings) ? res.bookings : (Array.isArray(res?.data) ? res.data : []);
 
   if (!list.length) {
     sel.innerHTML = '<option value="">No checked-in guests found</option>';
@@ -4011,7 +3971,7 @@ async function roPopulateFolioSelect(){
     const rm = b.room_number || b.room?.room_number || 'Room';
     const gn = b.guest_name || b.customer_name || 'Guest';
     const id = b.id || b.booking_id;
-    const sid = b.shop_id || matchedShopId;
+    const sid = b._hotel_shop_id || b.shop_id || seedShopId;
     return `<option value="${id}" data-hotel-id="${sid}">Room ${rm} — ${gn}</option>`;
   }).join('');
 }
@@ -4508,7 +4468,7 @@ async function confirmAndSaveBill(){
       folioBookingId = folioSel?.value || '';
       const selOpt = folioSel?.options?.[folioSel.selectedIndex];
       const shopObj = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
-      folioHotelShopId = selOpt?.dataset?.hotelId || shopObj.parent_shop_id || shopObj.hotel_shop_id || ((typeof _shopId !== 'undefined' && _shopId) ? _shopId : (localStorage.getItem('sbp_shop_id') || ''));
+      folioHotelShopId = selOpt?.dataset?.hotelId || shopObj.parent_business_id || shopObj.parent_shop_id || shopObj.hotel_shop_id || ((typeof _shopId !== 'undefined' && _shopId) ? _shopId : (localStorage.getItem('sbp_shop_id') || ''));
       if (!folioBookingId) {
         throw new Error('Please select a checked-in room / guest for Room Folio settlement.');
       }
@@ -5912,6 +5872,8 @@ if(document.readyState === 'loading'){
 </script>
 </body>
 </html>
+
+
 
 
 
