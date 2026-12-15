@@ -674,7 +674,7 @@ html[lang="hi"] .lang-en{display:none!important}
         <div class="pay-list" id="pay-list">
           <div class="pay-empty"><div class="sk" style="height:14px;width:60%;margin:0 auto"></div></div>
         </div>
-        <button class="btn-record-pay" onclick="openRecordPaymentModal()">＋ <span class="lang-en">Record Payment</span><span class="lang-hi">भुगतान दर्ज करें</span></button>
+        <button class="btn-record-pay" id="btn-record-pay" onclick="openRecordPaymentModal()">＋ <span class="lang-en">Record Payment</span><span class="lang-hi">भुगतान दर्ज करें</span></button>
       </div>
     </div>
   </div>
@@ -1223,7 +1223,7 @@ function renderActionBar(){
 function renderQuickAdd(){
   const grid = $('#qa-grid');
   // BATCH 022C — locked once bill is generated; refunds/corrections via payments only
-  if(_isLocked()){
+  if(_isLocked()){ const _rp=document.getElementById('btn-record-pay'); if(_rp)_rp.style.display='none'; const _sp=document.getElementById('sa-pay-btn'); if(_sp)_sp.style.display='none'; const _sc=document.getElementById('sa-checkout-btn'); if(_sc)_sc.style.display='none';
     grid.innerHTML = `<div class="qa-empty" style="color:var(--t3);font-style:normal">🔒 Folio finalized — line items are locked. Record refund payments below if needed.</div>`;
     return;
   }
@@ -1500,7 +1500,7 @@ async function saveCatalogEdit(catalogId, alsoAddToFolio){
 // Payment actions
 // ════════════════════════════════════════════════════════════════════
 function openRecordPaymentModal(){
-  if(_isLocked()){ toast('Folio is finalized and locked', 'w'); return; }
+  if(_isLocked()){ const _rp=document.getElementById('btn-record-pay'); if(_rp)_rp.style.display='none'; const _sp=document.getElementById('sa-pay-btn'); if(_sp)_sp.style.display='none'; const _sc=document.getElementById('sa-checkout-btn'); if(_sc)_sc.style.display='none'; toast('Folio is finalized and locked', 'w'); return; }
   if(!_folio) return;
   const t = _folio.totals || {};
   $('#pay-modal-sub').textContent = `Balance due: ${fmtINR2(t.balance_due)} of ${fmtINR2(t.grand_total)}`;
@@ -1569,7 +1569,7 @@ function setPayQuick(kind){
 }
 
 async function savePayment(){
-  if(_isLocked()){ toast('Folio is finalized and locked', 'w'); return; }
+  if(_isLocked()){ const _rp=document.getElementById('btn-record-pay'); if(_rp)_rp.style.display='none'; const _sp=document.getElementById('sa-pay-btn'); if(_sp)_sp.style.display='none'; const _sc=document.getElementById('sa-checkout-btn'); if(_sc)_sc.style.display='none'; toast('Folio is finalized and locked', 'w'); return; }
   if(_busy) return;
   const amt  = parseFloat($('#pay-amt').value||0) || 0;
   const ref  = $('#pay-ref').value.trim();
@@ -1599,7 +1599,7 @@ async function savePayment(){
 }
 
 async function voidPayment(id){
-  if(_isLocked()){ toast('Cannot void payments on a finalized folio', 'e'); return; }
+  if(_isLocked()){ const _rp=document.getElementById('btn-record-pay'); if(_rp)_rp.style.display='none'; const _sp=document.getElementById('sa-pay-btn'); if(_sp)_sp.style.display='none'; const _sc=document.getElementById('sa-checkout-btn'); if(_sc)_sc.style.display='none'; toast('Cannot void payments on a finalized folio', 'e'); return; }
   if(_busy) return;
   if(!confirm('Void this payment?\n\nThe folio balance will increase. If a manager PIN is required for high-risk actions, you will be prompted to authorize.')) return;
   _busy = true;
@@ -1911,7 +1911,8 @@ function renderPicker(){
   grid.innerHTML = rows.map(b => {
     // BATCH 022C 030e — use live totals from the RPC (consistent with folio + bill).
     // Fall back to legacy fields only if the RPC didn't return them (older deploy).
-    const grand   = parseFloat(b.live_grand_total ?? b.grand_total ?? 0);
+    const _roomFallback = (parseFloat(b.room_rate ?? b.nightly_rate ?? b.rate_per_night ?? 0) || 0) * (parseInt(b.num_nights ?? 1, 10) || 1) + (parseFloat(b.extras_total ?? 0) || 0);
+    const grand   = parseFloat(b.live_grand_total ?? b.grand_total ?? b.folio_total ?? b.total_amount ?? _roomFallback) || 0;
     const paid    = parseFloat(b.live_paid_amount ?? b.advance_amount ?? 0);
     const balance = parseFloat(b.live_balance_due ?? Math.max(0, grand - paid));
     const isClear = balance < 0.005;
@@ -2008,4 +2009,5 @@ init();
 </script>
 </body>
 </html>
+
 

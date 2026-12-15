@@ -4480,13 +4480,13 @@ async function confirmAndSaveBill(){
     if (_bwPayMethod === 'Folio' && folioBookingId && window.SBPHotel?.folio?.postOutletBill) {
       const shopObj = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
       const folioRes = await window.SBPHotel.folio.postOutletBill(folioHotelShopId, folioBookingId, {
-        title: 'Running Order Bill',
+        title: '',
         category: 'food',
         amount: (Number(_bwTotals.grand) > 0 ? Number(_bwTotals.grand) : ((Number(_bwTotals.subtotal)||0) + (Number(_bwTotals.gst)||0))),
         subtotal: _bwTotals.subtotal,
         taxAmount: _bwTotals.gst,
         outletId: _shopId,
-        outletName: shopObj.name || shopObj.shop_name || 'Running Order',
+        outletName: shopObj.name || shopObj.shop_name || '',
         invoiceNo: invNo,
         billId: bill.id,
         notes: 'Table ' + String(_tableNum || '') + ' (' + invNo + ')'
@@ -5872,6 +5872,8 @@ if(document.readyState === 'loading'){
 </script>
 </body>
 </html>
+
+
 
 
 
