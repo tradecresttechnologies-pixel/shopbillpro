@@ -937,23 +937,38 @@ async function renderDetail(){
     const { data: gData, error: gErr } = await _sb.rpc('sbp_booking_guests_list', { p_shop_id: _shopId, p_booking_id: b.id });
     if (!gErr && gData && gData.ok && Array.isArray(gData.guests)) roomGuests = gData.guests;
   } catch (e) {}
+  window._currentRoomGuests = roomGuests;
+  window._editingGuestId = null;
+  const canEditGuests = (b.status !== 'checked_out' && b.status !== 'cancelled');
   const guestsHtml = roomGuests.length
-    ? roomGuests.map(g => {
+    ? roomGuests.map((g, idx) => {
         const idTxt = g.is_foreign
-          ? `Passport: ${escHtml(g.passport_number || 'Missing')} (${escHtml(g.guest_country || 'Country?')})`
+          ? `Passport: ${escHtml(g.passport_number || 'Missing')} (${escHtml(g.guest_country || 'Country?')})${g.visa_number ? ' ? Visa: ' + escHtml(g.visa_number) : ''}`
           : (g.id_proof_number ? `${escHtml(g.id_proof_type || 'ID')}: ${escHtml(g.id_proof_number)}` : 'ID not recorded');
         const badge = g.is_primary
-          ? `<span style="font-size:9px;padding:1px 6px;border-radius:5px;background:rgba(59,130,246,.16);color:#60A5FA;font-weight:700;margin-left:6px">PRIMARY</span>`
-          : `<span style="font-size:9px;padding:1px 6px;border-radius:5px;background:rgba(16,185,129,.15);color:#34D399;font-weight:700;margin-left:6px">${escHtml((g.guest_type||'adult').toUpperCase())}</span>`;
-        const rmBtn = (!g.is_primary && b.status !== 'checked_out' && b.status !== 'cancelled')
-          ? `<button type="button" class="x-rm" onclick="event.stopPropagation();removeRoomGuest('${g.id}')" title="Remove guest">?</button>`
+          ? `<span style="font-size:9px;padding:1px 6px;border-radius:5px;background:rgba(59,130,246,.16);color:#3B82F6;font-weight:700;margin-left:6px">PRIMARY</span>`
+          : `<span style="font-size:9px;padding:1px 6px;border-radius:5px;background:rgba(16,185,129,.15);color:#10B981;font-weight:700;margin-left:6px">${escHtml((g.guest_type||'adult').toUpperCase())}</span>`;
+        const forBadge = g.is_foreign
+          ? `<span style="font-size:9px;padding:1px 6px;border-radius:5px;background:rgba(245,158,11,.16);color:#D97706;font-weight:700;margin-left:5px">FOREIGN</span>`
           : '';
-        return `<div class="extra-item" style="align-items:flex-start"><div class="x-name"><div><strong>${escHtml(g.full_name)}</strong>${badge}</div><div style="font-size:10px;color:var(--t2);margin-top:2px">${idTxt}${g.phone ? ' ? ' + escHtml(g.phone) : ''}</div></div>${rmBtn}</div>`;
+        const editBtn = canEditGuests
+          ? `<button type="button" onclick="event.stopPropagation();startEditRoomGuest('${g.id}')" style="padding:4px 8px;border-radius:6px;border:1px solid var(--bord);background:var(--bg2);color:var(--t1);font-size:11px;font-weight:600;cursor:pointer">Edit</button>`
+          : '';
+        const delBtn = (!g.is_primary && canEditGuests)
+          ? `<button type="button" onclick="event.stopPropagation();removeRoomGuest('${g.id}')" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(239,68,68,.35);background:rgba(239,68,68,.08);color:#EF4444;font-size:11px;font-weight:600;cursor:pointer">Delete</button>`
+          : '';
+        const actionsHtml = (editBtn || delBtn)
+          ? `<div style="display:flex;align-items:center;gap:5px;flex-shrink:0">${editBtn}${delBtn}</div>`
+          : '';
+        return `<div class="extra-item" style="align-items:center;justify-content:space-between;gap:8px"><div class="x-name"><div><span style="font-size:11px;color:var(--t2);font-weight:700;margin-right:4px">#${idx + 1}</span><strong>${escHtml(g.full_name)}</strong>${badge}${forBadge}</div><div style="font-size:11px;color:var(--t2);margin-top:2px">${idTxt}${g.phone ? ' ? ' + escHtml(g.phone) : ''}</div></div>${actionsHtml}</div>`;
       }).join('')
     : `<div style="font-size:11px;color:var(--t2);padding:4px 0">Primary guest: ${escHtml(b.customer_name || '?')}</div>`;
-  const addGuestFormHtml = (b.status !== 'checked_out' && b.status !== 'cancelled') ? `
-    <div style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(255,255,255,.02);border:1px solid var(--bord)">
-      <div style="font-size:10px;font-weight:700;color:var(--t2);margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">? Add Accompanying / Additional Guest</div>
+  const addGuestFormHtml = canEditGuests ? `
+    <div id="rg-form-card" style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(255,255,255,.02);border:1px solid var(--bord)">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <div id="rg-form-title" style="font-size:10px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.4px">Add Accompanying / Additional Guest</div>
+        <button type="button" id="rg-cancel-edit" onclick="cancelEditRoomGuest()" style="display:none;padding:2px 8px;border-radius:5px;border:1px solid var(--bord);background:transparent;color:var(--t2);font-size:10px;font-weight:600;cursor:pointer">Cancel Edit</button>
+      </div>
       <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:7px;margin-bottom:7px">
         <input type="text" id="rg-name" class="finp" placeholder="Full guest name" style="padding:8px 10px;font-size:12px"/>
         <select id="rg-relation" class="fsel" onchange="syncRoomGuestRelation()" style="padding:8px 9px;font-size:12px">
@@ -967,7 +982,7 @@ async function renderDetail(){
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px">
         <select id="rg-idtype" class="fsel" onchange="syncRoomGuestIdType()" style="padding:8px 9px;font-size:12px">
-          <option value="">ID Document Type?</option>
+          <option value="">ID Document Type...</option>
           <option value="Aadhaar Card">Aadhaar Card</option>
           <option value="Passport">Passport</option>
           <option value="Driving License">Driving License</option>
@@ -981,9 +996,9 @@ async function renderDetail(){
       <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:6px;font-size:11px;color:var(--t2)">
         <select id="rg-foreign-sel" class="fsel" onchange="toggleRoomGuestForeign()" style="padding:7px 9px;font-size:12px">
           <option value="0" selected>Resident / Domestic Guest</option>
-          <option value="1">?? Foreign Guest (Passport & Country)</option>
+          <option value="1">Foreign Guest (Passport & Country)</option>
         </select>
-        <button type="button" class="btn-pri" onclick="addRoomGuest()" style="padding:7px 12px;font-size:11px;width:auto;white-space:nowrap">? Add Guest</button>
+        <button type="button" id="rg-submit-btn" class="btn-pri" onclick="saveRoomGuest()" style="padding:7px 14px;font-size:11px;width:auto;white-space:nowrap">+ Add Guest</button>
       </div>
       <div id="rg-foreign-box" style="display:none;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px">
         <input type="text" id="rg-country" class="finp" placeholder="Country / Nationality" style="padding:8px 10px;font-size:12px"/>
@@ -1072,7 +1087,7 @@ async function renderDetail(){
       ${b.notes?`<div class="det-row"><span class="k">Notes</span><span class="v" style="font-size:11px;font-style:italic;text-align:right">"${escHtml(b.notes)}"</span></div>`:''}
     </div>
     <div class="det-section">
-      <div class="det-h">?? <span class="lang-en">Room Occupants</span> (${roomGuests.length || (Number(b.num_adults||1) + Number(b.num_children||0))})</div>
+      <div class="det-h">👥 <span class="lang-en">Room Occupants</span> (${roomGuests.length || (Number(b.num_adults||1) + Number(b.num_children||0))})</div>
       ${guestsHtml}
       ${addGuestFormHtml}
     </div>
@@ -1219,7 +1234,67 @@ function toggleRoomGuestForeign(){
   if (box) box.style.display = isFor ? 'grid' : 'none';
 }
 
-async function addRoomGuest(){
+function startEditRoomGuest(guestId){
+  const list = Array.isArray(window._currentRoomGuests) ? window._currentRoomGuests : [];
+  const g = list.find(x => x.id === guestId);
+  if (!g) return;
+  window._editingGuestId = g.id;
+  const titleEl = document.getElementById('rg-form-title');
+  const cancelEl = document.getElementById('rg-cancel-edit');
+  const btnEl = document.getElementById('rg-submit-btn');
+  const nameEl = document.getElementById('rg-name');
+  const relEl = document.getElementById('rg-relation');
+  const idTypeEl = document.getElementById('rg-idtype');
+  const idNumEl = document.getElementById('rg-idnum');
+  const fSel = document.getElementById('rg-foreign-sel');
+  const ctryEl = document.getElementById('rg-country');
+  const visaEl = document.getElementById('rg-visa');
+  if (titleEl) titleEl.textContent = 'Edit Guest: ' + (g.full_name || '');
+  if (cancelEl) cancelEl.style.display = 'inline-block';
+  if (btnEl) btnEl.textContent = 'Save Changes';
+  if (nameEl) nameEl.value = g.full_name || '';
+  if (relEl) relEl.value = g.guest_type === 'child' ? 'child' : 'companion';
+  if (idTypeEl){
+    const rawType = (g.id_proof_type || '').trim();
+    const normMap = { aadhaar: 'Aadhaar Card', adhar: 'Aadhaar Card', passport: 'Passport', dl: 'Driving License', 'driving license': 'Driving License', voter: 'Voter ID', 'voter id': 'Voter ID', pan: 'PAN Card', 'pan card': 'PAN Card', 'civil id': 'Civil ID' };
+    const mapped = normMap[rawType.toLowerCase()] || rawType;
+    const hasOpt = Array.from(idTypeEl.options).some(o => o.value === mapped);
+    idTypeEl.value = hasOpt ? mapped : (mapped ? 'Other ID' : '');
+  }
+  if (idNumEl) idNumEl.value = (g.is_foreign ? (g.passport_number || g.id_proof_number) : g.id_proof_number) || '';
+  if (fSel) fSel.value = g.is_foreign ? '1' : '0';
+  toggleRoomGuestForeign();
+  if (ctryEl) ctryEl.value = g.guest_country || '';
+  if (visaEl) visaEl.value = g.visa_number || '';
+  nameEl?.focus();
+}
+
+function cancelEditRoomGuest(){
+  window._editingGuestId = null;
+  const titleEl = document.getElementById('rg-form-title');
+  const cancelEl = document.getElementById('rg-cancel-edit');
+  const btnEl = document.getElementById('rg-submit-btn');
+  const nameEl = document.getElementById('rg-name');
+  const relEl = document.getElementById('rg-relation');
+  const idTypeEl = document.getElementById('rg-idtype');
+  const idNumEl = document.getElementById('rg-idnum');
+  const fSel = document.getElementById('rg-foreign-sel');
+  const ctryEl = document.getElementById('rg-country');
+  const visaEl = document.getElementById('rg-visa');
+  if (titleEl) titleEl.textContent = 'Add Accompanying / Additional Guest';
+  if (cancelEl) cancelEl.style.display = 'none';
+  if (btnEl) btnEl.textContent = '+ Add Guest';
+  if (nameEl) nameEl.value = '';
+  if (relEl) relEl.value = 'companion';
+  if (idTypeEl) idTypeEl.value = '';
+  if (idNumEl) idNumEl.value = '';
+  if (fSel) fSel.value = '0';
+  toggleRoomGuestForeign();
+  if (ctryEl) ctryEl.value = '';
+  if (visaEl) visaEl.value = '';
+}
+
+async function saveRoomGuest(){
   if (!_currentBooking) return;
   const nameEl = document.getElementById('rg-name');
   const relEl = document.getElementById('rg-relation');
@@ -1235,30 +1310,39 @@ async function addRoomGuest(){
   const is_foreign = fSel?.value === '1';
   const id_proof_number = (idNumEl?.value || '').trim() || null;
   const passport_number = is_foreign ? id_proof_number : null;
-  const { data, error } = await _sb.rpc('sbp_booking_guest_add', {
-    p_shop_id: _shopId,
-    p_booking_id: _currentBooking.id,
-    p_data: {
-      full_name,
-      guest_type,
-      id_proof_type: (idTypeEl?.value || '').trim() || (is_foreign ? 'Passport' : null),
-      id_proof_number,
-      is_foreign,
-      guest_country: is_foreign ? ((ctryEl?.value || '').trim() || null) : null,
-      passport_number,
-      visa_number: is_foreign ? ((visaEl?.value || '').trim() || null) : null
-    }
-  });
-  if (error || !data || !data.ok){ toast('Could not add guest: ' + (error?.message || data?.error || 'failed'), 'e'); return; }
-  toast('? Guest added', 's');
+  const payload = {
+    full_name,
+    guest_type,
+    id_proof_type: (idTypeEl?.value || '').trim() || (is_foreign ? 'Passport' : null),
+    id_proof_number,
+    is_foreign,
+    guest_country: is_foreign ? ((ctryEl?.value || '').trim() || null) : null,
+    passport_number,
+    visa_number: is_foreign ? ((visaEl?.value || '').trim() || null) : null
+  };
+  const editId = window._editingGuestId;
+  if (editId){
+    const { data, error } = await _sb.rpc('sbp_booking_guest_update', { p_shop_id: _shopId, p_guest_id: editId, p_data: payload });
+    if (error || !data || !data.ok){ toast('Could not update guest: ' + (error?.message || data?.error || 'failed'), 'e'); return; }
+    window._editingGuestId = null;
+    toast('Guest updated', 's');
+  } else {
+    const { data, error } = await _sb.rpc('sbp_booking_guest_add', { p_shop_id: _shopId, p_booking_id: _currentBooking.id, p_data: payload });
+    if (error || !data || !data.ok){ toast('Could not add guest: ' + (error?.message || data?.error || 'failed'), 'e'); return; }
+    toast('Guest added', 's');
+  }
+  await loadBookings();
   await openDet(_currentBooking.id);
 }
 
 async function removeRoomGuest(guestId){
   if (!_currentBooking || !guestId) return;
+  if (!confirm('Remove this guest from the room?')) return;
   const { data, error } = await _sb.rpc('sbp_booking_guest_remove', { p_shop_id: _shopId, p_guest_id: guestId });
   if (error || !data || !data.ok){ toast('Could not remove guest: ' + (error?.message || data?.error || 'failed'), 'e'); return; }
-  toast('? Guest removed', 's');
+  if (window._editingGuestId === guestId) window._editingGuestId = null;
+  toast('Guest removed', 's');
+  await loadBookings();
   await openDet(_currentBooking.id);
 }
 
