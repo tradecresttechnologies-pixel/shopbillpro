@@ -1302,7 +1302,16 @@ function renderStickyActions(){
   const co  = $('#sa-checkout-btn');
   const inv = $('#sa-viewinv-btn');
   if(b.status === 'checked_in'){
-  co.style.display = 'block';
+    co.style.display = 'block';
+  } else {
+    co.style.display = 'none';
+  }
+  if(b.bill_id){
+    inv.style.display = 'block';
+    inv.onclick = ()=> { window.location.href = 'bills.html?id=' + encodeURIComponent(b.bill_id); };
+  } else {
+    inv.style.display = 'none';
+  }
 } else {
   co.style.display = 'none';
 }
@@ -2030,6 +2039,7 @@ init();
 </script>
 </body>
 </html>
+
 
 
 
