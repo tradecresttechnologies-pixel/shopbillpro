@@ -1064,6 +1064,7 @@ function renderFormB(data){
   if(!rows.length){
     tbody.innerHTML = `<tr class="empty-row"><td colspan="14">📭 No arrivals in this date range.</td></tr>`;
     return;
+  appendCompanionComplianceRows('tbody-r', (data && (data.rows || data.register)) || [], 'register');
   }
   tbody.innerHTML = rows.map(r => {
     const idStr = r.id_proof_type
@@ -1092,12 +1093,87 @@ function renderFormB(data){
 // ════════════════════════════════════════════════════════════════════
 // Render — Form C
 // ════════════════════════════════════════════════════════════════════
+
+async function appendCompanionComplianceRows(tbodyId, sourceRows, mode){
+  try {
+    if (typeof _sb === 'undefined' || !_sb || !_shopId || !Array.isArray(sourceRows) || !sourceRows.length) return;
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    const byBooking = new Map();
+    for (const r of sourceRows) {
+      const bid = r.booking_id || r.id;
+      if (bid && !byBooking.has(bid)) byBooking.set(bid, r);
+    }
+    const extraHtml = [];
+    for (const [bid, baseRow] of byBooking.entries()) {
+      const { data, error } = await _sb.rpc('sbp_booking_guests_list', { p_shop_id: _shopId, p_booking_id: bid });
+      if (error || !data || !data.ok || !Array.isArray(data.guests)) continue;
+      const companions = data.guests.filter(g => !g.is_primary);
+      for (const g of companions) {
+        if (mode === 'form_c' && !g.is_foreign && !g.passport_number) continue;
+        const cNat = g.guest_country || baseRow.nationality || '?';
+        const cPass = g.passport_number || (g.is_foreign ? g.id_proof_number : '') || '?';
+        const cVisa = g.visa_number || '?';
+        const cId = g.id_proof_number ? `${g.id_proof_type || 'ID'}: ${g.id_proof_number}` : (g.passport_number ? `Passport: ${g.passport_number}` : '?');
+        if (mode === 'form_c') {
+          extraHtml.push(`
+            <tr class="companion-row">
+              <td class="num">+</td>
+              <td class="nm">${escHtml(g.full_name||'?')} <span style="font-size:10px;padding:1px 6px;border-radius:5px;background:rgba(16,185,129,.15);color:#059669;font-weight:700">COMPANION</span></td>
+              <td>${escHtml(cNat)}</td>
+              <td>${nodataHtml()}</td>
+              <td>${nodataHtml()}</td>
+              <td class="num">${escHtml(cPass)}</td>
+              <td>${nodataHtml()}</td>
+              <td>${nodataHtml()}</td>
+              <td>${nodataHtml()}</td>
+              <td class="num">${escHtml(cVisa)}</td>
+              <td>${g.visa_type?escHtml(g.visa_type):'?'}</td>
+              <td>${nodataHtml()}</td>
+              <td>${nodataHtml()}</td>
+              <td>${nodataHtml()}</td>
+              <td>${nodataHtml()}</td>
+              <td>${nodataHtml()}</td>
+              <td>${baseRow.check_in_date?fmtDate(baseRow.check_in_date):'?'}</td>
+              <td>${baseRow.check_out_date?fmtDate(baseRow.check_out_date):'?'}</td>
+              <td>${nodataHtml()}</td>
+              <td>${nodataHtml()}</td>
+              <td>${nodataHtml()}</td>
+              <td>${escHtml(g.email||baseRow.email||'?')}</td>
+              <td class="num">${escHtml(g.phone||baseRow.phone||'?')}</td>
+              <td class="num">${escHtml(baseRow.room_number||'?')}</td>
+            </tr>`);
+        } else {
+          extraHtml.push(`
+            <tr class="companion-row">
+              <td class="nm">${escHtml(g.full_name||'?')} <span style="font-size:10px;padding:1px 6px;border-radius:5px;background:rgba(16,185,129,.15);color:#059669;font-weight:700">COMPANION</span>${g.is_foreign?'<span class="ic-foreign">FOREIGN</span>':''}</td>
+              <td>${nodataHtml()}</td>
+              <td>${nodataHtml()}</td>
+              <td>${escHtml(cNat)}</td>
+              <td>${g.guest_type === 'child' ? 'Child' : 'Adult'}</td>
+              <td>${baseRow.coming_from?escHtml(baseRow.coming_from):nodataHtml()}</td>
+              <td>${baseRow.going_to?escHtml(baseRow.going_to):nodataHtml()}</td>
+              <td>${baseRow.departure_date?fmtDate(baseRow.departure_date):'?'}</td>
+              <td class="num">${escHtml(baseRow.room_number||'?')}</td>
+              <td>${escHtml(cId)}</td>
+              <td class="num">${escHtml(g.phone||baseRow.phone||'?')}</td>
+              <td>${baseRow.status?`<span class="st-pill ${escHtml(baseRow.status)}">${escHtml(baseRow.status)}</span>`:'?'}</td>
+            </tr>`);
+        }
+      }
+    }
+    if (extraHtml.length) {
+      tbody.insertAdjacentHTML('beforeend', extraHtml.join(''));
+    }
+  } catch (e) {}
+}
 function renderFormC(data){
   const tbody = $('#tbody-c');
   const rows = data.rows || [];
   if(!rows.length){
     tbody.innerHTML = `<tr class="empty-row"><td colspan="24">🌍 No foreign guests in this date range.</td></tr>`;
     return;
+  appendCompanionComplianceRows('tbody-c', rows, 'form_c');
   }
   tbody.innerHTML = rows.map(r => `
     <tr>
