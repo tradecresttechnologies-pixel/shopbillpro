@@ -359,8 +359,8 @@ html[lang="hi"] .lang-en{display:none!important}
 
 /* ── Sticky bottom action bar (mobile) ──────────────────────── */
 .sticky-actions{position:fixed;bottom:0;left:0;right:0;background:var(--surf);border-top:1px solid var(--bord);padding:10px 14px calc(10px + var(--safe-bottom));z-index:50;display:flex;gap:8px;box-shadow:0 -8px 24px rgba(0,0,0,.18)}
-@media (min-width:1024px){.sticky-actions{display:none}}
-.sticky-actions button{flex:1;padding:13px;border-radius:11px;border:none;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;letter-spacing:.2px}
+@media (min-width:1024px){.sticky-actions{left:236px;padding:10px 24px}}
+.sticky-actions button{flex:1;min-width:0;padding:12px 10px;border-radius:11px;border:none;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sticky-actions .sa-pri{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#0A0E1A}
 .sticky-actions .sa-sec{background:var(--surf2);color:var(--text);border:1px solid var(--bord)}
 .sticky-actions .sa-checkout{background:linear-gradient(135deg,var(--acc3),#059669);color:#fff}
@@ -488,56 +488,58 @@ html[lang="hi"] .lang-en{display:none!important}
 .print-only{display:none}
 
 @media print{
-  @page{size:A4 portrait;margin:14mm 12mm}
-  html,body{background:#fff!important;color:#000!important;font-family:'Noto Sans',sans-serif!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4 portrait;margin:10mm 11mm}
+  html,body{background:#fff!important;color:#000!important;font-family:'Noto Sans',sans-serif!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;height:auto!important;overflow:visible!important}
 
   .topbar,#dsb,.bnav,.bnav-drawer,.bnav-overlay,.toast-host,.action-bar,.qa-tabs,.qa-grid,.qa-custom-btn,.btn-record-pay,.pay-void-btn,.li-del,.sticky-actions,.lit thead th.li-act,.lit tbody td.li-act,.locked,.picker{display:none!important}
 
   #app,#app *{box-shadow:none!important}
-  #app{max-width:100%!important;width:100%!important;padding:0!important;margin:0!important;min-height:0!important}
-  .workspace{display:block!important;padding:0!important;gap:0!important}
-  .card{border:0!important;border-radius:0!important;background:transparent!important;break-inside:avoid;page-break-inside:avoid;margin-bottom:5mm}
-  .card-h{border-bottom:1pt solid #000!important;padding:3mm 0!important}
-  .card-h-t{color:#000!important;font-size:10pt!important}
+  #app{max-width:100%!important;width:100%!important;padding:0!important;margin:0!important;margin-left:0!important;min-height:0!important;display:block!important}
+  .workspace{display:block!important;padding:0!important;margin:0!important;gap:0!important;break-before:avoid!important;page-break-before:avoid!important}
+  .card{border:0!important;border-radius:0!important;background:transparent!important;break-inside:auto!important;page-break-inside:auto!important;margin-bottom:3mm!important;padding:0!important}
+  .card-h{border-bottom:1pt solid #000!important;padding:2mm 0!important;break-after:avoid;page-break-after:avoid}
+  .card-h-t{color:#000!important;font-size:9.5pt!important}
   .card-h-icon{display:none!important}
-  .card-b{padding:3mm 0!important}
+  .card-b{padding:2mm 0!important}
 
   .print-only{display:block!important}
-  .print-hd{margin:0 0 6mm 0;border-bottom:2pt solid #000;padding-bottom:4mm}
-  .print-hd .ph-shop{font-size:18pt;font-weight:900;font-family:'Outfit','Noto Sans',sans-serif;line-height:1.1}
-  .print-hd .ph-sub{font-size:9pt;color:#222;margin-top:1.5mm;line-height:1.45;font-weight:500}
-  .print-hd .ph-meta{display:flex;justify-content:space-between;margin-top:3.5mm;font-size:9pt;font-weight:600;flex-wrap:wrap;gap:4mm}
-  .print-hd .ph-title-wrap{text-align:center;margin-top:4mm}
-  .print-hd .ph-title{font-size:13pt;font-weight:900;text-align:center;letter-spacing:1.5px;text-transform:uppercase;font-family:'Outfit','Noto Sans',sans-serif;border:1.5pt solid #000;padding:2.5mm 6mm;display:inline-block;background:#000;color:#fff!important}
+  .print-hd{margin:0 0 4mm 0;border-bottom:1.5pt solid #000;padding-bottom:3mm;break-inside:avoid;page-break-inside:avoid}
+  .print-hd .ph-shop{font-size:16pt;font-weight:900;font-family:'Outfit','Noto Sans',sans-serif;line-height:1.1}
+  .print-hd .ph-sub{font-size:8.5pt;color:#222;margin-top:1mm;line-height:1.35;font-weight:500}
+  .print-hd .ph-meta{display:flex;justify-content:space-between;margin-top:2.5mm;font-size:8.5pt;font-weight:600;flex-wrap:wrap;gap:3mm}
+  .print-hd .ph-title-wrap{text-align:center;margin-top:3mm}
+  .print-hd .ph-title{font-size:11pt;font-weight:900;text-align:center;letter-spacing:1.2px;text-transform:uppercase;font-family:'Outfit','Noto Sans',sans-serif;border:1.5pt solid #000;padding:1.8mm 5mm;display:inline-block;background:#000;color:#fff!important}
 
-  .guest-card{background:#fff!important;border:1pt solid #000!important;border-radius:0!important;padding:3mm 4mm!important;margin-bottom:4mm}
-  .guest-name{color:#000!important;font-size:14pt!important}
+  .guest-card{background:#fff!important;border:1pt solid #000!important;border-radius:0!important;padding:2.5mm 3.5mm!important;margin-bottom:3mm!important;break-inside:avoid;page-break-inside:avoid}
+  .guest-name{color:#000!important;font-size:13pt!important}
   .guest-name .for-badge{background:#000!important;color:#fff!important}
   .guest-meta,.gs-l,.guest-stay{color:#000!important}
-  .gs-v{color:#000!important;font-size:10pt!important}
+  .gs-v{color:#000!important;font-size:9.5pt!important}
   .guest-av{display:none!important}
 
-  .lit{font-size:9pt!important;border:1pt solid #000!important}
-  .lit thead th{background:#e8e8e8!important;color:#000!important;border:0.6pt solid #000!important;padding:3pt 4pt!important;font-size:8pt!important}
-  .lit tbody td{color:#000!important;border:0.6pt solid #000!important;padding:4pt 4pt!important;font-size:9pt!important}
+  .lit{font-size:8.5pt!important;border:1pt solid #000!important}
+  .lit thead th{background:#e8e8e8!important;color:#000!important;border:0.6pt solid #000!important;padding:2.5pt 4pt!important;font-size:7.5pt!important}
+  .lit tbody tr{break-inside:avoid;page-break-inside:avoid}
+  .lit tbody td{color:#000!important;border:0.6pt solid #000!important;padding:3pt 4pt!important;font-size:8.5pt!important}
   .lit tbody tr.is-room{background:#fafafa!important}
   .lit .li-cat{background:#000!important;color:#fff!important;border-radius:0!important}
   .lit .li-amt,.lit .li-num{color:#000!important}
 
-  .totals{padding:3mm 4mm!important;border:1pt solid #000!important;margin-top:3mm;background:#fafafa!important}
+  .totals{padding:2.5mm 3.5mm!important;border:1pt solid #000!important;margin-top:2.5mm;background:#fafafa!important;break-inside:avoid;page-break-inside:avoid}
+  .tot-row{padding:1mm 0!important}
   .tot-row .tot-l,.tot-row .tot-v{color:#000!important}
-  .tot-row.tot-grand .tot-v{color:#000!important;font-size:16pt!important}
+  .tot-row.tot-grand .tot-v{color:#000!important;font-size:14pt!important}
   .tot-row.tot-bal.due .tot-v{color:#000!important;font-weight:900!important}
 
   .pay-list{padding:0!important}
-  .pay-row{border-bottom:0.4pt dashed #888!important;padding:2.5mm 0!important}
+  .pay-row{border-bottom:0.4pt dashed #888!important;padding:2mm 0!important;break-inside:avoid;page-break-inside:avoid}
   .pay-row.voided{opacity:.6}
   .pay-mode-ic{display:none!important}
   .pay-mode,.pay-meta,.pay-amt{color:#000!important}
 
-  .print-foot{margin-top:8mm;font-size:8pt;color:#444;font-weight:500;border-top:0.6pt solid #ccc;padding-top:2mm}
-  .print-sig{margin-top:14mm;display:flex;justify-content:space-between;font-size:9pt;font-weight:700;page-break-inside:avoid}
-  .print-sig div{width:30%;border-top:1pt solid #000;padding-top:2mm;text-align:center;font-family:'Outfit','Noto Sans',sans-serif}
+  .print-foot{margin-top:4mm;font-size:7.5pt;color:#444;font-weight:500;border-top:0.6pt solid #ccc;padding-top:1.5mm;break-inside:avoid}
+  .print-sig{margin-top:9mm;display:flex;justify-content:space-between;font-size:8.5pt;font-weight:700;break-inside:avoid;page-break-inside:avoid}
+  .print-sig div{width:30%;border-top:1pt solid #000;padding-top:1.5mm;text-align:center;font-family:'Outfit','Noto Sans',sans-serif}
 }
 </style>
 </head>
