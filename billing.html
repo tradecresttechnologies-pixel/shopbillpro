@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script src="einvoice.js"></script>
@@ -2028,7 +2028,7 @@ async function confirmSettle(){
       cached.unshift({...savedBill,bill_items:b.items});
       localStorage.setItem('sbp_bills',JSON.stringify(cached));
       toast('✅ Bill saved!','s');
-      if(_payMethod==='Folio'){const fRes=await sbpPostBillToSelectedFolio('bm-folio-select',{title:b.invno||'Outlet Bill',invoiceNo:b.invno,billId:savedBill?.id||null,subtotal:b.sub,taxAmount:b.gstAmt,amount:b.grand,category:'food'});if(fRes?.ok){toast('🏨 Posted ₹'+Number(b.grand||0).toFixed(2)+' to room folio','s');}else{toast('⚠️ Bill saved, folio post failed: '+(fRes?.error||'unknown'),'e');}}
+      if(_payMethod==='Folio'){const fRes=await sbpPostBillToSelectedFolio('bm-folio-select',{title:b.invno||'Outlet Bill',invoiceNo:b.invno,billId:savedBill?.id||null,subtotal:b.sub,taxAmount:b.gstAmt,amount:(Number(b.grand)>0?Number(b.grand):((Number(b.sub)||0)+(Number(b.gstAmt)||0))),category:'food'});if(fRes?.ok){toast('🏨 Posted ₹'+Number(b.grand||0).toFixed(2)+' to room folio','s');}else{toast('⚠️ Bill saved, folio post failed: '+(fRes?.error||'unknown'),'e');}}
       // Loyalty hook (009_loyalty)
       if(typeof _loyaltyHookAfterBillSave === 'function') _loyaltyHookAfterBillSave(savedBill);
       // Free restaurant table if this was a table-linked bill
@@ -5082,3 +5082,4 @@ function showCollectPayment(billId) {
 
 </body>
 </html>
+

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script>
@@ -844,7 +844,7 @@ function openBillPreview(billId){
         ${parseFloat(b.gst_amount||0)>0?`<div class="bdoc-tot-line" style="font-size:11px;color:var(--t2)"><span>Total Tax</span><span>${fINR(b.gst_amount)}</span></div>`:''}
         ${parseFloat(b.discount||0)>0?`<div class="bdoc-tot-line"><span>Discount</span><span style="color:#EF4444">-${fINR(b.discount)}</span></div>`:''}
         <div class="bdoc-tot-line grand"><span>Grand Total</span><span>${fINR(b.grand_total)}</span></div>
-        ${parseFloat(b.paid_amount||0)>0&&parseFloat(b.balance_due||0)>0?`<div class="bdoc-tot-line" style="color:var(--acc3)"><span>Paid</span><span>${fINR(b.paid_amount)}</span></div><div class="bdoc-tot-line" style="color:var(--acc2);font-weight:700"><span>Balance Due</span><span>${fINR(b.balance_due)}</span></div>`:''}
+        ${(()=>{const p=parseFloat(b.paid_amount||0);const bal=parseFloat(b.balance_due||0);if(!(p>0))return '';let out=`<div class="bdoc-tot-line" style="color:var(--acc3)"><span>Paid</span><span>${fINR(p)}</span></div>`;if(bal>0)out+=`<div class="bdoc-tot-line" style="color:var(--acc2);font-weight:700"><span>Balance Due</span><span>${fINR(bal)}</span></div>`;else if(bal<0)out+=`<div class="bdoc-tot-line" style="color:#F59E0B;font-weight:700"><span>Excess Paid / Refund Due</span><span>${fINR(Math.abs(bal))}</span></div>`;return out;})()}
       </div>
       ${s.upi?`<div class="bdoc-upi"><div style="font-size:36px">📲</div><div><div style="font-size:12px;font-weight:700;color:#065F46">Pay via UPI — Zero Charges</div><div class="bdoc-upi-id">${s.upi}</div></div></div>`:''}
       <div class="bdoc-footer"><div class="bdoc-thanks">Thank you for your business! 🙏</div>${isFree()?'<div class="bdoc-brand">Powered by ShopBill Pro</div>':''}</div>
