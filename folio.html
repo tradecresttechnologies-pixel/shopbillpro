@@ -1165,7 +1165,7 @@ function renderLineItems(){
       rows.push(`
       <tr class="is-room">
         <td>
-          <div class="li-desc" style="font-size:13px;color:var(--t2)">↳ GST @ ${t.gst_rate}%</div>
+          <div class="li-desc" style="font-size:13px;color:var(--t2)">↳ ${((t.room_gst_amount||0) > 0 && (t.extras_gst_amount||0) > 0) ? "Total GST" : (((t.room_gst_amount||0) <= 0 && (t.extras_gst_amount||0) > 0 && (t.extras_subtotal||0) > 0) ? ("GST @ " + Math.round(((t.extras_gst_amount||0) / (t.extras_subtotal||1)) * 1000) / 10 + "%") : ("GST @ " + (t.gst_rate||0) + "%"))}</div>
         </td>
         <td class="li-num"></td>
         <td class="li-num"></td>
@@ -1180,7 +1180,7 @@ function renderLineItems(){
     const isFoodBill = String(e.category||'').toLowerCase() === 'food' || /#inv-|restaurant/i.test(String(e.description||''));
     const isInc = Boolean(e.gst_inclusive) || (isFoodBill && !(parseFloat(e.gst_rate||0) > 0));
     const gRate = isInc ? 0 : (parseFloat(e.gst_rate||0) || 0);
-    const gstLabel = isInc ? ' ? GST incl. (no extra tax)' : (gRate > 0 ? ` ? +GST ${gRate}%` : ' ? GST exempt');
+    const gstLabel = isInc ? ' · GST incl. (no extra tax)' : (gRate > 0 ? ` · +GST ${gRate}%` : ' · GST exempt');
     rows.push(`
       <tr class="is-extra">
         <td>
@@ -1211,7 +1211,7 @@ function renderTotals(){
 
   block.innerHTML = `
     <div class="tot-row"><span class="tot-l">Room subtotal</span><span class="tot-v">${fmtINR2(t.room_subtotal)}</span></div>
-    ${(t.gst_amount||0)>0 ? `<div class="tot-row"><span class="tot-l">GST @ ${t.gst_rate}%</span><span class="tot-v">${fmtINR2(t.gst_amount)}</span></div>` : ''}
+    ${(t.gst_amount||0)>0 ? `<div class="tot-row"><span class="tot-l">${((t.room_gst_amount||0) > 0 && (t.extras_gst_amount||0) > 0) ? "Total GST" : (((t.room_gst_amount||0) <= 0 && (t.extras_gst_amount||0) > 0 && (t.extras_subtotal||0) > 0) ? ("GST @ " + Math.round(((t.extras_gst_amount||0) / (t.extras_subtotal||1)) * 1000) / 10 + "%") : ("GST @ " + (t.gst_rate||0) + "%"))}</span><span class="tot-v">${fmtINR2(t.gst_amount)}</span></div>` : ''}
     ${(t.extras_subtotal||0)>0 ? `<div class="tot-row"><span class="tot-l">Extras (${(_folio.extras||[]).length})</span><span class="tot-v">${fmtINR2(t.extras_subtotal)}</span></div>` : ''}
     <div class="tot-row tot-grand"><span class="tot-l">Grand Total</span><span class="tot-v">${fmtINR2(t.grand_total)}</span></div>
     ${(t.payments_total||0)>0 ? `<div class="tot-row tot-paid"><span class="tot-l">– Paid</span><span class="tot-v">−${fmtINR2(t.payments_total)}</span></div>` : ''}
