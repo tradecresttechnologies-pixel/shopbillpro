@@ -785,6 +785,16 @@ html[lang="hi"] .lang-en{display:none!important}
         <input type="number" class="finp" id="ex-amt" placeholder="0" readonly style="opacity:.7"/>
       </div>
     </div>
+    <div class="field">
+      <label class="flbl"><span class="lang-en">GST / Tax Treatment</span><span class="lang-hi">?????? / ?? ??????</span></label>
+      <select class="fsel" id="ex-gst">
+        <option value="inc:0">Restaurant / Already GST Included (0% extra)</option>
+        <option value="exc:0" selected>GST Exempt / 0% (No extra tax)</option>
+        <option value="exc:5">+5% GST on extra</option>
+        <option value="exc:12">+12% GST on extra</option>
+        <option value="exc:18">+18% GST on extra</option>
+      </select>
+    </div>
 
     <!-- Mode-aware action buttons (set by openCustomExtraModal / openCatalogEditModal) -->
     <div id="ex-action-host">
@@ -1163,11 +1173,15 @@ function renderLineItems(){
 
   // Extras rows
   extras.forEach(e => {
+    const isFoodBill = String(e.category||'').toLowerCase() === 'food' || /#inv-|restaurant/i.test(String(e.description||''));
+    const isInc = Boolean(e.gst_inclusive) || (isFoodBill && !(parseFloat(e.gst_rate||0) > 0));
+    const gRate = isInc ? 0 : (parseFloat(e.gst_rate||0) || 0);
+    const gstLabel = isInc ? ' ? GST incl. (no extra tax)' : (gRate > 0 ? ` ? +GST ${gRate}%` : ' ? GST exempt');
     rows.push(`
       <tr class="is-extra">
         <td>
           <div class="li-desc"><span class="li-cat cat-${escHtml(e.category||'other')}">${escHtml((e.category||'other').toUpperCase())}</span>${escHtml((String(e.description||'')).replace(/^running order bill\s*\[([^\]]+)\]/i, '').replace(/^running order bill\s*/i, '').replace(/^\[([^\]]+)\]/, '').trim())}</div>
-          <div class="li-sub">Added ${fmtDateTime(e.added_at)}</div>
+          <div class="li-sub">Added ${fmtDateTime(e.added_at)}${gstLabel}</div>
         </td>
         <td class="li-num">${e.qty||1}</td>
         <td class="li-num">${fmtINR(e.unit_price)}</td>
@@ -1376,7 +1390,18 @@ function openCustomExtraModal(){
   $('#ex-action-host').innerHTML = `<button class="btn-pri-md" id="ex-save-btn" onclick="saveExtra()">💾 Add to Folio</button>`;
   openModal('extra-modal');
   setTimeout(()=>$('#ex-desc').focus(), 100);
+  if($('#ex-gst')) $('#ex-gst').value = 'exc:0';
 }
+document.addEventListener('DOMContentLoaded',()=>{
+  const catEl = document.getElementById('ex-cat');
+  const gstEl = document.getElementById('ex-gst');
+  if(catEl && gstEl){
+    catEl.addEventListener('change', ()=>{
+      if(catEl.value === 'food') gstEl.value = 'inc:0';
+      else if(gstEl.value === 'inc:0') gstEl.value = 'exc:0';
+    });
+  }
+});
 
 function recalcExAmount(){
   const q = parseFloat($('#ex-qty').value||0);
@@ -1401,8 +1426,16 @@ async function saveExtra(){
   const btn = $('#ex-save-btn');
   btn.disabled = true; btn.textContent = '⏳ Saving…';
   try {
+  const normCat = (String(cat || 'service').trim().toLowerCase() === 'tel' ? 'telephone' : String(cat || 'service').trim().toLowerCase());
+  const gstSel = ($('#ex-gst') ? $('#ex-gst').value : (normCat === 'food' ? 'inc:0' : 'exc:0'));
+  const [gstMode, gstRateStr] = String(gstSel || 'exc:0').split(':');
+  const isGstInclusive = gstMode === 'inc' || normCat === 'food';
+  const gstRateVal = isGstInclusive ? 0 : (parseFloat(gstRateStr || '0') || 0);
+  try {
     const res = await SBPHotel.extras.add(_shopId, _bookingId, {
-      category: (String(cat || 'service').trim().toLowerCase() === 'tel' ? 'telephone' : String(cat || 'service').trim().toLowerCase()), description: desc, qty: qty, unit_price: rate
+      category: normCat, description: desc, qty: qty, unit_price: rate,
+      gst_rate: gstRateVal, gst_inclusive: isGstInclusive
+    });
     });
     if(!res.ok){ throw new Error(res.error||'save_failed') }
     toast('✓ Added to folio', 's');
