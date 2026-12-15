@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script>
@@ -472,10 +472,17 @@ async function reloadAll(){
 
 function renderSummary(){
   const s = _summary || {};
+  const totalRooms     = _rooms.length ? _rooms.length : (Number(s.total_rooms) || 0);
+  const availableRooms = _rooms.length
+    ? _rooms.filter(r => (r.status || 'available') === 'available').length
+    : (Number(s.available_rooms) || 0);
+  const occupiedRooms  = _rooms.length
+    ? _rooms.filter(r => r.status === 'occupied').length
+    : (Number(s.occupied_rooms) || 0);
   $('#summary-row').innerHTML = `
-    <div class="sum-card"><div class="sv" style="color:var(--acc)">${s.total_rooms||0}</div><div class="sl"><span class="lang-en">Total Rooms</span><span class="lang-hi">कुल कमरे</span></div></div>
-    <div class="sum-card"><div class="sv" style="color:var(--acc3)">${s.available_rooms||0}</div><div class="sl"><span class="lang-en">Available</span><span class="lang-hi">उपलब्ध</span></div></div>
-    <div class="sum-card"><div class="sv" style="color:var(--rose)">${s.occupied_rooms||0}</div><div class="sl"><span class="lang-en">Occupied</span><span class="lang-hi">भरे</span></div></div>
+    <div class="sum-card"><div class="sv" style="color:var(--acc)">${totalRooms}</div><div class="sl"><span class="lang-en">Total Rooms</span><span class="lang-hi">कुल कमरे</span></div></div>`
+    <div class="sum-card"><div class="sv" style="color:var(--acc3)">${availableRooms}</div><div class="sl"><span class="lang-en">Available</span><span class="lang-hi">उपलब्ध</span></div></div>`
+    <div class="sum-card"><div class="sv" style="color:var(--rose)">${occupiedRooms}</div><div class="sl"><span class="lang-en">Occupied</span><span class="lang-hi">भरे</span></div></div>`
   `;
 }
 
