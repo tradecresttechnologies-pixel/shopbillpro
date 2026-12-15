@@ -952,26 +952,42 @@ async function renderDetail(){
       }).join('')
     : `<div style="font-size:11px;color:var(--t2);padding:4px 0">Primary guest: ${escHtml(b.customer_name || '?')}</div>`;
   const addGuestFormHtml = (b.status !== 'checked_out' && b.status !== 'cancelled') ? `
-    <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--bord)">
-      <div style="font-size:10px;font-weight:700;color:var(--t2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px">+ Add Accompanying Guest</div>
-      <div style="display:grid;grid-template-columns:1.4fr .8fr;gap:6px;margin-bottom:6px">
-        <input type="text" id="rg-name" class="finp" placeholder="Full name" style="padding:7px 9px;font-size:12px"/>
-        <select id="rg-type" class="fsel" style="padding:7px 8px;font-size:12px">
-          <option value="adult">Adult</option>
-          <option value="child">Child</option>
+    <div style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(255,255,255,.02);border:1px solid var(--bord)">
+      <div style="font-size:10px;font-weight:700;color:var(--t2);margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">? Add Accompanying / Additional Guest</div>
+      <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:7px;margin-bottom:7px">
+        <input type="text" id="rg-name" class="finp" placeholder="Full guest name" style="padding:8px 10px;font-size:12px"/>
+        <select id="rg-relation" class="fsel" onchange="syncRoomGuestRelation()" style="padding:8px 9px;font-size:12px">
+          <option value="spouse" data-gtype="adult">Spouse</option>
+          <option value="companion" data-gtype="adult" selected>Companion / Partner</option>
+          <option value="family_adult" data-gtype="adult">Family (Adult)</option>
+          <option value="child" data-gtype="child">Child</option>
+          <option value="colleague" data-gtype="adult">Colleague</option>
+          <option value="other" data-gtype="adult">Other Guest</option>
         </select>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
-        <input type="text" id="rg-idtype" class="finp" placeholder="ID type (Aadhaar, Civil ID, Passport)" style="padding:7px 9px;font-size:12px"/>
-        <input type="text" id="rg-idnum" class="finp" placeholder="ID / Passport number" style="padding:7px 9px;font-size:12px"/>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px">
+        <select id="rg-idtype" class="fsel" onchange="syncRoomGuestIdType()" style="padding:8px 9px;font-size:12px">
+          <option value="">ID Document Type?</option>
+          <option value="Aadhaar Card">Aadhaar Card</option>
+          <option value="Passport">Passport</option>
+          <option value="Driving License">Driving License</option>
+          <option value="Voter ID">Voter ID</option>
+          <option value="PAN Card">PAN Card</option>
+          <option value="Civil ID">Civil ID / National ID</option>
+          <option value="Other ID">Other ID</option>
+        </select>
+        <input type="text" id="rg-idnum" class="finp" placeholder="ID / Passport number" style="padding:8px 10px;font-size:12px"/>
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:11px;color:var(--t2)">
-        <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="rg-foreign" onchange="toggleRoomGuestForeign()"/> Foreign guest</label>
-        <button type="button" class="btn-sec" onclick="addRoomGuest()" style="padding:5px 10px;font-size:11px;width:auto">+ Add Occupant</button>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:6px;font-size:11px;color:var(--t2)">
+        <select id="rg-foreign-sel" class="fsel" onchange="toggleRoomGuestForeign()" style="padding:7px 9px;font-size:12px">
+          <option value="0" selected>Resident / Domestic Guest</option>
+          <option value="1">?? Foreign Guest (Passport & Country)</option>
+        </select>
+        <button type="button" class="btn-pri" onclick="addRoomGuest()" style="padding:7px 12px;font-size:11px;width:auto;white-space:nowrap">? Add Guest</button>
       </div>
-      <div id="rg-foreign-box" style="display:none;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px">
-        <input type="text" id="rg-country" class="finp" placeholder="Country" style="padding:7px 9px;font-size:12px"/>
-        <input type="text" id="rg-visa" class="finp" placeholder="Visa no. (optional)" style="padding:7px 9px;font-size:12px"/>
+      <div id="rg-foreign-box" style="display:none;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px">
+        <input type="text" id="rg-country" class="finp" placeholder="Country / Nationality" style="padding:8px 10px;font-size:12px"/>
+        <input type="text" id="rg-visa" class="finp" placeholder="Visa No. (optional)" style="padding:8px 10px;font-size:12px"/>
       </div>
     </div>` : '';
   const sb=SBPHotel.statusBadgeColor(b.status);
@@ -1178,24 +1194,45 @@ function _sendConfirmationForBooking(b){
   toast('Opening WhatsApp…','s');
 }
 
+function syncRoomGuestRelation(){
+  const relEl = document.getElementById('rg-relation');
+  const opt = relEl?.selectedOptions?.[0];
+  if (opt && opt.dataset.gtype === 'child'){
+    const fSel = document.getElementById('rg-foreign-sel');
+    if (fSel && fSel.value === '1') toggleRoomGuestForeign();
+  }
+}
+
+function syncRoomGuestIdType(){
+  const idTypeEl = document.getElementById('rg-idtype');
+  const fSel = document.getElementById('rg-foreign-sel');
+  if (idTypeEl && fSel && idTypeEl.value === 'Passport' && fSel.value !== '1'){
+    fSel.value = '1';
+    toggleRoomGuestForeign();
+  }
+}
+
 function toggleRoomGuestForeign(){
   const box = document.getElementById('rg-foreign-box');
-  const cb = document.getElementById('rg-foreign');
-  if (box && cb) box.style.display = cb.checked ? 'grid' : 'none';
+  const sel = document.getElementById('rg-foreign-sel');
+  const isFor = sel?.value === '1';
+  if (box) box.style.display = isFor ? 'grid' : 'none';
 }
 
 async function addRoomGuest(){
   if (!_currentBooking) return;
   const nameEl = document.getElementById('rg-name');
-  const typeEl = document.getElementById('rg-type');
+  const relEl = document.getElementById('rg-relation');
   const idTypeEl = document.getElementById('rg-idtype');
   const idNumEl = document.getElementById('rg-idnum');
-  const forEl = document.getElementById('rg-foreign');
+  const fSel = document.getElementById('rg-foreign-sel');
   const ctryEl = document.getElementById('rg-country');
   const visaEl = document.getElementById('rg-visa');
   const full_name = (nameEl?.value || '').trim();
-  if (!full_name){ toast('Occupant name required', 'e'); nameEl?.focus(); return; }
-  const is_foreign = !!forEl?.checked;
+  if (!full_name){ toast('Guest name required', 'e'); nameEl?.focus(); return; }
+  const relVal = relEl?.value || 'companion';
+  const guest_type = relVal === 'child' ? 'child' : 'adult';
+  const is_foreign = fSel?.value === '1';
   const id_proof_number = (idNumEl?.value || '').trim() || null;
   const passport_number = is_foreign ? id_proof_number : null;
   const { data, error } = await _sb.rpc('sbp_booking_guest_add', {
@@ -1203,7 +1240,7 @@ async function addRoomGuest(){
     p_booking_id: _currentBooking.id,
     p_data: {
       full_name,
-      guest_type: typeEl?.value || 'adult',
+      guest_type,
       id_proof_type: (idTypeEl?.value || '').trim() || (is_foreign ? 'Passport' : null),
       id_proof_number,
       is_foreign,
@@ -1213,7 +1250,7 @@ async function addRoomGuest(){
     }
   });
   if (error || !data || !data.ok){ toast('Could not add guest: ' + (error?.message || data?.error || 'failed'), 'e'); return; }
-  toast('? Occupant added', 's');
+  toast('? Guest added', 's');
   await openDet(_currentBooking.id);
 }
 
@@ -1221,7 +1258,7 @@ async function removeRoomGuest(guestId){
   if (!_currentBooking || !guestId) return;
   const { data, error } = await _sb.rpc('sbp_booking_guest_remove', { p_shop_id: _shopId, p_guest_id: guestId });
   if (error || !data || !data.ok){ toast('Could not remove guest: ' + (error?.message || data?.error || 'failed'), 'e'); return; }
-  toast('? Occupant removed', 's');
+  toast('? Guest removed', 's');
   await openDet(_currentBooking.id);
 }
 
