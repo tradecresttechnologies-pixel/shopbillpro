@@ -954,6 +954,9 @@ async function renderDetail(){
         const editBtn = canEditGuests
           ? `<button type="button" onclick="event.stopPropagation();startEditRoomGuest('${g.id}')" style="padding:4px 8px;border-radius:6px;border:1px solid var(--bord);background:var(--bg2);color:var(--t1);font-size:11px;font-weight:600;cursor:pointer">Edit</button>`
           : '';
+        const primBtn = (!g.is_primary && canEditGuests)
+          ? `<button type="button" onclick="event.stopPropagation();setPrimaryRoomGuest('${g.id}')" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(59,130,246,.35);background:rgba(59,130,246,.08);color:#2563EB;font-size:11px;font-weight:600;cursor:pointer">Make Primary</button>`
+          : '';
         const delBtn = (!g.is_primary && canEditGuests)
           ? `<button type="button" onclick="event.stopPropagation();removeRoomGuest('${g.id}')" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(239,68,68,.35);background:rgba(239,68,68,.08);color:#EF4444;font-size:11px;font-weight:600;cursor:pointer">Delete</button>`
           : '';
@@ -1342,6 +1345,16 @@ async function removeRoomGuest(guestId){
   if (error || !data || !data.ok){ toast('Could not remove guest: ' + (error?.message || data?.error || 'failed'), 'e'); return; }
   if (window._editingGuestId === guestId) window._editingGuestId = null;
   toast('Guest removed', 's');
+  await loadBookings();
+  await openDet(_currentBooking.id);
+}
+
+async function setPrimaryRoomGuest(guestId){
+  if (!_currentBooking || !guestId) return;
+  if (!confirm('Set this guest as the Primary Guest for this booking?')) return;
+  const { data, error } = await _sb.rpc('sbp_booking_guest_set_primary', { p_shop_id: _shopId, p_guest_id: guestId });
+  if (error || !data || !data.ok){ toast('Could not set primary guest: ' + (error?.message || data?.error || 'failed'), 'e'); return; }
+  toast('Primary guest updated', 's');
   await loadBookings();
   await openDet(_currentBooking.id);
 }
