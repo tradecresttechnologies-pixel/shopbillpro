@@ -932,6 +932,48 @@ async function renderDetail(){
   const totalSgst = roomSgst + extrasSgst;
   const totalTax  = totalCgst + totalSgst;
 
+  let roomGuests = [];
+  try {
+    const { data: gData, error: gErr } = await _sb.rpc('sbp_booking_guests_list', { p_shop_id: _shopId, p_booking_id: b.id });
+    if (!gErr && gData && gData.ok && Array.isArray(gData.guests)) roomGuests = gData.guests;
+  } catch (e) {}
+  const guestsHtml = roomGuests.length
+    ? roomGuests.map(g => {
+        const idTxt = g.is_foreign
+          ? `Passport: ${escHtml(g.passport_number || 'Missing')} (${escHtml(g.guest_country || 'Country?')})`
+          : (g.id_proof_number ? `${escHtml(g.id_proof_type || 'ID')}: ${escHtml(g.id_proof_number)}` : 'ID not recorded');
+        const badge = g.is_primary
+          ? `<span style="font-size:9px;padding:1px 6px;border-radius:5px;background:rgba(59,130,246,.16);color:#60A5FA;font-weight:700;margin-left:6px">PRIMARY</span>`
+          : `<span style="font-size:9px;padding:1px 6px;border-radius:5px;background:rgba(16,185,129,.15);color:#34D399;font-weight:700;margin-left:6px">${escHtml((g.guest_type||'adult').toUpperCase())}</span>`;
+        const rmBtn = (!g.is_primary && b.status !== 'checked_out' && b.status !== 'cancelled')
+          ? `<button type="button" class="x-rm" onclick="event.stopPropagation();removeRoomGuest('${g.id}')" title="Remove guest">?</button>`
+          : '';
+        return `<div class="extra-item" style="align-items:flex-start"><div class="x-name"><div><strong>${escHtml(g.full_name)}</strong>${badge}</div><div style="font-size:10px;color:var(--t2);margin-top:2px">${idTxt}${g.phone ? ' ? ' + escHtml(g.phone) : ''}</div></div>${rmBtn}</div>`;
+      }).join('')
+    : `<div style="font-size:11px;color:var(--t2);padding:4px 0">Primary guest: ${escHtml(b.customer_name || '?')}</div>`;
+  const addGuestFormHtml = (b.status !== 'checked_out' && b.status !== 'cancelled') ? `
+    <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--bord)">
+      <div style="font-size:10px;font-weight:700;color:var(--t2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px">+ Add Accompanying Guest</div>
+      <div style="display:grid;grid-template-columns:1.4fr .8fr;gap:6px;margin-bottom:6px">
+        <input type="text" id="rg-name" class="finp" placeholder="Full name" style="padding:7px 9px;font-size:12px"/>
+        <select id="rg-type" class="fsel" style="padding:7px 8px;font-size:12px">
+          <option value="adult">Adult</option>
+          <option value="child">Child</option>
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
+        <input type="text" id="rg-idtype" class="finp" placeholder="ID type (Aadhaar, Civil ID, Passport)" style="padding:7px 9px;font-size:12px"/>
+        <input type="text" id="rg-idnum" class="finp" placeholder="ID / Passport number" style="padding:7px 9px;font-size:12px"/>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:11px;color:var(--t2)">
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="rg-foreign" onchange="toggleRoomGuestForeign()"/> Foreign guest</label>
+        <button type="button" class="btn-sec" onclick="addRoomGuest()" style="padding:5px 10px;font-size:11px;width:auto">+ Add Occupant</button>
+      </div>
+      <div id="rg-foreign-box" style="display:none;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px">
+        <input type="text" id="rg-country" class="finp" placeholder="Country" style="padding:7px 9px;font-size:12px"/>
+        <input type="text" id="rg-visa" class="finp" placeholder="Visa no. (optional)" style="padding:7px 9px;font-size:12px"/>
+      </div>
+    </div>` : '';
   const sb=SBPHotel.statusBadgeColor(b.status);
   // BATCH 022C 030e — prefer live totals from RPC (consistent with folio + bill).
   // Fall back to local computation if older RPC version returned no live_* fields.
@@ -1012,6 +1054,11 @@ async function renderDetail(){
       ${b.id_proof_type?`<div class="det-row"><span class="k">ID</span><span class="v">${escHtml(b.id_proof_type)}: ${escHtml(b.id_proof_number||'—')}</span></div>`:''}
       ${b.is_foreign?`<div class="det-row"><span class="k">Country</span><span class="v">${escHtml(b.guest_country||'—')}</span></div><div class="det-row"><span class="k">Passport</span><span class="v">${escHtml(b.passport_number||'—')}</span></div>`:''}
       ${b.notes?`<div class="det-row"><span class="k">Notes</span><span class="v" style="font-size:11px;font-style:italic;text-align:right">"${escHtml(b.notes)}"</span></div>`:''}
+    </div>
+    <div class="det-section">
+      <div class="det-h">?? <span class="lang-en">Room Occupants</span> (${roomGuests.length || (Number(b.num_adults||1) + Number(b.num_children||0))})</div>
+      ${guestsHtml}
+      ${addGuestFormHtml}
     </div>
 
     <div class="det-section">
@@ -1131,11 +1178,69 @@ function _sendConfirmationForBooking(b){
   toast('Opening WhatsApp…','s');
 }
 
+function toggleRoomGuestForeign(){
+  const box = document.getElementById('rg-foreign-box');
+  const cb = document.getElementById('rg-foreign');
+  if (box && cb) box.style.display = cb.checked ? 'grid' : 'none';
+}
+
+async function addRoomGuest(){
+  if (!_currentBooking) return;
+  const nameEl = document.getElementById('rg-name');
+  const typeEl = document.getElementById('rg-type');
+  const idTypeEl = document.getElementById('rg-idtype');
+  const idNumEl = document.getElementById('rg-idnum');
+  const forEl = document.getElementById('rg-foreign');
+  const ctryEl = document.getElementById('rg-country');
+  const visaEl = document.getElementById('rg-visa');
+  const full_name = (nameEl?.value || '').trim();
+  if (!full_name){ toast('Occupant name required', 'e'); nameEl?.focus(); return; }
+  const is_foreign = !!forEl?.checked;
+  const id_proof_number = (idNumEl?.value || '').trim() || null;
+  const passport_number = is_foreign ? id_proof_number : null;
+  const { data, error } = await _sb.rpc('sbp_booking_guest_add', {
+    p_shop_id: _shopId,
+    p_booking_id: _currentBooking.id,
+    p_data: {
+      full_name,
+      guest_type: typeEl?.value || 'adult',
+      id_proof_type: (idTypeEl?.value || '').trim() || (is_foreign ? 'Passport' : null),
+      id_proof_number,
+      is_foreign,
+      guest_country: is_foreign ? ((ctryEl?.value || '').trim() || null) : null,
+      passport_number,
+      visa_number: is_foreign ? ((visaEl?.value || '').trim() || null) : null
+    }
+  });
+  if (error || !data || !data.ok){ toast('Could not add guest: ' + (error?.message || data?.error || 'failed'), 'e'); return; }
+  toast('? Occupant added', 's');
+  await openDet(_currentBooking.id);
+}
+
+async function removeRoomGuest(guestId){
+  if (!_currentBooking || !guestId) return;
+  const { data, error } = await _sb.rpc('sbp_booking_guest_remove', { p_shop_id: _shopId, p_guest_id: guestId });
+  if (error || !data || !data.ok){ toast('Could not remove guest: ' + (error?.message || data?.error || 'failed'), 'e'); return; }
+  toast('? Occupant removed', 's');
+  await openDet(_currentBooking.id);
+}
+
 async function doCheckIn(){
-  if(!confirm('Check this guest in now?'))return;
+  if(!confirm('Verify ID, room readiness, and check this guest in now?'))return;
   const res=await SBPHotel.bookings.checkIn(_shopId, _currentBooking.id);
-  if(!res.ok){toast(res.error||'Check-in failed','e');return}
-  toast('✅ Checked in','s');
+  if(!res || !res.ok){
+    const code = res?.error || 'Check-in failed';
+    const msgMap = {
+      room_not_ready: `Room ${res?.room_number || ''} is ${res?.room_status || 'not ready'} ? mark clean/inspected first`,
+      room_already_occupied: `Room ${res?.room_number || ''} is already occupied by an active stay`,
+      missing_guest_id: 'Guest ID proof is required before check-in',
+      missing_foreign_guest_docs: 'Foreign guest country and passport number are required before check-in',
+      room_not_assigned: 'Assign a room before checking in'
+    };
+    toast(msgMap[code] || code, 'e', 4500);
+    return;
+  }
+  toast('? Checked in','s');
   closeModal('det-modal');
   await loadBookings();
   const sm=await SBPHotel.summary(_shopId); if(sm.ok)_summary=sm; renderSummary();
