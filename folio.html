@@ -1400,7 +1400,7 @@ async function saveExtra(){
   btn.disabled = true; btn.textContent = '⏳ Saving…';
   try {
     const res = await SBPHotel.extras.add(_shopId, _bookingId, {
-      category: cat, description: desc, qty: qty, unit_price: rate
+      category: (String(cat || 'service').trim().toLowerCase() === 'tel' ? 'telephone' : String(cat || 'service').trim().toLowerCase()), description: desc, qty: qty, unit_price: rate
     });
     if(!res.ok){ throw new Error(res.error||'save_failed') }
     toast('✓ Added to folio', 's');
@@ -1834,10 +1834,11 @@ async function loadPickerData(){
           if (!row?.id) return;
           const fRes = await window.SBPHotel.folio.get(_shopId, row.id);
           const fData = fRes?.data || fRes;
-          const ft = fData?.totals || fData?.folio?.totals || fData;
+          const ft = fData?.folio?.totals || fData?.totals || fData?.folio || fData;
           if (ft && (ft.grand_total !== undefined || ft.balance_due !== undefined || ft.paid_amount !== undefined)) {
             if (ft.grand_total !== undefined && ft.grand_total !== null) row.live_grand_total = parseFloat(ft.grand_total) || 0;
-            if (ft.paid_amount  !== undefined && ft.paid_amount  !== null) row.live_paid_amount  = parseFloat(ft.paid_amount)  || 0;
+            const _paidVal = ft.paid_amount ?? ft.payments_total;
+          if (_paidVal !== undefined && _paidVal !== null) row.live_paid_amount = parseFloat(_paidVal) || 0;
             if (ft.balance_due  !== undefined && ft.balance_due  !== null) row.live_balance_due  = parseFloat(ft.balance_due)  || 0;
           }
         } catch (_) {}
