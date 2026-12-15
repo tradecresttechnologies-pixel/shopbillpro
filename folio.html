@@ -1828,22 +1828,6 @@ async function loadPickerData(){
     if(error){ throw new Error(error.message||'rpc_error') }
     if(!data || !data.ok){ throw new Error(data?.error||'load_failed') }
     const _rawRows = data.bookings || data.rows || [];
-    if (window.SBPHotel?.folio?.get && _rawRows.length && _rawRows.length <= 30) {
-      await Promise.all(_rawRows.map(async (row) => {
-        try {
-          if (!row?.id) return;
-          const fRes = await window.SBPHotel.folio.get(_shopId, row.id);
-          const fData = fRes?.data || fRes;
-          const ft = fData?.folio?.totals || fData?.totals || fData?.folio || fData;
-          if (ft && (ft.grand_total !== undefined || ft.balance_due !== undefined || ft.paid_amount !== undefined)) {
-            if (ft.grand_total !== undefined && ft.grand_total !== null) row.live_grand_total = parseFloat(ft.grand_total) || 0;
-            const _paidVal = ft.paid_amount ?? ft.payments_total;
-          if (_paidVal !== undefined && _paidVal !== null) row.live_paid_amount = parseFloat(_paidVal) || 0;
-            if (ft.balance_due  !== undefined && ft.balance_due  !== null) row.live_balance_due  = parseFloat(ft.balance_due)  || 0;
-          }
-        } catch (_) {}
-      }));
-    }
     _pickerAll = _rawRows;
     updatePickerCounts();
     renderPicker();
@@ -1930,7 +1914,8 @@ function renderPicker(){
   grid.innerHTML = rows.map(b => {
     // BATCH 022C 030e — use live totals from the RPC (consistent with folio + bill).
     // Fall back to legacy fields only if the RPC didn't return them (older deploy).
-    const _roomFallback = (parseFloat(b.room_rate ?? b.nightly_rate ?? b.rate_per_night ?? 0) || 0) * (parseInt(b.num_nights ?? 1, 10) || 1) + (parseFloat(b.extras_total ?? 0) || 0);
+    const _baseRoom = (parseFloat(b.room_total ?? 0) || ((parseFloat(b.rate_per_night ?? b.room_rate ?? b.nightly_rate ?? 0) || 0) * (parseInt(b.num_nights ?? 1, 10) || 1)));
+    const _roomFallback = _baseRoom + (parseFloat(b.extras_total ?? 0) || 0);
     const grand   = parseFloat(b.live_grand_total ?? b.grand_total ?? b.folio_total ?? b.total_amount ?? _roomFallback) || 0;
     const paid    = parseFloat(b.live_paid_amount ?? b.advance_amount ?? 0);
     const balance = parseFloat(b.live_balance_due ?? Math.max(0, grand - paid));
