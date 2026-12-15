@@ -1422,31 +1422,35 @@ async function saveExtra(){
   if(!desc){ toast('Description required', 'e'); $('#ex-desc').focus(); return; }
   if(rate <= 0){ toast('Rate must be > 0', 'e'); $('#ex-rate').focus(); return; }
 
-  _busy = true;
-  const btn = $('#ex-save-btn');
-  btn.disabled = true; btn.textContent = '⏳ Saving…';
-  try {
   const normCat = (String(cat || 'service').trim().toLowerCase() === 'tel' ? 'telephone' : String(cat || 'service').trim().toLowerCase());
   const gstSel = ($('#ex-gst') ? $('#ex-gst').value : (normCat === 'food' ? 'inc:0' : 'exc:0'));
   const [gstMode, gstRateStr] = String(gstSel || 'exc:0').split(':');
   const isGstInclusive = gstMode === 'inc' || normCat === 'food';
   const gstRateVal = isGstInclusive ? 0 : (parseFloat(gstRateStr || '0') || 0);
+
+  _busy = true;
+  const btn = $('#ex-save-btn');
+  if(btn){ btn.disabled = true; btn.textContent = '? Saving?'; }
   try {
     const res = await SBPHotel.extras.add(_shopId, _bookingId, {
-      category: normCat, description: desc, qty: qty, unit_price: rate,
-      gst_rate: gstRateVal, gst_inclusive: isGstInclusive
+      category: normCat,
+      description: desc,
+      qty: qty,
+      unit_price: rate,
+      gst_rate: gstRateVal,
+      gst_inclusive: isGstInclusive
     });
-    });
-    if(!res.ok){ throw new Error(res.error||'save_failed') }
-    toast('✓ Added to folio', 's');
+    if(!res || !res.ok){ throw new Error((res && res.error) || 'save_failed'); }
+    toast('? Added to folio', 's');
     closeModal('extra-modal');
     await loadFolio();
   } catch(e){
-    toast('Could not add: ' + (e.message||'unknown'), 'e');
+    toast('Could not add: ' + ((e && e.message) || 'unknown'), 'e');
   } finally {
     _busy = false;
-    btn.disabled = false; btn.textContent = '💾 Add to Folio';
+    if(btn){ btn.disabled = false; btn.textContent = '?? Add to Folio'; }
   }
+}
 }
 
 async function removeExtra(id){
