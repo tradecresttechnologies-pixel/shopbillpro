@@ -1,111 +1,172 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "cleanUrls": true,
-  "redirects": [
-    {
-      "source": "/login",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/signup",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/login.html",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/signup.html",
-      "destination": "/",
-      "permanent": false
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/s/:slug",
-      "destination": "https://jfqeirfrkjdkqqixivru.supabase.co/functions/v1/shop-page?slug=:slug"
-    },
-    {
-      "source": "/s/:slug/:rest*",
-      "destination": "https://jfqeirfrkjdkqqixivru.supabase.co/functions/v1/shop-page?slug=:slug"
-    },
-    {
-      "source": "/sitemap-shops.xml",
-      "destination": "https://jfqeirfrkjdkqqixivru.supabase.co/functions/v1/shop-sitemap"
-    },
-    {
-      "source": "/:path*",
-      "missing": [
-        {
-          "type": "host",
-          "value": "(.+\\.)?shopbillpro\\.in"
-        }
-      ],
-      "destination": "/domain-router"
-    },
-    {
-      "source": "/qr/:slug/:table",
-      "destination": "/qr-menu"
-    }
-  ],
-  "headers": [
-    {
-      "source": "/icons/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
-      ]
-    },
-    {
-      "source": "/sw.js",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
-      ]
-    },
-    {
-      "source": "/service-worker.js",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-        { "key": "Service-Worker-Allowed", "value": "/" }
-      ]
-    },
-    {
-      "source": "/manifest.json",
-      "headers": [
-        { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=300, must-revalidate" }
-      ]
-    },
-    {
-      "source": "/.well-known/:key.txt",
-      "headers": [
-        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=86400" }
-      ]
-    },
-    {
-      "source": "/sitemap-shops.xml",
-      "headers": [
-        { "key": "Content-Type", "value": "application/xml; charset=utf-8" }
-      ]
-    },
-    {
-      "source": "/s/:slug",
-      "headers": [
-        { "key": "Content-Type", "value": "text/html; charset=utf-8" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Content-Security-Policy", "value": "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; img-src 'self' https: data: blob:; style-src 'self' https: 'unsafe-inline'; font-src 'self' https: data:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https:; frame-ancestors 'none'" }
-      ]
-    },
-    {
-      "source": "/s/:slug/:rest*",
-      "headers": [
-        { "key": "Content-Type", "value": "text/html; charset=utf-8" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Content-Security-Policy", "value": "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; img-src 'self' https: data: blob:; style-src 'self' https: 'unsafe-inline'; font-src 'self' https: data:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https:; frame-ancestors 'none'" }
-      ]
-    }
-  ]
+    "$schema":  "https://openapi.vercel.sh/vercel.json",
+    "cleanUrls":  true,
+    "redirects":  [
+                      {
+                          "source":  "/login",
+                          "destination":  "/",
+                          "permanent":  false
+                      },
+                      {
+                          "source":  "/signup",
+                          "destination":  "/",
+                          "permanent":  false
+                      },
+                      {
+                          "source":  "/login.html",
+                          "destination":  "/",
+                          "permanent":  false
+                      },
+                      {
+                          "source":  "/signup.html",
+                          "destination":  "/",
+                          "permanent":  false
+                      }
+                  ],
+    "rewrites":  [
+                     {
+                         "source":  "/tools",
+                         "destination":  "https://tools.shopbillpro.in/tools"
+                     },
+                     {
+                         "source":  "/tools/:path*",
+                         "destination":  "https://tools.shopbillpro.in/tools/:path*"
+                     },
+                     {
+                         "source":  "/blog",
+                         "destination":  "https://tools.shopbillpro.in/blog"
+                     },
+                     {
+                         "source":  "/blog/:path*",
+                         "destination":  "https://tools.shopbillpro.in/blog/:path*"
+                     },
+                     {
+                         "source":  "/s/:slug",
+                         "destination":  "https://jfqeirfrkjdkqqixivru.supabase.co/functions/v1/shop-page?slug=:slug"
+                     },
+                     {
+                         "source":  "/s/:slug/:rest*",
+                         "destination":  "https://jfqeirfrkjdkqqixivru.supabase.co/functions/v1/shop-page?slug=:slug"
+                     },
+                     {
+                         "source":  "/sitemap-shops.xml",
+                         "destination":  "https://jfqeirfrkjdkqqixivru.supabase.co/functions/v1/shop-sitemap"
+                     },
+                     {
+                         "source":  "/:path*",
+                         "missing":  [
+                                         {
+                                             "type":  "host",
+                                             "value":  "(.+\\.)?shopbillpro\\.in"
+                                         }
+                                     ],
+                         "destination":  "/domain-router"
+                     },
+                     {
+                         "source":  "/qr/:slug/:table",
+                         "destination":  "/qr-menu"
+                     }
+                 ],
+    "headers":  [
+                    {
+                        "source":  "/icons/(.*)",
+                        "headers":  [
+                                        {
+                                            "key":  "Cache-Control",
+                                            "value":  "public, max-age=31536000, immutable"
+                                        }
+                                    ]
+                    },
+                    {
+                        "source":  "/sw.js",
+                        "headers":  [
+                                        {
+                                            "key":  "Cache-Control",
+                                            "value":  "no-cache, no-store, must-revalidate"
+                                        }
+                                    ]
+                    },
+                    {
+                        "source":  "/service-worker.js",
+                        "headers":  [
+                                        {
+                                            "key":  "Cache-Control",
+                                            "value":  "no-cache, no-store, must-revalidate"
+                                        },
+                                        {
+                                            "key":  "Service-Worker-Allowed",
+                                            "value":  "/"
+                                        }
+                                    ]
+                    },
+                    {
+                        "source":  "/manifest.json",
+                        "headers":  [
+                                        {
+                                            "key":  "Content-Type",
+                                            "value":  "application/manifest+json; charset=utf-8"
+                                        },
+                                        {
+                                            "key":  "Cache-Control",
+                                            "value":  "public, max-age=300, must-revalidate"
+                                        }
+                                    ]
+                    },
+                    {
+                        "source":  "/.well-known/:key.txt",
+                        "headers":  [
+                                        {
+                                            "key":  "Content-Type",
+                                            "value":  "text/plain; charset=utf-8"
+                                        },
+                                        {
+                                            "key":  "Cache-Control",
+                                            "value":  "public, max-age=86400"
+                                        }
+                                    ]
+                    },
+                    {
+                        "source":  "/sitemap-shops.xml",
+                        "headers":  [
+                                        {
+                                            "key":  "Content-Type",
+                                            "value":  "application/xml; charset=utf-8"
+                                        }
+                                    ]
+                    },
+                    {
+                        "source":  "/s/:slug",
+                        "headers":  [
+                                        {
+                                            "key":  "Content-Type",
+                                            "value":  "text/html; charset=utf-8"
+                                        },
+                                        {
+                                            "key":  "X-Content-Type-Options",
+                                            "value":  "nosniff"
+                                        },
+                                        {
+                                            "key":  "Content-Security-Policy",
+                                            "value":  "default-src \u0027self\u0027 https: data: blob: \u0027unsafe-inline\u0027 \u0027unsafe-eval\u0027; img-src \u0027self\u0027 https: data: blob:; style-src \u0027self\u0027 https: \u0027unsafe-inline\u0027; font-src \u0027self\u0027 https: data:; script-src \u0027self\u0027 https: \u0027unsafe-inline\u0027 \u0027unsafe-eval\u0027; connect-src \u0027self\u0027 https:; frame-ancestors \u0027none\u0027"
+                                        }
+                                    ]
+                    },
+                    {
+                        "source":  "/s/:slug/:rest*",
+                        "headers":  [
+                                        {
+                                            "key":  "Content-Type",
+                                            "value":  "text/html; charset=utf-8"
+                                        },
+                                        {
+                                            "key":  "X-Content-Type-Options",
+                                            "value":  "nosniff"
+                                        },
+                                        {
+                                            "key":  "Content-Security-Policy",
+                                            "value":  "default-src \u0027self\u0027 https: data: blob: \u0027unsafe-inline\u0027 \u0027unsafe-eval\u0027; img-src \u0027self\u0027 https: data: blob:; style-src \u0027self\u0027 https: \u0027unsafe-inline\u0027; font-src \u0027self\u0027 https: data:; script-src \u0027self\u0027 https: \u0027unsafe-inline\u0027 \u0027unsafe-eval\u0027; connect-src \u0027self\u0027 https:; frame-ancestors \u0027none\u0027"
+                                        }
+                                    ]
+                    }
+                ]
 }
