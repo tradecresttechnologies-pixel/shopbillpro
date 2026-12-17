@@ -1,4 +1,4 @@
-// supabase/functions/shop-sitemap/index.ts
+﻿// supabase/functions/shop-sitemap/index.ts
 //
 // v8.0 — Public sitemap for shop websites.
 //
@@ -23,7 +23,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const SUPABASE_URL      = Deno.env.get("SUPABASE_URL")      ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 
-const APP_ORIGIN = "https://app.shopbillpro.in";
+const APP_ORIGIN = "https://shopbillpro.in";
 
 function escXml(s: unknown): string {
   return String(s == null ? "" : s)
