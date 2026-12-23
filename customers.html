@@ -47,6 +47,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 
 <script src="lang.js"></script>
+<script src="lib/bill-calc.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
 <script src="conversion.js"></script>
@@ -963,7 +965,7 @@ function renderCustomers(list){
   }
 
   // Update summary
-  const totalDue=list.reduce((s,c)=>s+custLiveBal(c.name),0);
+  const totalDue=SbpCache.outstanding(_bills); // SBP-02: same as dashboard/reports, ignores search filter
   const clearCount=list.filter(c=>custLiveBal(c.name)<=0).length;
   document.getElementById('sum-total').textContent=list.length;
   document.getElementById('sum-due').textContent=fINR(totalDue);
@@ -1207,9 +1209,9 @@ function sbpShowMarkAsPaidPrompt(name, phone, amount){
 async function sbpMarkCustomerPaid(custName, amount){
   amount = parseFloat(amount)||0;
   if(amount <= 0) return;
-  const bills = JSON.parse(localStorage.getItem('sbp_bills')||'[]');
+  const bills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
   const open = bills
-    .filter(b => b.status !== 'Voided' && (b.customer_name||'').toLowerCase()===custName.toLowerCase() && parseFloat(b.balance_due||0) > 0)
+    .filter(b => (b.status||'').toLowerCase() !== 'voided' && (b.customer_name||'').toLowerCase()===custName.toLowerCase() && parseFloat(b.balance_due||0) > 0)
     .sort((a,b) => new Date(a.invoice_date||a.created_at||0) - new Date(b.invoice_date||b.created_at||0));
   let remaining = amount;
   const now = new Date().toISOString();
@@ -1220,7 +1222,7 @@ async function sbpMarkCustomerPaid(custName, amount){
     const apply = Math.min(due, remaining);
     b.paid_amount = (parseFloat(b.paid_amount)||0) + apply;
     b.balance_due = Math.max(0, due - apply);
-    b.status = b.balance_due <= 0 ? 'Paid' : 'Partial';
+    b.status = SbpCache.statusFromAmounts(b.grand_total, b.paid_amount);
     b.payment_mode = 'UPI';
     if(!b.audit_log) b.audit_log = [];
     b.audit_log.unshift({action:'mark_paid_via_reminder', ts:now, user:'Owner', note:'Marked paid after WA reminder', after:{paid_amount:b.paid_amount, balance_due:b.balance_due, status:b.status}});
@@ -1233,22 +1235,22 @@ async function sbpMarkCustomerPaid(custName, amount){
     }
   }
   // Update customer balance — match by ID/phone first
-  const custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
+  const custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
   let ci = custs.findIndex(c=>c.name===custName);
   if(ci>=0){
     custs[ci].balance = Math.max(0, parseFloat(custs[ci].balance||0) - amount);
-    localStorage.setItem('sbp_customers',JSON.stringify(custs));
+    SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),custs);
     if(navigator.onLine && window._sb && custs[ci].id && !String(custs[ci].id).startsWith('local_')){
       try { await window._sb.from('customers').update({balance: custs[ci].balance}).eq('id', custs[ci].id); } catch(e){}
     }
   }
-  localStorage.setItem('sbp_bills', JSON.stringify(bills));
+  SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),bills);
   toast('✅ Marked ₹'+amount.toLocaleString('en-IN')+' as paid for '+custName, 's', 4000);
   if(typeof applySearch === 'function') applySearch();
 }
 
 function getLastBillDate(custName){
-  const bills=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
+  const bills=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
   const custBills=bills.filter(b=>(b.customer_name||'').toLowerCase()===custName.toLowerCase());
   if(!custBills.length)return null;
   const dates=custBills.map(b=>new Date(b.invoice_date||b.created_at||0).getTime()).filter(d=>d>0);
@@ -1449,7 +1451,7 @@ async function saveCustomer(){
       if(_online&&_shopId&&!String(_editingCustId).startsWith('local_')){
         await _sb.from('customers').update(custData).eq('id',_editingCustId);
       }
-      localStorage.setItem('sbp_customers',JSON.stringify(_custs));
+      SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);
       toast('✅ '+name+' updated!','s');
     }else{
       // Create new
@@ -1462,7 +1464,7 @@ async function saveCustomer(){
       }
       if(!saved)saved={...newC,id:'local_'+Date.now(),created_at:new Date().toISOString()};
       _custs.unshift(saved);
-      localStorage.setItem('sbp_customers',JSON.stringify(_custs));
+      SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);
       toast('✅ '+name+' added!','s');
     }
     closeModal('add-cust-modal');
@@ -1532,7 +1534,7 @@ function cancelDeleteCustomer(){
 
 async function deleteCustomer(custId,name){
   _custs=_custs.filter(c=>String(c.id)!==String(custId));
-  localStorage.setItem('sbp_customers',JSON.stringify(_custs));
+  SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);
   if(_online&&!String(custId).startsWith('local_')){
     await _sb.from('customers').delete().eq('id',custId);
   }
@@ -1686,7 +1688,7 @@ async function saveExpense(){
   }
   if(!saved)saved={...exp,id:'local_'+Date.now(),created_at:new Date().toISOString()};
   _expenses.unshift(saved);
-  localStorage.setItem('sbp_expenses',JSON.stringify(_expenses));
+  SbpCache.writeCache(localStorage,'sbp_expenses',localStorage.getItem('sbp_shop_id'),_expenses);
   closeModal('add-expense-modal');
   renderLedger(_ledgerFilter);
   toast('✅ Expense saved!','s');
@@ -1705,7 +1707,7 @@ function custLiveBal(custName){
   return _bills
     .filter(b=>(b.customer_name||'').toLowerCase()===custName.toLowerCase())
     .filter(b=>!isVoided(b))
-    .reduce((s,b)=>s+parseFloat(b.balance_due||0), 0);
+    .reduce((s,b)=>s+Math.max(0,parseFloat(b.balance_due||0)), 0);
 }
 function custLiveSales(custName){
   if(!custName) return {bills:[],activeBills:[],totalVal:0,totalPaid:0,voidedCount:0,voidedVal:0};
@@ -1768,7 +1770,7 @@ async function backfillCustomersFromBills(){
   }
 
   if(added>0){
-    localStorage.setItem('sbp_customers',JSON.stringify(_custs));
+    SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);
     applyFilters();
     toast('✅ '+added+' customer'+(added>1?'s':'')+' auto-added from bills','s');
   }
@@ -1852,7 +1854,7 @@ async function doCollectPayment(){
     // Apply to oldest unpaid bills first
     let remaining=amt;
     const custBills=_bills
-      .filter(b=>(b.customer_name||'').toLowerCase()===cust.name.toLowerCase()&&parseFloat(b.balance_due||0)>0)
+      .filter(b=>(b.status||'').toLowerCase()!=='voided'&&(b.customer_name||'').toLowerCase()===cust.name.toLowerCase()&&parseFloat(b.balance_due||0)>0)
       .sort((a,b)=>new Date(a.invoice_date||a.created_at)-new Date(b.invoice_date||b.created_at));
 
     for(const bill of custBills){
@@ -1861,7 +1863,7 @@ async function doCollectPayment(){
       const apply=Math.min(remaining,billBal);
       const newBillBal=Math.max(0,billBal-apply);
       const newPaid=parseFloat(bill.paid_amount||0)+apply;
-      const newStatus=newBillBal<=0?'Paid':'Partial';
+      const newStatus=SbpCache.statusFromAmounts(bill.grand_total,newPaid);
       remaining-=apply;
 
       const bi=_bills.findIndex(x=>String(x.id)===String(bill.id));
@@ -1874,7 +1876,7 @@ async function doCollectPayment(){
         }).eq('id',bill.id);
       }
     }
-    localStorage.setItem('sbp_bills',JSON.stringify(_bills));
+    SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
 
     // Record in payments table
     if(_online&&_shopId){
@@ -1925,9 +1927,9 @@ async function init(){
   _resetTimer();
 
   // Load from cache first (instant)
-  _custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
-  _bills=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
-  _expenses=JSON.parse(localStorage.getItem('sbp_expenses')||'[]');
+  _custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
+  _bills=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
+  _expenses=SbpCache.readCache(localStorage,'sbp_expenses',localStorage.getItem('sbp_shop_id'));
   applyFilters();
 
   // Check URL params
@@ -1945,12 +1947,12 @@ async function init(){
         // Previously fetched only item_name, which poisoned the localStorage
         // cache and caused bill-view from Customer→Bill path to render ₹0
         // and lose ROOM/SERVICE kind badges.
-        _sb.from('bills').select('*,bill_items(*)').eq('shop_id',_shopId).order('created_at',{ascending:false}).limit(200),
+        SbpCache.fetchAllBills(_sb,_shopId).then(data=>({data})),
         _sb.from('expenses').select('*').eq('shop_id',_shopId).order('expense_date',{ascending:false}).limit(200)
       ]);
-      if(custRes.data){_custs=custRes.data;localStorage.setItem('sbp_customers',JSON.stringify(_custs))}
-      if(billRes.data){_bills=billRes.data;localStorage.setItem('sbp_bills',JSON.stringify(_bills))}
-      if(expRes.data){_expenses=expRes.data;localStorage.setItem('sbp_expenses',JSON.stringify(_expenses))}
+      if(custRes.data){_custs=custRes.data;SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs)}
+      if(billRes.data){_bills=SbpCache.mergeBills(billRes.data,SbpCache.readCache(localStorage,'sbp_bills',_shopId),_shopId);SbpCache.writeCache(localStorage,'sbp_bills',_shopId,_bills)}
+      if(expRes.data){_expenses=expRes.data;SbpCache.writeCache(localStorage,'sbp_expenses',localStorage.getItem('sbp_shop_id'),_expenses)}
       applyFilters();
       if(_currentView==='ledger')renderLedger(_ledgerFilter);
       await backfillCustomersFromBills();
@@ -1999,7 +2001,8 @@ async function refreshShopPlan() {
   try {
     const { data: { user } } = await _sb.auth.getUser();
     if (!user) return;
-    const { data: shops } = await _sb.from('shops').select('*').eq('owner_id', user.id).limit(1);
+    const _curShopId = localStorage.getItem('sbp_shop_id');
+    const { data: shops } = _curShopId ? await _sb.from('shops').select('*').eq('id', _curShopId).limit(1) : await _sb.from('shops').select('*').eq('owner_id', user.id).limit(1);
     if (shops?.length) {
       localStorage.setItem('sbp_shop', JSON.stringify(shops[0]));
       localStorage.setItem('sbp_shop_id', shops[0].id);

@@ -47,6 +47,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 
 <script src="lang.js"></script>
+<script src="lib/bill-calc.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <script src="conversion.js"></script>
 <!-- BATCH 1B-C-Pilot v2: smart sidebar engine (handles both desktop #dsb and mobile .bnav) -->
 <script src="lib/sidebar-engine.js"></script>
@@ -1052,8 +1054,8 @@ function doSearch(q){
   const box=document.getElementById('srch-results');
   if(!q||!q.trim()){box.innerHTML='<div style="text-align:center;color:var(--t2);padding:20px;font-size:13px">Type to search...</div>';return}
   const term=q.trim().toLowerCase();
-  const bills=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
-  const custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
+  const bills=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
+  const custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
   const prods=JSON.parse(localStorage.getItem('sbp_products')||'[]');
   const mb=bills.filter(b=>(b.invoice_no||'').toLowerCase().includes(term)||(b.customer_name||'').toLowerCase().includes(term)).slice(0,5);
   const mc=custs.filter(c=>(c.name||'').toLowerCase().includes(term)||(c.whatsapp||'').includes(term)||(c.phone||'').includes(term)).slice(0,5);
@@ -1137,8 +1139,8 @@ function avatarColor(str='') {
 // ══ Load Dashboard ══
 async function loadDashboard() {
   // Load from cache first (instant)
-  const cachedBills = JSON.parse(localStorage.getItem('sbp_bills')     || '[]');
-  const cachedCusts = JSON.parse(localStorage.getItem('sbp_customers') || '[]');
+  const cachedBills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
+  const cachedCusts = SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
   _bills = cachedBills;
   _custs = cachedCusts;
   renderStats(_bills, _custs);
@@ -1148,27 +1150,16 @@ async function loadDashboard() {
   // Then fetch fresh from Supabase
   if (_online && _shopId) {
     try {
-      const [billRes, custRes] = await Promise.all([
-        _sb.from('bills').select('*, bill_items(*)').eq('shop_id', _shopId).order('created_at', { ascending: false }).limit(50),
+      // SBP-02/04: fetch ALL bills for this outlet (no limit truncation),
+      // merge only unsynced local_ rows of this outlet.
+      const [cloudBills, custRes] = await Promise.all([
+        SbpCache.fetchAllBills(_sb, _shopId),
         _sb.from('customers').select('*').eq('shop_id', _shopId).order('name')
       ]);
 
-      if (billRes.data) {
-        // FIX — Merge Supabase data with locally-updated bills, AND preserve any
-        // local-only bills (id starts with 'local_' OR not present in Supabase)
-        // that haven't synced yet — otherwise newly created bills disappear from dashboard.
-        const localBills = JSON.parse(localStorage.getItem('sbp_bills')||'[]');
-        const sbIds = new Set(billRes.data.map(b => String(b.id)));
-        // Start with Supabase data, prefer local version when local has newer payment data
-        const merged = billRes.data.map(sb => {
-          const local = localBills.find(l=>String(l.id)===String(sb.id));
-          if(local && parseFloat(local.balance_due||0) < parseFloat(sb.balance_due||0)) return local;
-          return sb;
-        });
-        // Append any local-only bills (offline-created, not yet synced)
-        localBills.forEach(lb => {
-          if (!sbIds.has(String(lb.id))) merged.unshift(lb);
-        });
+      if (cloudBills) {
+        const localBills = SbpCache.readCache(localStorage,'sbp_bills',_shopId);
+        const merged = SbpCache.mergeBills(cloudBills, localBills, _shopId);
         // Sort newest first (created_at or invoice_date)
         merged.sort((a,b) => {
           const at = new Date(a.created_at||a.invoice_date||0).getTime();
@@ -1176,11 +1167,11 @@ async function loadDashboard() {
           return bt - at;
         });
         _bills = merged;
-        localStorage.setItem('sbp_bills', JSON.stringify(_bills));
+        SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
       }
       if (custRes.data) {
         _custs = custRes.data;
-        localStorage.setItem('sbp_customers', JSON.stringify(_custs));
+        SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);
       }
 
       renderStats(_bills, _custs);
@@ -1214,10 +1205,7 @@ function renderStats(bills, custs) {
   // Credit bills are still sales. Show collected separately in sub-text.
   const todaySales    = todayBillsActive.reduce((s, b) => s + parseFloat(b.grand_total || 0), 0);
   const todayCollected= todayBillsActive.reduce((s, b) => s + parseFloat(b.paid_amount || 0), 0);
-  const outstanding   = activeBills.filter(b => {
-    const nm = (b.customer_name||'').trim();
-    return nm && nm !== 'Walk-in Customer' && parseFloat(b.balance_due||0) > 0;
-  }).reduce((s, b) => s + parseFloat(b.balance_due || 0), 0);
+  const outstanding   = SbpCache.outstanding(activeBills); // SBP-02 shared definition
   // FIX #2 — Exclude voided from monthly GST aggregate too
   const monthActive = monthBills.filter(b => !isVoided(b));
   // FIX #4 — Split GST per supply_type (intra → CGST+SGST, inter → IGST)
@@ -1276,7 +1264,7 @@ function renderRecentBills(bills) {
     return;
   }
   el.innerHTML = bills.map(b => {
-    const sc     = (b.status || 'pending').toLowerCase();
+    const sc     = SbpCache.effectiveStatus(b).toLowerCase();
     const items  = b.bill_items?.map(i => i.item_name).join(', ') || b.items_summary || '—';
     const amt    = parseFloat(b.grand_total || 0);
     const paid   = parseFloat(b.paid_amount || 0);
@@ -1295,7 +1283,7 @@ function renderRecentBills(bills) {
           ${bal > 0 && !voided ? `<div style="font-size:10px;color:var(--acc2);margin-top:2px">Due: ${fINR(bal)}</div>` : ''}
         </div>
         <div class="bc-right">
-          <span class="badge ${sc}">${b.status || 'Pending'}</span>
+          <span class="badge ${sc}">${SbpCache.effectiveStatus(b)}</span>
         </div>
       </div>
     </div>`;
@@ -1311,7 +1299,7 @@ function renderOutstandingCusts(custs) {
   _bills.forEach(b=>{
     const bal = parseFloat(b.balance_due||0);
     const nm  = b.customer_name||'';
-    if(bal>0 && nm && nm!=='Walk-in Customer'){
+    if(bal>0 && nm && nm!=='Walk-in Customer' && (b.status||'').toLowerCase()!=='voided'){
       balMap[nm] = (balMap[nm]||0) + bal;
     }
   });
@@ -1665,7 +1653,7 @@ function showPlanBanner() {
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
   const plan = shop.plan || 'free';
   if (plan !== 'free') return;
-  const bills = JSON.parse(localStorage.getItem('sbp_bills') || '[]');
+  const bills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
   const ym = sbpYM();
   const count = bills.filter(b => (b.invoice_date||b.created_at||'').startsWith(ym)).length;
   const limit = 30;
@@ -1726,8 +1714,8 @@ function renderBizAlerts() {
   if(plan !== 'business' && !isActiveBeta) return;
 
   const products = JSON.parse(localStorage.getItem('sbp_products')||'[]');
-  const bills = JSON.parse(localStorage.getItem('sbp_bills')||'[]');
-  const customers = JSON.parse(localStorage.getItem('sbp_customers')||'[]');
+  const bills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
+  const customers = SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
 
   // Stock running out in ≤7 days
   const thirtyAgo = new Date(); thirtyAgo.setDate(thirtyAgo.getDate()-30);

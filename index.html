@@ -394,6 +394,17 @@ window.SBP_SUPABASE_KEY = SB_KEY;
 let _lang  = localStorage.getItem('sbp_lang')  || 'en';
 let _theme = localStorage.getItem('sbp_theme') || 'dark';
 let _tab   = 'login';
+/* SBP-03: tab from URL (?tab=signup / #signup), whitelist only so auth
+   hash tokens (#access_token=...&type=recovery) never parse as a tab. */
+try{
+  const _qt=new URLSearchParams(location.search).get('tab');
+  const _ht=(location.hash||'').slice(1);
+  if(_qt==='signup'||_ht==='signup') _tab='signup';
+  else if(_qt==='login'||_ht==='login') _tab='login';
+}catch(e){}
+const _isRecovery=/type=recovery/.test(location.hash||'');
+let _confirmEmail='';
+const _authRedirect=()=>window.location.origin+'/index.html?tab=login';
 
 const T = {
   en:{
@@ -408,6 +419,11 @@ const T = {
     f1:'Free Forever',f2:'Works Offline',f3:'GST Ready',f4:'WhatsApp Bills',
     login_title:'Welcome back',login_sub:'Login to your ShopBill Pro account',
     signup_title:'Create Account',signup_sub:'Start your free billing journey today',
+    confirm_title:'Confirm your email',confirm_sub:'We sent a confirmation link to',
+    confirm_spam:'Check inbox, spam and promotions. The link may take a few minutes.',
+    resend:'Resend confirmation email',resend_wait:'Resend in',
+    newpass_title:'Set new password',newpass_sub:'Enter a new password for your account',
+    savepass:'Save new password →',
   },
   hi:{
     appname:'ShopBill Pro',tagline:'हर दुकान के लिए स्मार्ट बिलिंग',free:'हमेशा मुफ्त',
@@ -421,6 +437,11 @@ const T = {
     f1:'हमेशा मुफ्त',f2:'ऑफलाइन काम करे',f3:'GST रेडी',f4:'WhatsApp बिल',
     login_title:'स्वागत है',login_sub:'ShopBill Pro में लॉगिन करें',
     signup_title:'खाता बनाएं',signup_sub:'आज से मुफ्त बिलिंग शुरू करें',
+    confirm_title:'ईमेल confirm करें',confirm_sub:'हमने confirmation link भेजा है',
+    confirm_spam:'Inbox, spam और promotions देखें। Link आने में कुछ मिनट लग सकते हैं।',
+    resend:'Confirmation email दोबारा भेजें',resend_wait:'दोबारा भेजें',
+    newpass_title:'नया पासवर्ड सेट करें',newpass_sub:'अपने खाते के लिए नया पासवर्ड डालें',
+    savepass:'नया पासवर्ड सेव करें →',
   }
 };
 
@@ -467,7 +488,7 @@ function signupFormHTML(prefix){return `
 <div class="ff"><label>${_t('semail')}</label><input type="email" id="${prefix}-s-email" placeholder="your@email.com" autocomplete="email"></div>
 <div class="ff"><label>${_t('sphone')}</label><input type="tel" id="${prefix}-s-phone" placeholder="${_lang==='hi'?'मोबाइल नंबर':'Mobile number'}" inputmode="numeric"></div>
 <div class="row2">
-  <div class="ff"><label>${_t('spass')}</label><div class="inp-wrap"><input type="password" id="${prefix}-s-pass" placeholder="Min 6 chars"><button class="eye-btn" onclick="togglePass('${prefix}-s-pass',this)" tabindex="-1">👁</button></div></div>
+  <div class="ff"><label>${_t('spass')}</label><div class="inp-wrap"><input type="password" id="${prefix}-s-pass" placeholder="Min 8 chars"><button class="eye-btn" onclick="togglePass('${prefix}-s-pass',this)" tabindex="-1">👁</button></div></div>
   <div class="ff"><label>${_t('spass2')}</label><div class="inp-wrap"><input type="password" id="${prefix}-s-pass2" placeholder="Repeat"><button class="eye-btn" onclick="togglePass('${prefix}-s-pass2',this)" tabindex="-1">👁</button></div></div>
 </div>
 <div class="ff">
@@ -505,6 +526,88 @@ function forgotFormHTML(prefix){return `
   </button>
 </div>`}
 
+function confirmFormHTML(prefix){return `
+<div class="form-forgot" style="display:block">
+  <button class="back-link" onclick="showTab('login','${prefix}')">← ${_t('back')}</button>
+  <div style="font-family:var(--font-h);font-size:18px;font-weight:800;margin-bottom:6px">${_t('confirm_title')}</div>
+  <div style="font-size:13px;color:var(--t2);margin-bottom:8px">${_t('confirm_sub')} <strong id="${prefix}-confirm-email"></strong></div>
+  <div style="font-size:13px;color:var(--t2);margin-bottom:20px">${_t('confirm_spam')}</div>
+  <button class="btn-pri" id="${prefix}-confirm-resend-btn" onclick="doResendConfirm('${prefix}')">
+    <span class="btn-txt">${_t('resend')}</span>
+    <div class="spinner"></div>
+  </button>
+</div>`}
+
+function resetFormHTML(prefix){return `
+<div class="form-forgot" style="display:block">
+  <div style="font-family:var(--font-h);font-size:18px;font-weight:800;margin-bottom:6px">${_t('newpass_title')}</div>
+  <div style="font-size:13px;color:var(--t2);margin-bottom:20px">${_t('newpass_sub')}</div>
+  <div class="ff"><label>${_t('spass')}</label><div class="inp-wrap"><input type="password" id="${prefix}-reset-pass" placeholder="Min 8 chars" autocomplete="new-password"><button class="eye-btn" onclick="togglePass('${prefix}-reset-pass',this)" tabindex="-1">👁</button></div></div>
+  <div class="ff"><label>${_t('spass2')}</label><div class="inp-wrap"><input type="password" id="${prefix}-reset-pass2" placeholder="Repeat" autocomplete="new-password"><button class="eye-btn" onclick="togglePass('${prefix}-reset-pass2',this)" tabindex="-1">👁</button></div></div>
+  <button class="btn-pri" id="${prefix}-reset-btn" onclick="doResetPassword('${prefix}')">
+    <span class="btn-txt">${_t('savepass')}</span>
+    <div class="spinner"></div>
+  </button>
+</div>`}
+
+function showConfirm(email,prefix){
+  _confirmEmail=email||_confirmEmail; _tab='confirm';
+  ['mob','ds'].forEach(p=>{
+    ['login','signup','forgot','reset'].forEach(f=>{const el=document.getElementById(p+'-form-'+f);if(el)el.style.display='none';});
+    const fc=document.getElementById(p+'-form-confirm'); if(fc)fc.style.display='block';
+    const em=document.getElementById(p+'-confirm-email'); if(em)em.textContent=_confirmEmail;
+    const tabs=document.getElementById(p+'-auth-tabs')||document.querySelector('.auth-tabs');
+    if(tabs)tabs.style.display='none';
+  });
+  const dt=document.getElementById('ds-form-title'); if(dt)dt.textContent=_t('confirm_title');
+  _resendCooldownTick();
+}
+function _resendCooldownTick(){
+  const until=parseInt(localStorage.getItem('sbp_resend_until')||'0');
+  const left=Math.ceil((until-Date.now())/1000);
+  ['mob','ds'].forEach(p=>{
+    const btn=document.getElementById(p+'-confirm-resend-btn'); if(!btn)return;
+    const txt=btn.querySelector('.btn-txt');
+    if(left>0){btn.disabled=true; if(txt)txt.textContent=_t('resend_wait')+' '+left+'s';}
+    else{btn.disabled=false; if(txt)txt.textContent=_t('resend');}
+  });
+  if(left>0) setTimeout(_resendCooldownTick,1000);
+}
+async function doResendConfirm(prefix){
+  if(!_confirmEmail)return;
+  if(Date.now()<parseInt(localStorage.getItem('sbp_resend_until')||'0'))return;
+  localStorage.setItem('sbp_resend_until',String(Date.now()+60000));
+  _resendCooldownTick();
+  const{error}=await _sb.auth.resend({type:'signup',email:_confirmEmail,options:{emailRedirectTo:_authRedirect()}});
+  if(error){toast('❌ '+error.message,'e',6000);return;}
+  toast(_lang==='hi'?'✅ Confirmation email दोबारा भेजा गया':'✅ Confirmation email resent — check inbox/spam','s',6000);
+}
+function showReset(){
+  _tab='reset';
+  ['mob','ds'].forEach(p=>{
+    ['login','signup','forgot','confirm'].forEach(f=>{const el=document.getElementById(p+'-form-'+f);if(el)el.style.display='none';});
+    const fr=document.getElementById(p+'-form-reset'); if(fr)fr.style.display='block';
+    const tabs=document.getElementById(p+'-auth-tabs')||document.querySelector('.auth-tabs');
+    if(tabs)tabs.style.display='none';
+  });
+  const dt=document.getElementById('ds-form-title'); if(dt)dt.textContent=_t('newpass_title');
+}
+async function doResetPassword(prefix){
+  const p=prefix||'mob';
+  const pass=(document.getElementById(p+'-reset-pass')||{}).value;
+  const pass2=(document.getElementById(p+'-reset-pass2')||{}).value;
+  if(!pass||pass.length<8){toast('❌ '+(_lang==='hi'?'पासवर्ड कम से कम 8 अक्षर का होना चाहिए':'Password must be at least 8 characters'),'e');return;}
+  if(pass!==pass2){toast('❌ '+(_lang==='hi'?'पासवर्ड मेल नहीं खाते':'Passwords do not match'),'e');return;}
+  setLoading(p+'-reset-btn',true);
+  const{error}=await _sb.auth.updateUser({password:pass});
+  setLoading(p+'-reset-btn',false);
+  if(error){toast('❌ '+error.message,'e',6000);return;}
+  toast(_lang==='hi'?'✅ पासवर्ड बदल गया — login करें':'✅ Password changed — please log in','s',6000);
+  try{history.replaceState(null,'',location.pathname+'?tab=login');}catch(e){}
+  try{await _sb.auth.signOut();}catch(e){}
+  showTab('login',p);
+}
+
 /* ── Render forms ── */
 function renderForms(prefix){
   const container = document.getElementById(prefix === 'mob' ? 'mobile-forms' : 'ds-forms');
@@ -512,7 +615,9 @@ function renderForms(prefix){
   container.innerHTML = `
     <div id="${prefix}-form-login">${loginFormHTML(prefix)}</div>
     <div id="${prefix}-form-signup" style="display:none">${signupFormHTML(prefix)}</div>
-    <div id="${prefix}-form-forgot" style="display:none">${forgotFormHTML(prefix)}</div>`;
+    <div id="${prefix}-form-forgot" style="display:none">${forgotFormHTML(prefix)}</div>
+    <div id="${prefix}-form-confirm" style="display:none">${confirmFormHTML(prefix)}</div>
+    <div id="${prefix}-form-reset" style="display:none">${resetFormHTML(prefix)}</div>`;
 }
 
 /* ── Tab switching ── */
@@ -526,6 +631,7 @@ function showTab(tab, prefix){
     if(fl) fl.style.display = tab==='login'?'block':'none';
     if(fs) fs.style.display = tab==='signup'?'block':'none';
     if(ff) ff.style.display = 'none';
+    ['confirm','reset'].forEach(f=>{const el=document.getElementById(p+'-form-'+f);if(el)el.style.display='none';});
     const tl = document.getElementById(p+'-tab-login')||document.getElementById('tab-login');
     const ts = document.getElementById(p+'-tab-signup')||document.getElementById('tab-signup');
     if(tl) tl.classList.toggle('on', tab==='login');
@@ -564,7 +670,9 @@ function setLang(lang, el, prefix){
   // Re-render forms
   renderForms('mob');
   renderForms('ds');
-  showTab(_tab);
+  if(_tab==='confirm') showConfirm(_confirmEmail);
+  else if(_tab==='reset') showReset();
+  else showTab(_tab);
   applyLang();
 }
 
@@ -579,7 +687,7 @@ function applyLang(){
   });
   const dt=document.getElementById('ds-form-title');
   const dsub=document.getElementById('ds-form-sub');
-  if(dt) dt.textContent=_tab==='login'?_t('login_title'):_t('signup_title');
+  if(dt) dt.textContent=_tab==='confirm'?_t('confirm_title'):_tab==='reset'?_t('newpass_title'):_tab==='login'?_t('login_title'):_t('signup_title');
   if(dsub) dsub.textContent=_tab==='login'?_t('login_sub'):_t('signup_sub');
 }
 
@@ -706,8 +814,13 @@ async function doLogin(prefix){
     const emailFmt=email.includes('@')?email:email+'@shopbillpro.app';
     const{data,error}=await _sb.auth.signInWithPassword({email:emailFmt,password:pass});
     if(error){
+      setLoading(p+'-login-btn',false);
+      if((error.code==='email_not_confirmed'||/not confirmed/i.test(error.message||'')) && email.includes('@')){
+        toast(_lang==='hi'?'❌ ईमेल confirm नहीं हुआ — link दोबारा भेजें':'❌ Email not confirmed — resend the link below','e',6000);
+        showConfirm(email,p); return;
+      }
       toast('❌ '+(error.message==='Invalid login credentials'?(_lang==='hi'?'गलत ईमेल या पासवर्ड':'Wrong email or password'):error.message),'e');
-      setLoading(p+'-login-btn',false);return;
+      return;
     }
     
     // ══ SECURITY (16-May): purge the previous account's cached data on
@@ -876,7 +989,7 @@ async function doSignup(prefix){
     const digits = phone.replace(/\D/g,'');
     if(digits.length < 10 || digits.length > 13){toast('❌ '+(_lang==='hi'?'सही फ़ोन नंबर डालें (10 अंक)':'Enter valid phone (10 digits)'),'e');return;}
   }
-  if(!pass||pass.length<6){toast('❌ '+(_lang==='hi'?'पासवर्ड कम से कम 6 अक्षर का होना चाहिए':'Password must be at least 6 characters'),'e');return;}
+  if(!pass||pass.length<8){toast('❌ '+(_lang==='hi'?'पासवर्ड कम से कम 8 अक्षर का होना चाहिए':'Password must be at least 8 characters'),'e');return;}
   if(pass!==pass2){toast('❌ '+(_lang==='hi'?'पासवर्ड मेल नहीं खाते':'Passwords do not match'),'e');return;}
 
   // FIX (16-May): ask business type UP-FRONT. Previously pickShopType()
@@ -890,8 +1003,14 @@ async function doSignup(prefix){
 
   setLoading(p+'-signup-btn',true);
   try{
-    const{data,error}=await _sb.auth.signUp({email,password:pass,options:{data:{name,shop,role,phone,shop_type:_chosenType}}});
+    const{data,error}=await _sb.auth.signUp({email,password:pass,options:{emailRedirectTo:_authRedirect(),data:{name,shop,role,phone,shop_type:_chosenType}}});
     if(error){toast('❌ '+error.message,'e');setLoading(p+'-signup-btn',false);return;}
+    // Already-registered email: Supabase returns user with no identities
+    // and sends no mail. Do not fake success or overwrite pending shop.
+    if(data.user && Array.isArray(data.user.identities) && data.user.identities.length===0){
+      toast(_lang==='hi'?'❌ यह ईमेल पहले से registered है — login करें या password reset करें':'❌ This email is already registered — log in or reset your password','e',6000);
+      setLoading(p+'-signup-btn',false); showTab('login',p); return;
+    }
 
     // ══ SECURITY (16-May): a signup is always a different account than
     // whatever this device last held — purge unconditionally so the
@@ -912,9 +1031,9 @@ async function doSignup(prefix){
         name:shop, owner_name:name, phone:phone||'', email, role,
         invoice_prefix:'INV', invoice_counter:1, shop_type:_chosenType
       }));
-      toast('✅ '+(_lang==='hi'?'खाता बना! अपना ईमेल confirm करें, फिर login करें।':'Account created! Confirm your email then log in.'),'s',6000);
+      toast('✅ '+(_lang==='hi'?'खाता बना! अपना ईमेल confirm करें।':'Account created! Confirm your email.'),'s',6000);
       setLoading(p+'-signup-btn',false);
-      setTimeout(()=>showTab('login',prefix),2500);
+      showConfirm(email,p);
       return;
     }
 
@@ -991,12 +1110,21 @@ document.addEventListener('keydown',e=>{
   const p=ds?'ds':'mob';
   if(_tab==='login')doLogin(p);
   if(_tab==='signup')doSignup(p);
+  if(_tab==='reset')doResetPassword(p);
 });
 
 /* ── Auto-login ── */
 async function checkExistingSession(){
+  if(_isRecovery){ showReset(); return; }
+  if(/error_description/.test(location.hash||'')){
+    toast(_lang==='hi'?'❌ Link expire हो गया — दोबारा कोशिश करें':'❌ Link expired — please try again','e',6000);
+  }
   const{data:{session}}=await _sb.auth.getSession();
   if(!session)return;
+  // Confirmed-email landing: make sure the shop exists before dashboard.
+  if(!localStorage.getItem('sbp_shop_id')){
+    try{ await sbpEnsureShop(session.user); }catch(e){}
+  }
   const last=parseInt(localStorage.getItem('sbp_last_activity')||'0');
   const timeout=parseInt(localStorage.getItem('sbp_session_timeout')||'30');
   const elapsed=(Date.now()-last)/1000/60;
@@ -1005,6 +1133,8 @@ async function checkExistingSession(){
   const _rsRole=(localStorage.getItem('sbp_role')||'').toLowerCase();
   setTimeout(()=>{window.location.href=_rsRole==='housekeeper'?'housekeeping.html':'dashboard.html';},400);
 }
+
+try{ _sb.auth.onAuthStateChange((event)=>{ if(event==='PASSWORD_RECOVERY') showReset(); }); }catch(e){}
 
 /* ── Init ── */
 (function init(){
@@ -1015,7 +1145,7 @@ async function checkExistingSession(){
   // Render forms for both layouts
   renderForms('mob');
   renderForms('ds');
-  showTab('login');
+  if(_isRecovery) showReset(); else showTab(_tab);
   if(_lang==='hi'){
     document.querySelectorAll('#lang-hi,#ds-lang-hi').forEach(b=>b.classList.add('on'));
     document.querySelectorAll('#lang-en,#ds-lang-en').forEach(b=>b.classList.remove('on'));
@@ -1074,7 +1204,7 @@ function initDesktop(){
     });
   }
   renderForms('mob');
-  showTab('login');
+  if(_isRecovery) showReset(); else showTab(_tab);
   if(_lang==='hi'){
     document.querySelectorAll('#lang-hi,#ds-lang-hi').forEach(b=>b.classList.add('on'));
     document.querySelectorAll('#lang-en,#ds-lang-en').forEach(b=>b.classList.remove('on'));

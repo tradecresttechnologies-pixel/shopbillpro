@@ -34,6 +34,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 
 <script src="lang.js"></script>
+<script src="lib/bill-calc.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
 <script src="conversion.js"></script>
@@ -663,7 +665,7 @@ function renderDayClose(){
 
   // ── GST ────────────────────────────────────────────────
   const gstCollected = bills.reduce((s,b)=>s+parseFloat(b.gst_amount||0),0);
-  const taxable      = bills.reduce((s,b)=>s+parseFloat(b.subtotal||0),0);
+  const taxable      = bills.reduce((s,b)=>s+SbpBillCalc.taxableFromBill(b),0); // SBP-01 stored/correct taxable
 
   // ── TOP ITEMS (top 5 by value) ─────────────────────────
   const itemMap={};
@@ -837,8 +839,8 @@ function renderSales(){
   const totalGSTBilled = bills.reduce((s,b)=>s+parseFloat(b.gst_amount||0),0);   // total GST on all bills
   const totalExpense   = expenses.reduce((s,e)=>s+parseFloat(e.amount||0),0);
   const totalBills     = bills.length;
-  const paidCount      = bills.filter(b=>b.status==='Paid').length;
-  const outstanding    = bills.reduce((s,b)=>s+parseFloat(b.balance_due||0),0);
+  const paidCount      = bills.filter(b=>SbpCache.effectiveStatus(b)==='Paid').length;
+  const outstanding    = SbpCache.outstanding(bills); // SBP-02 shared definition
   const avgBill        = totalBills ? totalSales/totalBills : 0;
 
   // ── GST on collected only (proportional) ──
@@ -945,9 +947,7 @@ function renderGST(){
     const gst=parseFloat(b.gst_amount||0);
     const sub=parseFloat(b.subtotal||0);
     // FIX #7 — Taxable value = post-discount (Section 15 CGST Act)
-    const itemDisc=parseFloat(b.item_discount||b.itemDiscAmt||0);
-    const billDisc=parseFloat(b.discount||b.discAmt||0);
-    const taxable=Math.max(0, sub - itemDisc - billDisc);
+    const taxable=SbpBillCalc.taxableFromBill(b); // SBP-01: not subtotal-discount
     totalGST+=gst; totalTaxable+=taxable;
     // FIX #4 — per-bill split
     const supplyType=(b.supply_type||b.supplyType||'intra').toLowerCase();
@@ -955,7 +955,7 @@ function renderGST(){
     else { totalCGST+=gst/2; totalSGST+=gst/2; }
     if(b.bill_items?.length){
       b.bill_items.forEach(it=>{
-        const rate=parseFloat(it.gst_rate||it.rate||0);
+        const rate=_itGSTRate(it);
         if(gstMap[rate]!==undefined){
           const itemGST=parseFloat(it.gst_amount||it.lineGST||0);
           const lineTotal=parseFloat(it.line_total||it.lineAmt||it.tot||0);
@@ -1018,7 +1018,7 @@ function renderGST(){
             const gstAmt=gstMap[rate]||0;
             const taxable=rate>0&&gstAmt>0?(gstAmt/(rate/100)):((rate===0)?bills.reduce((s,b)=>{
               if(!b.bill_items?.length) return s;
-              return s+b.bill_items.filter(it=>parseFloat(it.gst_rate||it.rate||0)===0).reduce((ss,it)=>ss+parseFloat(it.line_total||it.lineAmt||it.tot||0),0);
+              return s+b.bill_items.filter(it=>_itGSTRate(it)===0).reduce((ss,it)=>ss+parseFloat(it.line_total||it.lineAmt||it.tot||0),0);
             },0):0);
             return `<div class="gst-row">
               <span style="font-weight:700;color:var(--acc)">${rate}%</span>
@@ -1170,8 +1170,9 @@ function _csvDownload(filename, rows){
 // Cloud format: {item_name, qty, rate, gst_rate, line_total, gst_amount, product_id}
 function _itName(it){ return it.item_name || it.nm || it.name || ''; }
 function _itQty(it){ return parseFloat(it.qty || it.q || 0); }
-function _itRate(it){ return parseFloat(it.rate || it.r || 0); }
-function _itGSTRate(it){ return parseFloat(it.gst_rate || it.rate || it.g || 0); }
+function _itCloud(it){ return it.gst_rate!=null || it.item_name!=null; }
+function _itRate(it){ return parseFloat(_itCloud(it) ? (it.rate||0) : (it.r ?? it.rate ?? 0)); }
+function _itGSTRate(it){ return parseFloat(_itCloud(it) ? (it.gst_rate||0) : (it.rate ?? it.g ?? 0)); }
 function _itGSTAmt(it){ return parseFloat(it.gst_amount || it.lineGST || 0); }
 function _itLineTotal(it){ return parseFloat(it.line_total || it.tot || it.lineAmt || 0); }
 function _itProductId(it){ return it.product_id || it.productId || ''; }
@@ -1233,7 +1234,7 @@ function renderGSTR1(){
   const b2b = bills.filter(b => (b.customer_gstin||b.custGSTIN||'').trim());
   const b2c = bills.filter(b => !(b.customer_gstin||b.custGSTIN||'').trim());
   const sumOf = arr => arr.reduce((s,b)=>{
-    const tax = Math.max(0, parseFloat(b.subtotal||0) - parseFloat(b.discount||0) - parseFloat(b.item_discount||0));
+    const tax = SbpBillCalc.taxableFromBill(b);
     const gst = parseFloat(b.gst_amount||0);
     const isInter = (b.supply_type||'intra')==='inter';
     return {
@@ -1282,7 +1283,7 @@ function exportGSTR1B2B(){
   bills.forEach(b => {
     const gstin = (b.customer_gstin || b.custGSTIN || '').toUpperCase();
     const isInter = (b.supply_type || 'intra') === 'inter';
-    const taxable = Math.max(0, parseFloat(b.subtotal||0) - parseFloat(b.discount||0) - parseFloat(b.item_discount||0));
+    const taxable = SbpBillCalc.taxableFromBill(b);
     const gst = parseFloat(b.gst_amount||0);
     const rate = taxable > 0 ? Math.round((gst/taxable)*100) : 0;
     rows.push([gstin, b.customer_name||'', b.invoice_no||'', (b.invoice_date||'').slice(0,10), parseFloat(b.grand_total||0).toFixed(2), b.place_of_supply||'', 'N', 'Regular', rate, taxable.toFixed(2), isInter?gst.toFixed(2):'0', isInter?'0':(gst/2).toFixed(2), isInter?'0':(gst/2).toFixed(2)]);
@@ -1295,7 +1296,7 @@ function exportGSTR1B2C(){
   const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided' && !(b.customer_gstin||b.custGSTIN||'').trim());
   const groups = {};
   bills.forEach(b => {
-    const taxable = Math.max(0, parseFloat(b.subtotal||0) - parseFloat(b.discount||0) - parseFloat(b.item_discount||0));
+    const taxable = SbpBillCalc.taxableFromBill(b);
     const gst = parseFloat(b.gst_amount||0);
     const rate = taxable > 0 ? Math.round((gst/taxable)*100) : 0;
     const pos = b.place_of_supply || 'Same State';
@@ -1319,7 +1320,7 @@ function renderGSTR3B(){
   const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided');
   let taxable=0, igst=0, cgst=0, sgst=0, exemptTaxable=0;
   bills.forEach(b => {
-    const tax = Math.max(0, parseFloat(b.subtotal||0) - parseFloat(b.discount||0) - parseFloat(b.item_discount||0));
+    const tax = SbpBillCalc.taxableFromBill(b);
     const gst = parseFloat(b.gst_amount||0);
     const isInter = (b.supply_type || 'intra') === 'inter';
     if(gst > 0){
@@ -1353,7 +1354,7 @@ function exportGSTR3B(){
   const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided');
   let taxable=0, igst=0, cgst=0, sgst=0, exemptTaxable=0;
   bills.forEach(b => {
-    const tax = Math.max(0, parseFloat(b.subtotal||0) - parseFloat(b.discount||0) - parseFloat(b.item_discount||0));
+    const tax = SbpBillCalc.taxableFromBill(b);
     const gst = parseFloat(b.gst_amount||0);
     const isInter = (b.supply_type || 'intra') === 'inter';
     if(gst > 0){ taxable += tax; if(isInter) igst += gst; else { cgst += gst/2; sgst += gst/2; } }
@@ -1514,9 +1515,9 @@ async function init(){
   // STEP 1: Render immediately from local data — no network wait
   _shopId=localStorage.getItem('sbp_shop_id');
   _shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
-  _bills=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
-  _expenses=JSON.parse(localStorage.getItem('sbp_expenses')||'[]');
-  _custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
+  _bills=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
+  _expenses=SbpCache.readCache(localStorage,'sbp_expenses',localStorage.getItem('sbp_shop_id'));
+  _custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
   try{
     const params=new URLSearchParams(window.location.search);
     if(params.get('tab')==='gst') showTab('gst');
@@ -1532,18 +1533,14 @@ async function init(){
     if(last&&(Date.now()-last)/60000>_sessionTimeout){await _sb.auth.signOut();window.location.href='index.html';return}
     _resetTimer();
   }catch(e){}
-  // STEP 3: Cloud sync if Pro
-  if(isPro()&&navigator.onLine&&_shopId){
+  // STEP 3: Cloud sync all plans (SBP-02: correctness not a paid gate)
+  if(navigator.onLine&&_shopId){
     try{
-      const{data:bd}=await _sb.from('bills').select('*, bill_items(*)').eq('shop_id',_shopId).order('created_at',{ascending:false}).limit(500);
-      if(bd&&bd.length){
-        // FIX — Merge with local bills (preserve local-only ones not yet synced) and dedupe
-        const localBills = JSON.parse(localStorage.getItem('sbp_bills')||'[]');
-        const sbIds = new Set(bd.map(b => String(b.id)));
-        const merged = bd.slice();
-        localBills.forEach(lb => { if(!sbIds.has(String(lb.id))) merged.unshift(lb); });
-        _bills = merged;
-        localStorage.setItem('sbp_bills',JSON.stringify(_bills));
+      const bd=await SbpCache.fetchAllBills(_sb,_shopId);
+      if(bd){
+        const localBills = SbpCache.readCache(localStorage,'sbp_bills',_shopId);
+        _bills = SbpCache.mergeBills(bd, localBills, _shopId);
+        SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
         renderTab(_curTab);
       }
     }catch(e){}
@@ -1587,7 +1584,8 @@ async function refreshShopPlan() {
   try {
     const { data: { user } } = await _sb.auth.getUser();
     if (!user) return;
-    const { data: shops } = await _sb.from('shops').select('*').eq('owner_id', user.id).limit(1);
+    const _curShopId = localStorage.getItem('sbp_shop_id');
+    const { data: shops } = _curShopId ? await _sb.from('shops').select('*').eq('id', _curShopId).limit(1) : await _sb.from('shops').select('*').eq('owner_id', user.id).limit(1);
     if (shops?.length) {
       localStorage.setItem('sbp_shop', JSON.stringify(shops[0]));
       localStorage.setItem('sbp_shop_id', shops[0].id);
@@ -1605,9 +1603,9 @@ function renderInsights(){
   }
   // FIX — Insights now respects period selector
   const periodBills = _filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided');
-  const allBills = JSON.parse(localStorage.getItem('sbp_bills')||'[]').filter(b=>(b.status||'').toLowerCase()!=='voided');
+  const allBills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id')).filter(b=>(b.status||'').toLowerCase()!=='voided');
   const products=JSON.parse(localStorage.getItem('sbp_products')||'[]');
-  const customers=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
+  const customers=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
 
   // Rush hour — based on period selection
   const hourCounts={};
@@ -1730,10 +1728,10 @@ function renderForecast(){
     wrap.innerHTML='<div style="text-align:center;padding:48px 20px"><div style="font-size:44px;margin-bottom:12px">🔮</div><div style="font-family:var(--font-h);font-size:17px;font-weight:800;margin-bottom:8px">Advanced Forecasting</div><div style="font-size:13px;color:var(--t2);margin-bottom:20px;line-height:1.6">Stock reorder alerts, revenue predictions,<br>customer churn — Business plan</div><button onclick="window.location.href=\'subscription.html\'" style="padding:13px 28px;border-radius:12px;background:linear-gradient(135deg,#F59E0B,#EF4444);border:none;color:#fff;font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer">🏭 Upgrade to Business — ₹199/month</button></div>';
     return;
   }
-  const allBills = JSON.parse(localStorage.getItem('sbp_bills')||'[]').filter(b=>(b.status||'').toLowerCase()!=='voided');
+  const allBills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id')).filter(b=>(b.status||'').toLowerCase()!=='voided');
   const periodBills = _filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided');
   const products = JSON.parse(localStorage.getItem('sbp_products')||'[]');
-  const customers = JSON.parse(localStorage.getItem('sbp_customers')||'[]');
+  const customers = SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
   const now = new Date();
 
   // Revenue trend — always show last 3 months (gives forecasting context regardless of period selector)

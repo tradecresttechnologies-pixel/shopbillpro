@@ -22,6 +22,8 @@ function isBusiness(){return _sbpPlanInfo().plan==='business';}
 function isFree(){return _sbpPlanInfo().plan==='free';}
 </script>
 <script src="lang.js"></script>
+<script src="lib/bill-calc.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <script src="lib/sidebar-engine.js"></script>
 <script src="lib/auth-pin.js"></script>
 <script src="lib/hospitality.js"></script>
@@ -2406,7 +2408,7 @@ async function init(){
   // running order, created by sbp_ro_open above). Only on a fresh
   // session and only if not already set.
   try {
-    const ck = 'sbp_seat_covers_' + _tableId;
+    const ck = 'sbp_seat_covers_' + _shopId + '_' + _tableId;
     const stashed = sessionStorage.getItem(ck);
     if(stashed && _order && (_order.covers == null)){
       const n = parseInt(stashed, 10);
@@ -2424,7 +2426,7 @@ async function init(){
   // 076's sbp_ro_set_customer dedupes by phone server-side and only
   // creates a saved customer when a valid mobile is present.
   try {
-    const cuk = 'sbp_seat_cust_' + _tableId;
+    const cuk = 'sbp_seat_cust_' + _shopId + '_' + _tableId;
     const rawC = sessionStorage.getItem(cuk);
     if(rawC && _order && !_order.customer_id){
       const c = JSON.parse(rawC);
@@ -3618,6 +3620,7 @@ let _bwDiscMode    = 'amt';      // 'amt' | 'pct'
 let _bwDiscRaw     = 0;          // raw value as typed
 let _bwPayMethod   = 'Cash';     // Cash | UPI | Card | Credit
 let _bwPayAmt      = 0;          // amount received
+let _bwCalc=null;
 let _bwTotals      = { subtotal:0, gst:0, discount:0, grand:0 };
 let _bwItemsCache  = [];         // pre-built list of active items for the bill
 let _bwCustSearchT = null;       // debounce timer for customer lookup
@@ -3908,37 +3911,22 @@ function setDiscPreset(v){
 }
 
 function recomputeBillTotal(){
-  // Totals from items snapshot (active qty only)
-  let subtotal = 0;
-  let gstAmt   = 0;
-  _bwItemsCache.forEach(it => {
-    const sub = it.q * it.r;
-    subtotal += sub;
-    gstAmt   += sub * (it.rate||0) / 100;
-  });
-
-  // Discount
+  // SBP-01: shared calculation — discount before GST (was % on subtotal+GST).
   const inp = document.getElementById('bw-disc-input');
   _bwDiscRaw = parseFloat(inp?.value || '0') || 0;
-  let discAmt = 0;
-  if(_bwDiscMode === 'pct'){
-    discAmt = (subtotal + gstAmt) * Math.max(0, Math.min(100, _bwDiscRaw)) / 100;
-  } else {
-    discAmt = Math.max(0, _bwDiscRaw);
-  }
-  // Cap at grand pre-discount so discount can't make total negative
-  const preDisc = subtotal + gstAmt;
-  if(discAmt > preDisc) discAmt = preDisc;
-  const grand = preDisc - discAmt;
-
-  _bwTotals = { subtotal, gst: gstAmt, discount: discAmt, grand };
-
-  const sv  = $('bw-sub-val');   if(sv) sv.textContent = fINR(subtotal);
-  const gv  = $('bw-gst-val');   if(gv) gv.textContent = fINR(gstAmt);
-  const gr  = $('bw-gst-row');   if(gr) gr.style.display = gstAmt > 0 ? '' : 'none';
-  const dv  = $('bw-disc-val');  if(dv) dv.textContent = '−' + fINR(discAmt);
-  const dr  = $('bw-disc-row');  if(dr) dr.style.display = discAmt > 0 ? '' : 'none';
-  const tv  = $('bw-grand-val'); if(tv) tv.textContent = fINR(grand);
+  const c = SbpBillCalc.calcBill({
+    items:_bwItemsCache.map(it=>({qty:it.q,price:it.r,gst_rate:it.rate||0,item_discount:it.disc||0})),
+    discountType:_bwDiscMode==='pct'?'percent':'flat',
+    discountValue:Math.max(0,_bwDiscRaw), supplyType:'intra'});
+  _bwCalc = c;
+  _bwTotals = { subtotal:c.subtotal, gst:c.gstAmount, discount:c.discount,
+                taxable:c.taxableAmount, itemDiscount:c.itemDiscount, grand:c.grandTotal };
+  const sv  = $('bw-sub-val');   if(sv) sv.textContent = fINR(c.subtotal);
+  const gv  = $('bw-gst-val');   if(gv) gv.textContent = fINR(c.gstAmount);
+  const gr  = $('bw-gst-row');   if(gr) gr.style.display = c.gstAmount > 0 ? '' : 'none';
+  const dv  = $('bw-disc-val');  if(dv) dv.textContent = '−' + fINR(c.discount);
+  const dr  = $('bw-disc-row');  if(dr) dr.style.display = c.discount > 0 ? '' : 'none';
+  const tv  = $('bw-grand-val'); if(tv) tv.textContent = fINR(c.grandTotal);
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -4419,10 +4407,11 @@ async function confirmAndSaveBill(){
     if(!custName) custName = 'Walk-in';
 
     // 3. Determine status / amounts
-    const status     = _bwPayMethod === 'Credit' ? 'Credit' : 'Paid';
     const paid       = _bwPayMethod === 'Credit' ? 0 : Math.min(_bwPayAmt, _bwTotals.grand);
-    const balance    = Math.max(0, _bwTotals.grand - paid);
-    const todayISO   = new Date().toISOString().slice(0,10);
+    const balance    = Math.max(0, Math.round((_bwTotals.grand - paid)*100)/100);
+    // SBP-02: status from amounts, never PAID with due.
+    const status     = SbpCache.statusFromAmounts(_bwTotals.grand, paid, {credit:_bwPayMethod==='Credit'});
+    const _d=new Date(); const todayISO=_d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0'); // local date, not UTC
 
     // 4. Insert bill
     const billData = {
@@ -4437,6 +4426,9 @@ async function confirmAndSaveBill(){
       subtotal:       _bwTotals.subtotal,
       gst_amount:     _bwTotals.gst,
       discount:       _bwTotals.discount,
+      taxable_amount: _bwTotals.taxable,
+      item_discount:  _bwTotals.itemDiscount || 0,
+      supply_type:    'intra',
       grand_total:    _bwTotals.grand,
       paid_amount:    paid,
       balance_due:    balance,
@@ -4475,7 +4467,7 @@ async function confirmAndSaveBill(){
       if (!window.SBPHotel?.folio?.postOutletBill) {
         throw new Error('Folio module unavailable.');
       }
-    }const { data: bill, error: bErr } = await _sb.from('bills').insert(billData).select().single();
+    }const { data: bill, error: bErr } = await SbpCache.insertBill(_sb,billData);
     if(bErr) throw new Error('Bill insert: ' + bErr.message);
     if (_bwPayMethod === 'Folio' && folioBookingId && window.SBPHotel?.folio?.postOutletBill) {
       const shopObj = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
@@ -4497,35 +4489,36 @@ async function confirmAndSaveBill(){
     }
 
     // 5. Insert items
-    const itemPayload = _bwItemsCache.map(it => ({
+    const itemPayload = _bwItemsCache.map((it,i) => { const _l=(_bwCalc&&_bwCalc.lines[i])||{gst:parseFloat(it.lineGST||0),lineTotal:parseFloat(it.tot),billDiscount:0,itemDiscount:0}; return {
       bill_id:        bill.id,
       item_name:      it.nm,
       qty:            it.q,
       rate:           it.r,
       gst_rate:       it.rate,
-      discount:       0,
-      line_total:     parseFloat(it.tot),
-      gst_amount:     parseFloat(it.lineGST || 0),
+      discount:       _l.itemDiscount||0, // item discount only; bill discount is on bills.discount
+      line_total:     _l.lineTotal,
+      gst_amount:     _l.gst,
       kind:           it.kind || 'product',
       product_id:     it.productId  || null,
       service_id:     it.serviceId  || null,
       unit:           'piece',
-    }));
+    }; });
     if(itemPayload.length){
       const { error: iErr } = await _sb.from('bill_items').insert(itemPayload);
       if(iErr){
         // Try legacy column set if 'kind'/'product_id'/etc. don't exist on older schemas
         console.warn('[bill_items new cols failed, retrying legacy]', iErr);
-        const legacy = _bwItemsCache.map(it => ({
-          bill_id: bill.id, item_name: it.nm, qty: it.q, rate: it.r,
-          gst_rate: it.rate, discount: 0,
-          line_total: parseFloat(it.tot), gst_amount: parseFloat(it.lineGST || 0),
+        const legacy = itemPayload.map(it => ({
+          bill_id: it.bill_id, item_name: it.item_name, qty: it.qty, rate: it.rate,
+          gst_rate: it.gst_rate, discount: it.discount,
+          line_total: it.line_total, gst_amount: it.gst_amount,
         }));
         const { error: iErr2 } = await _sb.from('bill_items').insert(legacy);
         if(iErr2) throw new Error('Bill items: ' + iErr2.message);
       }
     }
 
+    try { SbpCache.upsertBill(localStorage,_shopId,{...billData,id:bill.id,bill_items:itemPayload}); } catch(e){}
     // 6. Mark running order as billed (3-arg signature added in 067)
     try {
       await _sb.rpc('sbp_ro_generate_bill', {

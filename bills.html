@@ -59,6 +59,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 
 <script src="lang.js"></script>
+<script src="lib/bill-calc.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
 <script src="lib/auth-pin.js"></script>
@@ -700,8 +702,8 @@ function renderBills(list){
   const activeList=list.filter(b=>(b.status||'').toLowerCase()!=='voided');
   document.getElementById('s-bills').textContent=list.length;
   document.getElementById('s-received').textContent=fINR(activeList.reduce((s,b)=>s+parseFloat(b.paid_amount||0),0));
-  document.getElementById('s-due').textContent=fINR(activeList.reduce((s,b)=>s+parseFloat(b.balance_due||0),0));
-  document.getElementById('s-partial').textContent=activeList.filter(b=>b.status==='Partial').length;
+  document.getElementById('s-due').textContent=fINR(SbpCache.outstanding(activeList));
+  document.getElementById('s-partial').textContent=activeList.filter(b=>SbpCache.effectiveStatus(b)==='Partial').length;
 
   if(!list.length){
     el.innerHTML=`<div class="empty-state"><div class="es-ic">🧾</div><div class="es-t">No bills found</div><div class="es-s">Tap <strong>＋</strong> to create your first bill</div></div>`;
@@ -709,7 +711,7 @@ function renderBills(list){
   }
 
   el.innerHTML='<div style="padding-top:6px">'+list.map(b=>{
-    const sc=(b.status||'pending').toLowerCase();
+    const _eff=SbpCache.effectiveStatus(b); const sc=_eff.toLowerCase();
     const voided=sc==='voided';
     const items=b.bill_items?.map(i=>i.item_name).join(', ')||b.items_summary||'—';
     const bal=parseFloat(b.balance_due||0);
@@ -726,8 +728,8 @@ function renderBills(list){
           ${bal>0&&!voided?`<div style="font-size:10px;color:var(--acc2);margin-top:2px">Due: ${fINR(bal)}</div>`:''}
         </div>
         <div class="bc-actions" onclick="event.stopPropagation()">
-          <span class="badge ${sc}">${b.status||'Pending'}</span>
-          ${b.status!=='Paid' && !voided?`<button class="card-btn settle" onclick="event.stopPropagation();openSettleModal('${b.id}')">💳 Settle</button>`:''}
+          <span class="badge ${sc}">${_eff}</span>
+          ${_eff!=='Paid' && !voided?`<button class="card-btn settle" onclick="event.stopPropagation();openSettleModal('${b.id}')">💳 Settle</button>`:''}
           <button class="card-btn send" onclick="event.stopPropagation();quickSend('${b.id}')">📤</button>
         </div>
       </div>
@@ -746,7 +748,7 @@ function searchBills(val){_searchVal=val;applyFilters()}
 
 function applyFilters(){
   let list=[..._bills];
-  if(_statusFilter!=='all')list=list.filter(b=>b.status===_statusFilter);
+  if(_statusFilter!=='all')list=list.filter(b=>SbpCache.effectiveStatus(b)===_statusFilter);
   if(_searchVal){
     const s=_searchVal.toLowerCase();
     list=list.filter(b=>(b.customer_name||'').toLowerCase().includes(s)||(b.invoice_no||'').toLowerCase().includes(s)||(b.invoice_date||'').includes(s)||(b.bill_items||[]).some(i=>i.item_name?.toLowerCase().includes(s)));
@@ -761,7 +763,7 @@ function openBillPreview(billId){
   if(!b)return;
   _curPreviewBill=b;
   const s=_shop||JSON.parse(localStorage.getItem('sbp_shop')||'{}');
-  const sc=(b.status||'draft').toLowerCase();
+  const sc=SbpCache.effectiveStatus(b).toLowerCase();
   const items=b.bill_items||[];
   const isVoided=b.status==='Voided';
   const itemsHTML=items.length
@@ -800,7 +802,7 @@ function openBillPreview(billId){
 
   const html=`<div class="bill-doc">
     <div class="bdoc-hd">
-      <div class="bdoc-stamp ${sc}">${b.status||'DRAFT'}</div>
+      <div class="bdoc-stamp ${sc}">${SbpCache.effectiveStatus(b)}</div>
       <div class="bdoc-shop-name">🏪 ${s.name||'Your Shop'}</div>
       <div class="bdoc-shop-tag">${s.tag||''}</div>
       <div class="bdoc-shop-info">
@@ -826,7 +828,7 @@ function openBillPreview(billId){
         <div style="text-align:right">
           <div class="bdoc-lbl">Payment</div>
           <div class="bdoc-val">💳 ${b.payment_mode||'Cash'}</div>
-          <div class="bdoc-sub" style="text-align:right;color:${b.status==='Paid'?'#10B981':'#EF4444'};font-weight:700">${b.status==='Paid'?'✅ PAID':b.balance_due>0?'Due: '+fINR(b.balance_due):''}</div>
+          <div class="bdoc-sub" style="text-align:right;color:${SbpCache.effectiveStatus(b)==='Paid'?'#10B981':'#EF4444'};font-weight:700">${SbpCache.effectiveStatus(b)==='Paid'?'✅ PAID':b.balance_due>0?'Due: '+fINR(b.balance_due):''}</div>
         </div>
       </div>
       <hr class="bdoc-divider">
@@ -1059,12 +1061,12 @@ async function doSettle(){
   const newPaid=parseFloat(b.paid_amount||0)+paidNow;
   const newBalance=Math.max(0,parseFloat(b.grand_total||0)-newPaid);
   // FIX #8 — status derived from balance only, not from payment method label
-  const newStatus=newBalance<=0?'Paid':'Partial';
+  const newStatus=SbpCache.statusFromAmounts(b.grand_total,newPaid);
 
   // Update local
   const idx=_bills.findIndex(x=>x.id===b.id||String(x.id)===String(b.id));
   if(idx>=0){_bills[idx]={..._bills[idx],paid_amount:newPaid,balance_due:newBalance,status:newStatus,payment_mode:_settlePayMethod}}
-  localStorage.setItem('sbp_bills',JSON.stringify(_bills));
+  SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
 
   // Update Supabase
   if(_sb&&_online&&!String(b.id).startsWith('local_')){
@@ -1084,7 +1086,7 @@ async function doSettle(){
 
   // FIX #9 — Match by ID first, phone, then name
   if(b.customer_name && b.customer_name !== 'Walk-in Customer'){
-    const custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
+    const custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
     let ci=-1;
     if(b.customer_id) ci = custs.findIndex(c => String(c.id)===String(b.customer_id));
     if(ci<0 && b.customer_phone) {
@@ -1095,7 +1097,7 @@ async function doSettle(){
     if(ci>=0){
       const newCustBal=Math.max(0,parseFloat(custs[ci].balance||0)-paidNow);
       custs[ci].balance=newCustBal;
-      localStorage.setItem('sbp_customers',JSON.stringify(custs));
+      SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),custs);
       if(_online&&custs[ci].id&&!String(custs[ci].id).startsWith('local_')){
         _sb.from('customers').update({balance:newCustBal}).eq('id',custs[ci].id).then(()=>{}).catch(()=>{});
       }
@@ -1272,7 +1274,7 @@ async function reopenBill(billId){
     _bills[idx].paid_amount = 0;
     _bills[idx].balance_due = parseFloat(_bills[idx].grand_total || 0);
     _bills[idx].reopened_at = new Date().toISOString();
-    localStorage.setItem('sbp_bills', JSON.stringify(_bills));
+    SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
   }
 
   closeModal('bill-preview-modal');
@@ -1331,7 +1333,7 @@ async function voidBill(billId){
     _bills[idx].status      = r.new_status || 'Voided';
     _bills[idx].voided_at   = new Date().toISOString();
     _bills[idx].balance_due = 0;
-    localStorage.setItem('sbp_bills', JSON.stringify(_bills));
+    SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
   }
 
   closeModal('bill-preview-modal');
@@ -1360,7 +1362,7 @@ async function deleteBill(billId){
   const idx = _bills.findIndex(x => x.id === billId || String(x.id) === String(billId));
   if(idx >= 0){
     _bills.splice(idx, 1);
-    localStorage.setItem('sbp_bills', JSON.stringify(_bills));
+    SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
   }
 
   closeModal('bill-preview-modal');
@@ -1405,7 +1407,7 @@ async function voidItem(billId, itemIdx){
     b.balance_due = r.totals.balance_due;
     if(r.totals.status) b.status = r.totals.status;
   }
-  localStorage.setItem('sbp_bills', JSON.stringify(_bills));
+  SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
 
   openBillPreview(billId);
   toast('🚫 ' + (item.item_name || 'Item') + ' voided', 'i');
@@ -1452,7 +1454,7 @@ async function deleteItem(billId, itemIdx){
     b.balance_due = r.totals.balance_due;
     if(r.totals.status) b.status = r.totals.status;
   }
-  localStorage.setItem('sbp_bills', JSON.stringify(_bills));
+  SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
 
   openBillPreview(billId);
   toast('🗑️ ' + (item.item_name || 'Item') + ' removed', 'i');
@@ -1486,7 +1488,7 @@ async function init(){
   // ── Load local data immediately — spinner clears before any async work ──
   _shopId = localStorage.getItem('sbp_shop_id');
   _shop   = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
-  _bills  = JSON.parse(localStorage.getItem('sbp_bills')||'[]');
+  _bills  = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
   // v9 Payments: unlock audio on first tap + start the soundbox (Pro/Business)
   document.addEventListener('click', function _sbpUnlock(){
     if(window.SBPAnnounce) SBPAnnounce.unlock();
@@ -1539,13 +1541,13 @@ async function init(){
         try{await _sb.auth.signOut();}catch(e){}
         window.location.href='index.html';return;
       }
-      if(isPro()&&navigator.onLine&&_shopId){
+      if(navigator.onLine&&_shopId){ // SBP-02: sync all plans, correctness not a paid gate
         try{
           // Batch 021.5 — bill_items(*) so kind/product_id/booking_id/unit/
           // qty_unit_label come through. Previous explicit list missed `kind`
           // so ROOM/SERVICE badges never rendered after the cache refresh.
-          const{data}=await _sb.from('bills').select('*,bill_items(*)').eq('shop_id',_shopId).order('created_at',{ascending:false}).limit(300);
-          if(data){_bills=data;localStorage.setItem('sbp_bills',JSON.stringify(_bills));applyFilters();}
+          const data=await SbpCache.fetchAllBills(_sb,_shopId);
+          if(data){_bills=SbpCache.mergeBills(data,SbpCache.readCache(localStorage,'sbp_bills',_shopId),_shopId);SbpCache.writeCache(localStorage,'sbp_bills',_shopId,_bills);applyFilters();}
         }catch(e){console.warn('Supabase fetch failed:',e)}
       }
     }
@@ -1599,7 +1601,8 @@ async function refreshShopPlan() {
   try {
     const { data: { user } } = await _sb.auth.getUser();
     if (!user) return;
-    const { data: shops } = await _sb.from('shops').select('*').eq('owner_id', user.id).limit(1);
+    const _curShopId = localStorage.getItem('sbp_shop_id');
+    const { data: shops } = _curShopId ? await _sb.from('shops').select('*').eq('id', _curShopId).limit(1) : await _sb.from('shops').select('*').eq('owner_id', user.id).limit(1);
     if (shops?.length) {
       localStorage.setItem('sbp_shop', JSON.stringify(shops[0]));
       localStorage.setItem('sbp_shop_id', shops[0].id);

@@ -49,6 +49,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 
 <script src="lang.js"></script>
+<script src="lib/bill-calc.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
 <!-- BATCH 017 BUG-025 FIX: hospitality.js MUST load before init() so
@@ -1212,55 +1214,33 @@ function removeItem(btn){btn.closest('.item-row').remove();calcTotals()}
 
 // ── CORE CALCULATION ──
 function calcTotals(){
-  let sub=0,totalItemDisc=0;
-  const lineItems=[];
+  // SBP-01: one shared calculation (lib/bill-calc.js) — discount before GST.
+  const raw=[];
   document.querySelectorAll('#items-wrap .item-row').forEach(row=>{
     const q=parseFloat(row.querySelector('.it-qty')?.value)||0;
     const r=parseFloat(row.querySelector('.it-rt')?.value)||0;
     const rate=parseFloat(row.querySelector('.it-gst')?.value)||0;
     const disc=parseFloat(row.querySelector('.it-disc')?.value)||0;
     if(q<=0||r<=0)return;
-    const lineTotal=q*r;
-    const lineAfterItemDisc=Math.max(0,lineTotal-disc);
-    sub+=lineTotal;totalItemDisc+=disc;
-    lineItems.push({lineTotal,lineAfterItemDisc,rate});
+    raw.push({qty:q,price:r,gst_rate:rate,item_discount:disc});
   });
-
-  // Bill-level discount
   const discVal=parseFloat(document.getElementById('disc-inp')?.value)||0;
-  const netAfterItemDisc=sub-totalItemDisc;
-  let billDisc=_discType==='pct'?netAfterItemDisc*discVal/100:discVal;
-  billDisc=Math.min(billDisc,netAfterItemDisc);
-
-  // Distribute bill discount proportionally, then calc GST on post-discount amounts
-  // This follows Indian GST law: GST on transaction value AFTER all discounts
-  const netAfterAllDisc=netAfterItemDisc-billDisc;
-  let totalGST=0;
+  const supplyType=document.getElementById('gst-supply-type')?.value||'intra';
+  const c=SbpBillCalc.calcBill({items:raw,discountType:_discType==='pct'?'percent':'flat',discountValue:discVal,supplyType});
   const gstMap={};
-  lineItems.forEach(it=>{
-    // Proportional share of bill discount
-    const proportion=netAfterItemDisc>0?it.lineAfterItemDisc/netAfterItemDisc:0;
-    const itemBillDisc=billDisc*proportion;
-    const taxableAmt=it.lineAfterItemDisc-itemBillDisc;
-    const lineGST=taxableAmt*it.rate/100;
-    totalGST+=lineGST;
-    gstMap[it.rate]=(gstMap[it.rate]||0)+lineGST;
-  });
-
-  const grand=Math.max(0,netAfterAllDisc+totalGST);
-
-  document.getElementById('s-sub').textContent='₹'+sub.toFixed(2);
-  document.getElementById('s-gst').textContent='₹'+totalGST.toFixed(2);
-  document.getElementById('s-grand').textContent='₹'+grand.toFixed(2);
+  c.lines.forEach(l=>{ if(l.gst>0) gstMap[l.gstRate]=(gstMap[l.gstRate]||0)+l.gst; });
+  document.getElementById('s-sub').textContent='₹'+c.subtotal.toFixed(2);
+  document.getElementById('s-gst').textContent='₹'+c.gstAmount.toFixed(2);
+  document.getElementById('s-grand').textContent='₹'+c.grandTotal.toFixed(2);
   const rates=Object.keys(gstMap).filter(r=>gstMap[r]>0);
   document.getElementById('s-gst-lbl').textContent=rates.length===1?'GST ('+rates[0]+'%)':'Total GST';
   const iDiscRow=document.getElementById('s-item-disc-row');
-  iDiscRow.style.display=totalItemDisc>0?'flex':'none';
-  document.getElementById('s-item-disc').textContent='-₹'+totalItemDisc.toFixed(2);
+  iDiscRow.style.display=c.itemDiscount>0?'flex':'none';
+  document.getElementById('s-item-disc').textContent='-₹'+c.itemDiscount.toFixed(2);
   const bDiscRow=document.getElementById('s-bill-disc-row');
-  bDiscRow.style.display=billDisc>0?'flex':'none';
-  document.getElementById('s-bill-disc').textContent='-₹'+billDisc.toFixed(2);
-  window._lastCalc={sub,totalGST,totalItemDisc,billDisc,grand,gstMap};
+  bDiscRow.style.display=c.discount>0?'flex':'none';
+  document.getElementById('s-bill-disc').textContent='-₹'+c.discount.toFixed(2);
+  window._lastCalc={sub:c.subtotal,totalGST:c.gstAmount,totalItemDisc:c.itemDiscount,billDisc:c.discount,grand:c.grandTotal,taxable:c.taxableAmount,cgst:c.cgst,sgst:c.sgst,igst:c.igst,gstMap,calc:c};
 }
 
 function setDiscType(type,el){
@@ -1300,15 +1280,14 @@ function gatherBill(){
     });
   });
 
-  // Distribute bill discount proportionally and calc GST on post-discount amount
-  const billDisc=calc.billDisc||0;
-  const items=rawItems.map(it=>{
-    const proportion=netAfterItemDisc>0?it.lineNet/netAfterItemDisc:0;
-    const itemBillDisc=billDisc*proportion;
-    const taxableAmt=it.lineNet-itemBillDisc;
-    const lineGST=taxableAmt*it.rate/100;
-    const tot=(taxableAmt+lineGST).toFixed(2);
-    return {...it, taxableAmt, lineGST:parseFloat(lineGST.toFixed(2)), tot};
+  // SBP-01: shared calc lines (discount allocated pro-rata, GST post-discount)
+  const _discVal=parseFloat(document.getElementById('disc-inp')?.value)||0;
+  const _c=SbpBillCalc.calcBill({items:rawItems.map(it=>({qty:it.q,price:it.r,gst_rate:it.rate,item_discount:it.disc})),
+    discountType:_discType==='pct'?'percent':'flat',discountValue:_discVal,
+    supplyType:document.getElementById('gst-supply-type')?.value||'intra'});
+  const items=rawItems.map((it,i)=>{
+    const l=_c.lines[i]||{taxable:0,gst:0,lineTotal:0,billDiscount:0};
+    return {...it, taxableAmt:l.taxable, billDiscShare:l.billDiscount, lineGST:l.gst, tot:l.lineTotal.toFixed(2)};
   });
 
   return {
@@ -1322,7 +1301,7 @@ function gatherBill(){
     duedate:'',
     paymode:_payMethod||'Cash',
     note:   document.getElementById('inv-note')?.value||'',
-    sub:    calc.sub,gstAmt:calc.totalGST,discAmt:calc.billDisc,itemDiscAmt:calc.totalItemDisc,grand:calc.grand,
+    sub:    calc.sub,gstAmt:calc.totalGST,discAmt:calc.billDisc,itemDiscAmt:calc.totalItemDisc,taxableAmt:calc.taxable,grand:calc.grand,
     items,gstMap:calc.gstMap,isGSTInvoice:_gstMode,
     supplyType:document.getElementById('gst-supply-type')?.value||'intra',
     placeOfSupply:document.getElementById('gst-place-supply')?.value||'',
@@ -1351,23 +1330,29 @@ function buildBillHTML(b, status='DRAFT'){
   const hideGSTOption = localStorage.getItem('sbp_hide_gst') === '1';
   const displayGST = showGST && !hideGSTOption;
 
-  const itemRows = b.items.map(it => {
-    const lineAmt = (parseFloat(it.q)||0) * (parseFloat(it.r)||0);
-    const lineDisc = parseFloat(it.disc||0);
-    const lineNet = lineAmt - lineDisc;
-    const lineGST = displayGST ? lineNet * (parseFloat(it.rate||0)/100) : 0;
+  // SBP-01: print uses the same shared calculation as billing.
+  const billDisc = parseFloat(b.billDiscount || b.discAmt || b.discount || 0);
+  const _normItem = it => { const cloud = it.gst_rate!=null || it.item_name!=null; return {
+    qty:parseFloat(it.qty??it.q)||0,
+    price:parseFloat(cloud?it.rate:(it.r??it.rate))||0,
+    gst_rate:parseFloat(cloud?it.gst_rate:(it.rate??it.gst))||0,
+    item_discount:parseFloat(cloud?it.discount:it.disc)||0 }; };
+  const _pc = SbpBillCalc.calcBill({
+    items:(b.items||[]).map(_normItem),
+    discountType:'flat',discountValue:billDisc,supplyType:b.supplyType||b.supply_type||'intra'});
+  const itemRows = b.items.map((it,i) => {
+    const l=_pc.lines[i]||{taxable:0,gst:0}; const n=_normItem(it);
     return {
-      nm: it.nm||'', q: it.q||0, r: parseFloat(it.r||0).toFixed(2),
-      disc: lineDisc, lineNet, lineGST,
-      gstRate: it.rate||0, hsn: it.hsn||''
+      nm: it.nm||it.item_name||'', q: n.qty, r: n.price.toFixed(2),
+      disc: n.item_discount, lineNet: l.taxable,
+      lineGST: displayGST ? l.gst : 0,
+      gstRate: n.gst_rate, hsn: it.hsn||it.hsn_code||''
     };
   });
-
-  const subtotal = itemRows.reduce((s,it) => s + it.lineNet, 0);
-  const totalGST = displayGST ? itemRows.reduce((s,it) => s + it.lineGST, 0) : 0;
-  const billDisc = parseFloat(b.billDiscount || b.discAmt || 0);
-  const itemDisc = parseFloat(b.itemDiscAmt || b.totalItemDisc || 0);
-  const grandTotal = subtotal + totalGST - billDisc;
+  const subtotal = _pc.taxableAmount;
+  const totalGST = displayGST ? _pc.gstAmount : 0;
+  const itemDisc = parseFloat(b.itemDiscAmt || b.totalItemDisc || _pc.itemDiscount || 0);
+  const grandTotal = displayGST ? _pc.grandTotal : _pc.taxableAmount;
   const isPaid = (paymentStatus||'').toLowerCase() === 'paid';
   const watermark = (s.plan||'free') === 'free';
 
@@ -1833,7 +1818,7 @@ async function sbpAutoSaveCustomer(name, phone, gstin) {
   }
   if (!saved) saved = { ...newC, id: 'local_' + Date.now() + Math.random().toString(36).slice(2,7) };
   _custs.unshift(saved);
-  localStorage.setItem('sbp_customers', JSON.stringify(_custs));
+  SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);
   console.log('[AutoSaveCust] Saved:', cleanName);
   return saved;
 }
@@ -1848,9 +1833,9 @@ async function confirmSettle(){
     if(partAmt>b.grand){toast('Amount cannot exceed grand total','e');return}
   }
 
-  const status=_payMethod==='Credit'?'Credit':_settleType==='full'?'Paid':'Partial';
   const paid=_payMethod==='Credit'?0:partAmt;
-  const balance=Math.max(0,b.grand-paid);
+  const balance=Math.max(0,Math.round((b.grand-paid)*100)/100);
+  const status=SbpCache.statusFromAmounts(b.grand,paid,{credit:_payMethod==='Credit'});
 
   const btn=document.getElementById('confirm-settle-btn');
   btn.disabled=true;btn.textContent='⏳ Saving...';
@@ -1863,6 +1848,7 @@ async function confirmSettle(){
       cash_tendered:_payMethod==='Cash'?sbpReadCashMeta('bm-cash-paid',b.grand).tendered:null,
       change_returned:_payMethod==='Cash'?sbpReadCashMeta('bm-cash-paid',b.grand).change:null,
       subtotal:b.sub,gst_amount:b.gstAmt,discount:b.discAmt,
+      taxable_amount:b.taxableAmt,item_discount:b.itemDiscAmt||0,
       grand_total:b.grand,paid_amount:paid,balance_due:balance,
       is_gst_invoice:b.isGSTInvoice||false,
       supply_type:b.supplyType||'intra',
@@ -1890,7 +1876,7 @@ async function confirmSettle(){
         customer_name:billData.customer_name,customer_wa:billData.customer_wa,
         customer_gstin:billData.customer_gstin,payment_mode:billData.payment_mode,
         status:billData.status,subtotal:billData.subtotal,gst_amount:billData.gst_amount,
-        discount:billData.discount,grand_total:billData.grand_total,
+        discount:billData.discount,taxable_amount:billData.taxable_amount,item_discount:billData.item_discount,grand_total:billData.grand_total,
         paid_amount:billData.paid_amount,balance_due:billData.balance_due,
         is_gst_invoice:billData.is_gst_invoice,supply_type:billData.supply_type,
         place_of_supply:billData.place_of_supply,notes:billData.notes,
@@ -1900,7 +1886,7 @@ async function confirmSettle(){
       // Supabase update
       if(_sb&&online&&!String(editBillId).startsWith('local_')){
         try{
-          const{error:uerr}=await _sb.from('bills').update(updatePayload).eq('id',editBillId);
+          const{error:uerr}=await SbpCache.updateBill(_sb,editBillId,updatePayload);
           if(!uerr){
             // Replace bill_items: delete old, insert new
             await _sb.from('bill_items').delete().eq('bill_id',editBillId);
@@ -1923,7 +1909,7 @@ async function confirmSettle(){
       }
 
       // Local cache update (always — even if Supabase succeeded)
-      const cached=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
+      const cached=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
       const existIdx=cached.findIndex(x=>String(x.id)===String(editBillId));
       const updatedBill={
         ...(existIdx>=0?cached[existIdx]:{}),
@@ -1933,7 +1919,7 @@ async function confirmSettle(){
       };
       if(existIdx>=0) cached[existIdx]=updatedBill;
       else cached.unshift(updatedBill);
-      localStorage.setItem('sbp_bills',JSON.stringify(cached));
+      SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
       savedBill=updatedBill;
 
       // Audit log the edit
@@ -1945,7 +1931,7 @@ async function confirmSettle(){
         if(cidx>=0){
           if(!cached[cidx].audit_log) cached[cidx].audit_log=[];
           cached[cidx].audit_log.unshift(auditEntry);
-          localStorage.setItem('sbp_bills',JSON.stringify(cached));
+          SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
         }
         logAudit('bill_edited',{bill_id:editBillId,invoice_no:billData.invoice_no,
           new_total:billData.grand_total,customer:billData.customer_name});
@@ -1961,7 +1947,7 @@ async function confirmSettle(){
       // INSERT NEW BILL
       // ════════════════════════════════════════════
       if(_sb&&online&&_shopId){
-        const{data,error}=await _sb.from('bills').insert(billData).select().single();
+        const{data,error}=await SbpCache.insertBill(_sb,billData);
         if(!error){
           savedBill=data;
           if(b.items.length){
@@ -2024,9 +2010,9 @@ async function confirmSettle(){
         savedBill={...billData,id:'local_'+Date.now(),bill_items:b.items,created_at:new Date().toISOString()};
       }
 
-      const cached=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
+      const cached=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
       cached.unshift({...savedBill,bill_items:b.items});
-      localStorage.setItem('sbp_bills',JSON.stringify(cached));
+      SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
       toast('✅ Bill saved!','s');
       if(_payMethod==='Folio'){const fRes=await sbpPostBillToSelectedFolio('bm-folio-select',{title:b.invno||'Outlet Bill',invoiceNo:b.invno,billId:savedBill?.id||null,subtotal:b.sub,taxAmount:b.gstAmt,amount:(Number(b.grand)>0?Number(b.grand):((Number(b.sub)||0)+(Number(b.gstAmt)||0))),category:'food'});if(fRes?.ok){toast('🏨 Posted ₹'+Number(b.grand||0).toFixed(2)+' to room folio','s');}else{toast('⚠️ Bill saved, folio post failed: '+(fRes?.error||'unknown'),'e');}}
       // Loyalty hook (009_loyalty)
@@ -2121,7 +2107,7 @@ async function confirmSettle(){
         if(online&&cust.id&&!String(cust.id).startsWith('local_'))
           if(_sb)await _sb.from('customers').update({balance:newBal}).eq('id',cust.id);
         cust.balance=newBal;
-        localStorage.setItem('sbp_customers',JSON.stringify(_custs));
+        SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);
       }
     }
 
@@ -2750,10 +2736,10 @@ async function saveAsCustomer(){
   if(navigator.onLine&&_shopId){
     if(!_sb){toast('Cloud sync unavailable - customer saved locally','i');return;}
     const{data,error}=await _sb.from('customers').insert(newC).select().single();
-    if(!error&&data){_custs.unshift(data);localStorage.setItem('sbp_customers',JSON.stringify(_custs));toast('✅ '+name+' saved!','s');return}
+    if(!error&&data){_custs.unshift(data);SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);toast('✅ '+name+' saved!','s');return}
   }
   const local={...newC,id:'local_'+Date.now()};
-  _custs.unshift(local);localStorage.setItem('sbp_customers',JSON.stringify(_custs));
+  _custs.unshift(local);SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);
   toast('✅ '+name+' saved locally!','s');
 }
 
@@ -3081,8 +3067,8 @@ function previewPOSBill(){
     const item=_posItems.find(p=>String(p.id)===String(id));
     if(!item)return null;
     const lineAmt=item.price*(cart[id]||0);
-    const lineGST=lineAmt*(item.gst_rate||0)/100;
-    return{nm:item.name,q:cart[id],r:item.price,rate:item.gst_rate||0,disc:0,lineAmt,lineNet:lineAmt,lineGST,tot:(lineAmt+lineGST).toFixed(2)};
+    const _l=(pcoCalcTotal().calc.lines||[]).find(x=>String(x.item.id)===String(id))||{taxable:lineAmt,gst:0,lineTotal:lineAmt,billDiscount:0};
+    return{nm:item.name,q:cart[id],r:item.price,rate:item.gst_rate||0,disc:0,billDiscShare:_l.billDiscount,lineAmt,lineNet:_l.taxable,lineGST:_l.gst,tot:_l.lineTotal.toFixed(2)};
   }).filter(Boolean);
   const previewB={
     nm:custName,wa:custWA,
@@ -3145,21 +3131,21 @@ function pcoRenderSummary(){
 }
 
 function pcoCalcTotal(){
-  let sub=0,gstTotal=0;
+  // SBP-01: shared calculation — discount before GST (was GST on full subtotal).
+  const _items=[];
   Object.keys(cart).forEach(id=>{
     const item=_posItems.find(p=>String(p.id)===String(id));if(!item)return;
-    const lineAmt=item.price*(cart[id]||0);
-    sub+=lineAmt;gstTotal+=lineAmt*(item.gst_rate||0)/100;
+    _items.push({id,qty:cart[id]||0,price:item.price,gst_rate:item.gst_rate||0});
   });
   const discVal=parseFloat(document.getElementById('pco-disc-val')?.value)||0;
-  const billDisc=_pcoDiscType==='pct'?sub*discVal/100:discVal;
-  const grand=Math.max(0,sub+gstTotal-billDisc);
+  const _c=SbpBillCalc.calcBill({items:_items,discountType:_pcoDiscType==='pct'?'percent':'flat',discountValue:discVal,supplyType:'intra'});
+  const sub=_c.subtotal,gstTotal=_c.gstAmount,billDisc=_c.discount,grand=_c.grandTotal;
   const count=Object.values(cart).reduce((a,b)=>a+b,0);
   document.getElementById('pco-grand-big').textContent='₹'+grand.toLocaleString('en-IN');
   document.getElementById('pco-items-count').textContent=count+' item'+(count!==1?'s':'')+' · GST ₹'+gstTotal.toFixed(0);
   const btn=document.getElementById('pco-confirm-btn');
   if(btn)btn.textContent=String.fromCodePoint(0x2705)+' Confirm — '+_pcoPayMethod+' · ₹'+grand.toLocaleString('en-IN');
-  return{sub,gstTotal,billDisc,grand};
+  return{sub,gstTotal,billDisc,grand,taxable:_c.taxableAmount,calc:_c};
 }
 
 function selPCOPay(method,el){
@@ -3230,8 +3216,8 @@ function printProvisionalPOS(){
     const item=_posItems.find(p=>String(p.id)===String(id));
     if(!item)return null;
     const lineAmt=item.price*(cart[id]||0);
-    const lineGST=lineAmt*(item.gst_rate||0)/100;
-    return{nm:item.name,q:cart[id],r:item.price,rate:item.gst_rate||0,disc:0,lineAmt,lineNet:lineAmt,lineGST,tot:(lineAmt+lineGST).toFixed(2)};
+    const _l=(pcoCalcTotal().calc.lines||[]).find(x=>String(x.item.id)===String(id))||{taxable:lineAmt,gst:0,lineTotal:lineAmt,billDiscount:0};
+    return{nm:item.name,q:cart[id],r:item.price,rate:item.gst_rate||0,disc:0,billDiscShare:_l.billDiscount,lineAmt,lineNet:_l.taxable,lineGST:_l.gst,tot:_l.lineTotal.toFixed(2)};
   }).filter(Boolean);
   const provB={nm:custName,wa:custWA,invno:(shop.invoice_prefix||'INV')+'-EST',invdate:sbpToday(),duedate:'',paymode:_pcoPayMethod,note:'',sub,gstAmt:gstTotal,discAmt:billDisc,grand,items,isGSTInvoice:false,supplyType:'intra',placeOfSupply:'',custGSTIN:'',gst:'',hsn:'',billDiscount:billDisc};
   const html=buildBillHTML(provB,'NOT PAID');
@@ -3251,8 +3237,8 @@ async function confirmPOSCheckout(){
     const item=_posItems.find(p=>String(p.id)===String(id));
     if(!item)return null;
     const lineAmt=item.price*(cart[id]||0);
-    const lineGST=lineAmt*(item.gst_rate||0)/100;
-    return{nm:item.name,q:cart[id],r:item.price,rate:item.gst_rate||0,disc:0,lineAmt,lineNet:lineAmt,lineGST,tot:(lineAmt+lineGST).toFixed(2),productId:item.id,hsn:item.hsn_code||''};
+    const _l=(pcoCalcTotal().calc.lines||[]).find(x=>String(x.item.id)===String(id))||{taxable:lineAmt,gst:0,lineTotal:lineAmt,billDiscount:0};
+    return{nm:item.name,q:cart[id],r:item.price,rate:item.gst_rate||0,disc:0,billDiscShare:_l.billDiscount,lineAmt,lineNet:_l.taxable,lineGST:_l.gst,tot:_l.lineTotal.toFixed(2),productId:item.id,hsn:item.hsn_code||''};
   }).filter(Boolean);
 
   if(_pcoPayMethod==='Folio' && !document.getElementById('pco-folio-select')?.value){toast('Select a checked-in room folio first','e');return;}
@@ -3263,7 +3249,7 @@ async function confirmPOSCheckout(){
   let invNo;
   if(isEditMode){
     // Reuse original invoice number
-    const allBills=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
+    const allBills=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
     const origBill=allBills.find(x=>String(x.id)===String(editBillId));
     invNo=origBill?.invoice_no||'EDIT';
   }else{
@@ -3271,9 +3257,9 @@ async function confirmPOSCheckout(){
     const counter=shop.invoice_counter||1;
     invNo=prefix+'-'+String(counter).padStart(4,'0');
   }
-  const status=_pcoPayMethod==='Credit'?'Credit':'Paid';
   const paid=_pcoPayMethod==='Credit'?0:grand;
-  const balance=Math.max(0,grand-paid);
+  const balance=Math.max(0,Math.round((grand-paid)*100)/100);
+  const status=SbpCache.statusFromAmounts(grand,paid,{credit:_pcoPayMethod==='Credit'});
 
   const btn=document.getElementById('pco-confirm-btn');
   btn.disabled=true;btn.textContent='⏳ Saving...';
@@ -3286,6 +3272,7 @@ async function confirmPOSCheckout(){
       cash_tendered:_pcoPayMethod==='Cash'?sbpReadCashMeta('pco-cash-paid',grand).tendered:null,
       change_returned:_pcoPayMethod==='Cash'?sbpReadCashMeta('pco-cash-paid',grand).change:null,
       subtotal:sub,gst_amount:gstTotal,discount:billDisc,
+      taxable_amount:pcoCalcTotal().taxable,item_discount:0,supply_type:'intra',
       grand_total:grand,paid_amount:paid,balance_due:balance,
       bill_mode:'pos',
       // BATCH 067: persist table linkage (audit fix P5)
@@ -3298,17 +3285,17 @@ async function confirmPOSCheckout(){
     if(navigator.onLine&&_shopId){
       if(isEditMode){
         // ── EDIT MODE: UPDATE existing bill ──
-        const updatePayload={customer_name:billData.customer_name,customer_wa:billData.customer_wa,payment_mode:billData.payment_mode,status:billData.status,subtotal:billData.subtotal,gst_amount:billData.gst_amount,discount:billData.discount,grand_total:billData.grand_total,paid_amount:billData.paid_amount,balance_due:billData.balance_due};
+        const updatePayload={customer_name:billData.customer_name,customer_wa:billData.customer_wa,payment_mode:billData.payment_mode,status:billData.status,subtotal:billData.subtotal,gst_amount:billData.gst_amount,discount:billData.discount,taxable_amount:billData.taxable_amount,item_discount:billData.item_discount,supply_type:billData.supply_type,grand_total:billData.grand_total,paid_amount:billData.paid_amount,balance_due:billData.balance_due};
         try{
-          const{error:uerr}=await _sb.from('bills').update(updatePayload).eq('id',editBillId);
+          const{error:uerr}=await SbpCache.updateBill(_sb,editBillId,updatePayload);
           if(!uerr){
             await _sb.from('bill_items').delete().eq('bill_id',editBillId);
-            await _sb.from('bill_items').insert(items.map(it=>({bill_id:editBillId,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:it.productId||null,unit:it.unit||'piece'})));
+            await _sb.from('bill_items').insert(items.map(it=>({bill_id:editBillId,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:it.disc||0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:it.productId||null,unit:it.unit||'piece'})));
             savedBill={...updatePayload,id:editBillId};
           }
         }catch(e){console.warn('POS edit save error:',e);}
         // Update localStorage cache
-        const cached=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
+        const cached=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
         const cidx=cached.findIndex(x=>String(x.id)===String(editBillId));
         if(cidx>=0){
           cached[cidx]={...cached[cidx],...billData,...(savedBill||{}),bill_items:items};
@@ -3318,17 +3305,17 @@ async function confirmPOSCheckout(){
         }else{
           cached.unshift({...billData,id:editBillId,bill_items:items});
         }
-        localStorage.setItem('sbp_bills',JSON.stringify(cached));
+        SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
         try{logAudit('bill_edited',{bill_id:editBillId,invoice_no:invNo,customer:custName,new_total:grand,new_status:status,mode:'pos'});}catch(e){}
         window._editBillId=null;window._editBillOriginalStatus=null;
         // Remove edit banner
         const eb=document.getElementById('edit-mode-banner');if(eb)eb.remove();
       }else{
         // ── NEW BILL: INSERT ──
-        const{data,error}=await _sb.from('bills').insert(billData).select().single();
+        const{data,error}=await SbpCache.insertBill(_sb,billData);
         if(!error&&data){
           savedBill=data;
-          await _sb.from('bill_items').insert(items.map(it=>({bill_id:data.id,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:it.productId||null,unit:it.unit||'piece'})));
+          await _sb.from('bill_items').insert(items.map(it=>({bill_id:data.id,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:it.disc||0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:it.productId||null,unit:it.unit||'piece'})));
           // Deduct stock
           for(const it of items){
             const idx=_posItems.findIndex(p=>String(p.id)===String(it.productId));
@@ -3347,15 +3334,15 @@ async function confirmPOSCheckout(){
         }
         // Cache new bill
         if(!savedBill) savedBill={...billData,id:'local_'+Date.now(),bill_items:items,created_at:new Date().toISOString()};
-        const cached=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
+        const cached=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
         cached.unshift({...savedBill,bill_items:items});
-        localStorage.setItem('sbp_bills',JSON.stringify(cached));
+        SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
         // Loyalty hook (009_loyalty) — apply redemption + award earn (POS new bill)
         if(typeof _loyaltyHookAfterBillSave === 'function') _loyaltyHookAfterBillSave(savedBill);
       }
     }else{
       if(!savedBill) savedBill={...billData,id:isEditMode?editBillId:'local_'+Date.now(),bill_items:items,created_at:new Date().toISOString()};
-      const cached=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
+      const cached=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
       if(isEditMode){
         const cidx=cached.findIndex(x=>String(x.id)===String(editBillId));
         if(cidx>=0) cached[cidx]={...cached[cidx],...savedBill,bill_items:items};
@@ -3366,7 +3353,7 @@ async function confirmPOSCheckout(){
         // Loyalty hook (009_loyalty) — POS offline new bill
         if(typeof _loyaltyHookAfterBillSave === 'function') _loyaltyHookAfterBillSave(savedBill);
       }
-      localStorage.setItem('sbp_bills',JSON.stringify(cached));
+      SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
     }
 
     // Send bill — detect GST dynamically from items
@@ -3416,7 +3403,7 @@ async function init(){
   // Session check
   if(!_sb){
     // Supabase CDN unavailable — local mode
-    _custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
+    _custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
     _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
     _shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
     const prefix=_shop.invoice_prefix||'INV';
@@ -3439,7 +3426,7 @@ async function init(){
   _resetTimer();
 
   // Load customers and products from cache
-  _custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
+  _custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
   _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
 
   // Set invoice number — FIX #23 use atomic RPC online to avoid duplicates across devices
@@ -3497,7 +3484,7 @@ async function init(){
       const localOnly = _custs.filter(lc => String(lc.id||'').startsWith('local_') &&
         !cloudCusts.find(cc => cc.name.toLowerCase().trim() === (lc.name||'').toLowerCase().trim()));
       _custs = [...cloudCusts, ...localOnly];
-      localStorage.setItem('sbp_customers',JSON.stringify(_custs));
+      SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);
     }
     if(prodRes.data){
       // Merge with local_ products
@@ -3532,7 +3519,7 @@ function loadFromTemplateParams(){
 
     // Fallback: if localStorage missing, search sbp_bills by id
     if(!editData){
-      const allBills=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
+      const allBills=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
       const found=allBills.find(x=>String(x.id)===String(editId));
       if(found) editData=JSON.stringify(found);
     }
@@ -4537,7 +4524,8 @@ async function refreshShopPlan() {
   try {
     const { data: { user } } = await _sb.auth.getUser();
     if (!user) return;
-    const { data: shops } = await _sb.from('shops').select('*').eq('owner_id', user.id).limit(1);
+    const _curShopId = localStorage.getItem('sbp_shop_id');
+    const { data: shops } = _curShopId ? await _sb.from('shops').select('*').eq('id', _curShopId).limit(1) : await _sb.from('shops').select('*').eq('owner_id', user.id).limit(1);
     if (shops?.length) {
       localStorage.setItem('sbp_shop', JSON.stringify(shops[0]));
       localStorage.setItem('sbp_shop_id', shops[0].id);
@@ -4571,9 +4559,9 @@ function openPaymentModal(billData) {
   _payMode = 'Cash';
   const modal = document.getElementById('payment-modal');
   modal.style.display = 'flex';
-  document.getElementById('pay-modal-amount').textContent = '₹' + parseFloat(billData.grandTotal||billData.grand_total||0).toFixed(2);
+  document.getElementById('pay-modal-amount').textContent = '₹' + parseFloat(billData.balance_due ?? billData.grandTotal ?? billData.grand_total ?? 0).toFixed(2);
   document.getElementById('pay-modal-customer').textContent = billData.custName || billData.cust_name || 'Walk-in Customer';
-  document.getElementById('pay-received-amount').value = parseFloat(billData.grandTotal||billData.grand_total||0).toFixed(0);
+  document.getElementById('pay-received-amount').value = parseFloat(billData.balance_due ?? billData.grandTotal ?? billData.grand_total ?? 0).toFixed(0);
   document.getElementById('upi-qr-section').style.display = 'none';
   document.getElementById('partial-pay-section').style.display = 'block';
   updatePayChange();
@@ -4660,28 +4648,38 @@ function updatePayChange() {
 function confirmPayment(type) {
   if (!_payBillData) return;
   const total = parseFloat(_payBillData.grandTotal || _payBillData.grand_total || 0);
-  const received = parseFloat(document.getElementById('pay-received-amount').value || total);
-  const isFull = type === 'full' || received >= total;
+  const prevPaid = parseFloat(_payBillData.paid_amount || _payBillData.paidAmount || 0);
+  const dueBefore = _payBillData.balance_due != null ? parseFloat(_payBillData.balance_due) : Math.max(0,total-prevPaid);
+  const receivedRaw = parseFloat(document.getElementById('pay-received-amount').value || dueBefore);
+  const received = Math.min(Math.max(0,receivedRaw), dueBefore);
+  const newPaid = Math.min(total, prevPaid + received);
+  const newDue = Math.max(0, Math.round((total-newPaid)*100)/100);
+  const newStatus = SbpCache.statusFromAmounts(total,newPaid);
+  const isFull = newDue <= 0;
 
-  // Update bill in localStorage
-  const bills = JSON.parse(localStorage.getItem('sbp_bills') || '[]');
+  // Update bill in localStorage (SBP-02: real amount/status fields)
+  const bills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
   const idx = bills.findIndex(b => b.id === _payBillData.id || b.invoiceNo === _payBillData.invoiceNo);
   if (idx >= 0) {
+    bills[idx].status = newStatus;
+    bills[idx].paid_amount = newPaid;
+    bills[idx].balance_due = newDue;
+    bills[idx].payment_mode = _payMode;
     bills[idx].paymentStatus = isFull ? 'paid' : 'partial';
-    bills[idx].paidAmount = received;
+    bills[idx].paidAmount = newPaid;
     bills[idx].payMode = _payMode;
     bills[idx].paidAt = new Date().toISOString();
-    localStorage.setItem('sbp_bills', JSON.stringify(bills));
+    SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),bills);
   }
 
   // Update customer balance
   if (_payBillData.custId || _payBillData.cust_id) {
-    const custs = JSON.parse(localStorage.getItem('sbp_customers') || '[]');
+    const custs = SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
     const ci = custs.findIndex(c => c.id === (_payBillData.custId || _payBillData.cust_id));
     if (ci >= 0) {
       custs[ci].balance = Math.max(0, parseFloat(custs[ci].balance || 0) - received);
       custs[ci].total_paid = (parseFloat(custs[ci].total_paid || 0)) + received;
-      localStorage.setItem('sbp_customers', JSON.stringify(custs));
+      SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),custs);
     }
   }
 
@@ -4689,6 +4687,8 @@ function confirmPayment(type) {
   /* v8.2 — Cloud-for-everyone: payment status updates sync to cloud when online (any plan). */
   if (navigator.onLine && _payBillData.id && window._sb) {
     window._sb.from('bills').update({
+      status: newStatus, paid_amount: newPaid, balance_due: newDue,
+      payment_mode: _payMode,
       payment_status: isFull ? 'paid' : 'partial',
       pay_mode: _payMode
     }).eq('id', _payBillData.id).then(() => {}).catch(() => {});
@@ -4701,7 +4701,7 @@ function confirmPayment(type) {
   successModal.style.display = 'flex';
   document.getElementById('pay-success-detail').innerHTML =
     '₹' + received.toFixed(2) + ' received via ' + _payMode +
-    '<br>' + (isFull ? '✅ Bill fully paid' : '⏳ Partial — ₹' + (total - received).toFixed(2) + ' remaining') +
+    '<br>' + (isFull ? '✅ Bill fully paid' : '⏳ Partial — ₹' + newDue.toFixed(2) + ' remaining') +
     '<br><span style="color:var(--t2)">' + (_payBillData.custName || 'Walk-in Customer') + '</span>';
   
   _payBillData.receivedAmount = received;
@@ -4734,7 +4734,7 @@ function sendPaymentWhatsApp() {
 
 /* ── Add collect payment button to bill actions ── */
 function showCollectPayment(billId) {
-  const bills = JSON.parse(localStorage.getItem('sbp_bills') || '[]');
+  const bills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
   const bill = bills.find(b => b.id == billId || b.invoiceNo == billId);
   if (!bill) return;
   if (bill.paymentStatus === 'paid') { toast('✅ Bill already paid', 'i'); return; }
@@ -4795,13 +4795,13 @@ function showCollectPayment(billId) {
   if(!new URLSearchParams(window.location.search).get('booking_id')) return;
   let lastSeenIds = new Set();
   try {
-    JSON.parse(localStorage.getItem('sbp_bills')||'[]').forEach(b => lastSeenIds.add(String(b.id)));
+    SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id')).forEach(b => lastSeenIds.add(String(b.id)));
   } catch(e){}
 
   function checkForNewBill(){
     if(!window._currentBookingId) return;
     let bills = [];
-    try { bills = JSON.parse(localStorage.getItem('sbp_bills')||'[]') } catch(e){ return }
+    try { bills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id')) } catch(e){ return }
     const newest = bills.find(b => b && b.id && !lastSeenIds.has(String(b.id)));
     if(!newest) return;
 
@@ -5029,7 +5029,7 @@ function showCollectPayment(billId) {
         await new Promise(r => setTimeout(r, 800));  // let cloud sync finish
         const shopId = localStorage.getItem('sbp_shop_id') || (JSON.parse(localStorage.getItem('sbp_shop')||'{}').id);
 
-        const bills = JSON.parse(localStorage.getItem('sbp_bills') || '[]');
+        const bills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
         const newest = bills.find(b => b && b.id && b.booking_id === _bookingId) || bills[0];
         if(!newest || !newest.id){
           console.warn('[022B] could not find just-created bill to settle');
