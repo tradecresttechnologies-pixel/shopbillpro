@@ -4,7 +4,7 @@
    
    Triggers:
    1. After 10 bills  → soft nudge (informational)
-   2. After 50 bills  → hard gate (block + upgrade)
+   2. After 100 bills  → hard gate (block + upgrade)
    3. WhatsApp send   → wa_nudge (feature gate)
    4. Settings page   → trust message (passive)
    
@@ -138,8 +138,8 @@ window.SBPUpgrade = (function () {
     hard: {
       badge: 'Free Limit Reached',
       emoji: '🚫',
-      title: '50 bills ho gaye!\nFree limit khatam.',
-      sub: 'Free plan mein sirf 50 bills milte hain. Aapka business badh raha hai — Pro plan mein upgrade karo aur unlimited bills banao!',
+      title: '100 bills complete.\nFree plan limit reached.',
+      sub: 'The Free plan includes 100 bills per month. Upgrade to Pro for unlimited bills.',
       perks: [
         'Unlimited bills — ab koi rokne wala nahi',
         'Cloud backup — data safe rahega',

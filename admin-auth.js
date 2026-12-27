@@ -8,37 +8,21 @@
    Secure admin access with master password + role-based checks
 ══════════════════════════════════════════════════════════ */
 
-// Master password is stored as SHA-256 hash, not plaintext.
+// Phase 0 security: there is NO master password or password hash in this
+// file, and there must never be one. Anything shipped in public JavaScript
+// can be downloaded and attacked offline. The server-side RPC
+// admin_verify_token is the only source of truth for admin login, and
+// login fails closed when that check cannot be completed.
 //
-// To rotate the password (Block 2 Housekeeping, May 5, 2026):
-//   1. Open password-hasher.html (in your repo root) in any browser
-//      OR open DevTools console on any page and run:
-//      const enc = new TextEncoder().encode('YOUR_NEW_PASSWORD');
-//      crypto.subtle.digest('SHA-256', enc).then(b =>
-//        console.log(Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join(''))
-//      );
-//   2. Copy the 64-character hex string output
-//   3. Paste it as the value of MASTER_PASSWORD_HASH below (replacing the placeholder)
-//   4. In Supabase SQL Editor, run: SELECT admin_set_master_token('YOUR_NEW_PASSWORD');
-//   5. Commit + push admin-auth.js
-//
-// IMPORTANT: The previous default 'SBP_ADMIN_2024_SECURE' was publicly documented
-// in design notes and MUST NOT be reused. Pick something new and strong.
+// To set or rotate the master token, run this in the Supabase SQL Editor
+// (never commit the token to code or chat):
+//   SELECT admin_set_master_token('YOUR_NEW_STRONG_TOKEN');
+// Then log in with that token. No code change or redeploy is needed.
 const ADMIN_CONFIG = {
-  // SHA-256 of your master password — rotated May 5, 2026 (Batch Block 2)
-  // PLACEHOLDER until you paste your hash. The current value below is intentionally
-  // invalid (won't match any password) — server-side admin_verify_token RPC remains
-  // the working auth check until you update this.
-  MASTER_PASSWORD_HASH: '5698e6addee1d69b95e0d9a97c4bbefe242b92fc93ed53bf5338a0b050a4d9ff',
   SESSION_TIMEOUT: 60 * 60 * 1000,
   MAX_LOGIN_ATTEMPTS: 5,
   LOCKOUT_TIME: 15 * 60 * 1000,
 };
-
-async function _sha256Hex(text){
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
-}
 
 class AdminAuth {
   constructor() {
@@ -54,7 +38,7 @@ class AdminAuth {
     if (session) {
       try {
         const data = JSON.parse(session);
-        if (data.expiry > Date.now()) {
+        if (data.expiry > Date.now() && sessionStorage.getItem('sbp_admin_token')) {
           this.isAuthenticated = true;
           this.sessionExpiry = data.expiry;
           this.adminEmail = data.email;
@@ -78,35 +62,52 @@ class AdminAuth {
       throw new Error('Too many login attempts. Try again later.');
     }
 
-    // STEP 1 — local hash check (fallback / bootstrap mode)
-    let entered;
-    try { entered = await _sha256Hex(password || ''); }
-    catch(e) { throw new Error('Crypto API unavailable — use a modern browser'); }
-    let localOk = entered.length === ADMIN_CONFIG.MASTER_PASSWORD_HASH.length;
-    let mismatch = 0;
-    for (let i = 0; i < entered.length; i++) {
-      mismatch |= entered.charCodeAt(i) ^ ADMIN_CONFIG.MASTER_PASSWORD_HASH.charCodeAt(i);
-    }
-    if (mismatch !== 0) localOk = false;
+    // Fail closed: only a successful server-side admin_verify_token check
+    // grants a session. There is no local/offline fallback. If verification
+    // is unavailable (offline, RPC missing or erroring), no session is
+    // created and any stale session is cleared.
+    const clearSession = () => {
+      this.isAuthenticated = false;
+      this.sessionExpiry = null;
+      sessionStorage.removeItem('sbp_admin_session');
+      sessionStorage.removeItem('sbp_admin_token');
+    };
 
-    // STEP 2 — Supabase verification (if SQL migration was run, this becomes source of truth)
-    let serverOk = false;
+    if (!password) {
+      throw new Error('Enter the admin password.');
+    }
+    if (typeof supabase === 'undefined') {
+      clearSession();
+      throw new Error('Admin verification unavailable. Check connection and try again.');
+    }
+
+    let data, error;
     try {
-      if (typeof supabase !== 'undefined') {
-        const SB_URL = 'https://jfqeirfrkjdkqqixivru.supabase.co';
-        const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
-        const sb = supabase.createClient(SB_URL, SB_KEY);
-        const { data, error } = await sb.rpc('admin_verify_token', { p_token: password });
-        if (!error && data === true) serverOk = true;
-      }
-    } catch(e) { console.warn('Server verify failed (offline?):', e.message); }
-
-    if (!localOk && !serverOk) {
+      const SB_URL = 'https://jfqeirfrkjdkqqixivru.supabase.co';
+      const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
+      const sb = supabase.createClient(SB_URL, SB_KEY);
+      ({ data, error } = await sb.rpc('admin_verify_token', { p_token: password }));
+    } catch (e) {
+      clearSession();
+      throw new Error('Admin verification unavailable. Check connection and try again.');
+    }
+    if (error) {
+      clearSession();
+      throw new Error('Admin verification unavailable. Check connection and try again.');
+    }
+    if (data !== true) {
+      clearSession();
+      // Throws with attempts remaining, or the lockout message.
       this.recordFailedAttempt();
-      throw new Error('Invalid password');
+      throw new Error('Invalid password.');
     }
 
-    // Stash the password (used as token by RPCs). Stays in sessionStorage only.
+    // TRANSITIONAL: existing admin RPCs expect the master token, read by
+    // admin-db.js (_token()) and admin pages from sessionStorage
+    // 'sbp_admin_token'. Keep storing it there until admin moves to a
+    // Supabase Auth admin user (see db/migrations/107_phase0_rls_admin.sql),
+    // then remove this. sessionStorage only: cleared on logout, session
+    // timeout and tab close; never localStorage.
     sessionStorage.setItem('sbp_admin_token', password);
 
     // Clear failed attempts

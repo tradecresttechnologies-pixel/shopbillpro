@@ -36,6 +36,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-escape.js?v=phase0-20261228"></script>
+<script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
 <script src="conversion.js"></script>
@@ -520,7 +522,7 @@ function goTo(p){window.location.href=p}
 function toast(msg,type='',dur=3000){const c=document.getElementById('toast-container');const t=document.createElement('div');t.className='toast'+(type?' '+type:'');t.textContent=msg;c.appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transition='.2s';setTimeout(()=>t.remove(),220);},dur)}
 function toggleTheme(){_theme=_theme==='dark'?'light':'dark';localStorage.setItem('sbp_theme',_theme);document.documentElement.setAttribute('data-theme',_theme==='light'?'light':'');document.getElementById('theme-btn').textContent=_theme==='light'?'🌙':'☀️'}
 function fINR(n){return '₹'+(parseFloat(n)||0).toLocaleString('en-IN',{maximumFractionDigits:0})}
-function fDate(d){if(!d)return '—';try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short'});}catch{return d}}
+function fDate(d){if(!d)return '—';try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short'});}catch{return '—'}}
 function todayISO(){return sbpToday()}
 
 // ── Period filter ──
@@ -772,7 +774,7 @@ function renderDayClose(){
         ${topItems.length?topItems.map((it,i)=>`
           <div class="dc-ti-row">
             <div class="dc-ti-rank">${i+1}</div>
-            <div class="dc-ti-nm">${it.name}<div class="dc-ti-sub">Qty ${it.qty}</div></div>
+            <div class="dc-ti-nm">${escHtml(it.name)}<div class="dc-ti-sub">Qty ${it.qty}</div></div>
             <div class="dc-ti-val">${fINR(it.value)}</div>
           </div>`).join(''):'<div style="padding:16px;text-align:center;color:var(--t2);font-size:12px">No items sold in this period</div>'}
       </div>
@@ -1071,7 +1073,7 @@ function renderTopCustomers(){
         <div class="rank-item">
           <div class="rank-num">${i+1}</div>
           <div style="flex:1;min-width:0">
-            <div class="rank-nm">${c.name}</div>
+            <div class="rank-nm">${escHtml(c.name)}</div>
             <div class="rank-sub">${c.bills} bill${c.bills!==1?'s':''}${c.outstanding>0?' · Due: '+fINR(c.outstanding):' · Clear ✅'}</div>
           </div>
           <div class="rank-val">${fINR(c.revenue)}</div>
@@ -1108,7 +1110,7 @@ function renderTopItems(){
         <div class="rank-item">
           <div class="rank-num">${i+1}</div>
           <div style="flex:1;min-width:0">
-            <div class="rank-nm">${it.name}</div>
+            <div class="rank-nm">${escHtml(it.name)}</div>
             <div class="rank-sub">Qty sold: ${it.qty} · ${it.count} bill${it.count!==1?'s':''}</div>
           </div>
           <div class="rank-val">${fINR(it.revenue)}</div>
@@ -1188,7 +1190,7 @@ function _printReport(title){
   const w = window.open('','_blank','width=900,height=700');
   if(!w){toast('Pop-up blocked — allow pop-ups to print','e',5000);return;}
   const cssVars = ':root{--acc:#F5A623;--acc2:#EF4444;--acc3:#10B981;--acc4:#3B82F6;--text:#111;--t2:#555;--t3:#888;--muted:#666;--surf:#fff;--surf2:#f8f9fa;--bord:#e5e7eb;--font-h:"Outfit",sans-serif}';
-  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+title+' — '+(shop.name||'ShopBill Pro')+'</title>'
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+escHtml(title)+' — '+escHtml(shop.name||'ShopBill Pro')+'</title>'
     + '<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">'
     + '<style>'
     + cssVars
@@ -1217,8 +1219,8 @@ function _printReport(title){
     + 'canvas { max-width:100% !important; }'
     + '@media print { .print-btn { display:none !important; } body { padding:12px; } @page { margin:10mm; size:A4; } }'
     + '</style></head><body>'
-    + '<h1>'+(shop.name||'ShopBill Pro')+'</h1>'
-    + '<div class="meta">'+title+' &middot; <strong>'+periodLabel+'</strong> &middot; Generated: '+new Date().toLocaleString('en-IN')+(shop.gstin?' &middot; GSTIN: '+shop.gstin:'')+'</div>'
+    + '<h1>'+escHtml(shop.name||'ShopBill Pro')+'</h1>'
+    + '<div class="meta">'+escHtml(title)+' &middot; <strong>'+periodLabel+'</strong> &middot; Generated: '+new Date().toLocaleString('en-IN')+(shop.gstin?' &middot; GSTIN: '+escHtml(shop.gstin):'')+'</div>'
     + '<button class="print-btn" onclick="window.print()">&#128438; Print / Save as PDF</button>'
     + html
     + '<div style="margin-top:24px;font-size:10px;color:#999;text-align:center;border-top:1px solid #EEE;padding-top:10px">Powered by ShopBill Pro &middot; TradeCrest Technologies Pvt. Ltd.</div>'
@@ -1252,7 +1254,7 @@ function renderGSTR1(){
   el.innerHTML = '<div style="padding:14px;display:flex;flex-direction:column;gap:14px">'
     + '<div style="background:rgba(245,166,35,.06);border:1px solid rgba(245,166,35,.2);border-radius:12px;padding:12px;font-size:12px;color:var(--t2)">'
     + '📋 <strong style="color:var(--text)">GSTR-1</strong> — Outward supplies (sales) for ' + _curPeriod + '.<br>'
-    + '<span style="font-size:11px">GSTIN: <strong>' + (shop.gstin || '—') + '</strong> · ' + bills.length + ' invoices, exclusive of voided.</span></div>'
+    + '<span style="font-size:11px">GSTIN: <strong>' + escHtml(shop.gstin || '—') + '</strong> · ' + bills.length + ' invoices, exclusive of voided.</span></div>'
     + '<div class="stats-grid">'
     + '<div class="scard g"><div class="sc-lbl">Total Taxable Value</div><div class="sc-val g">'+fINR(b2bSum.taxable+b2cSum.taxable)+'</div><div class="sc-sub">'+bills.length+' invoices</div></div>'
     + '<div class="scard p"><div class="sc-lbl">Total Tax</div><div class="sc-val p">'+fINR(b2bSum.igst+b2bSum.cgst+b2bSum.sgst+b2cSum.igst+b2cSum.cgst+b2cSum.sgst)+'</div><div class="sc-sub">CGST+SGST+IGST</div></div>'
@@ -1490,7 +1492,7 @@ function renderPayments(){
   const rowsHtml = Object.keys(map).filter(k => map[k] > 0 || countMap[k] > 0).map(k => {
     const pct = total > 0 ? Math.round((map[k]/total)*100) : 0;
     return '<div style="padding:12px;background:var(--surf2);border-radius:10px;margin-bottom:8px">'
-      + '<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-weight:700">'+icons[k]+' '+k+'</span><span style="font-weight:900;color:var(--acc3)">'+fINR(map[k])+'</span></div>'
+      + '<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-weight:700">'+icons[k]+' '+escHtml(k)+'</span><span style="font-weight:900;color:var(--acc3)">'+fINR(map[k])+'</span></div>'
       + '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--t2);margin-bottom:6px"><span>'+countMap[k]+' bill'+(countMap[k]!==1?'s':'')+'</span><span>'+pct+'%</span></div>'
       + '<div style="height:6px;background:var(--surf3);border-radius:3px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,var(--acc),var(--acc3))"></div></div>'
       + '</div>';
@@ -1686,7 +1688,7 @@ function renderInsights(){
     + '<div style="background:var(--surf2);border:1px solid var(--bord);border-radius:16px;padding:16px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="font-size:22px">📦</span><div style="font-family:var(--font-h);font-size:14px;font-weight:800">Dead Stock Alert</div><span style="font-size:10px;background:rgba(239,68,68,.12);color:var(--acc2);border-radius:8px;padding:2px 8px;font-weight:700">'+deadItems.length+' ITEMS</span></div>'
     + (deadItems.length===0
        ? '<div style="font-size:13px;color:var(--acc3)">✅ All products sold recently!</div>'
-       : deadItems.map(p => '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);font-size:13px"><span>'+(p.emoji||'📦')+' '+p.name+'</span><span style="color:var(--acc2)">Stock: '+p.stock_qty+'</span></div>').join('') + '<div style="font-size:11px;color:var(--t3);margin-top:8px">No sales in 30+ days — consider discounting</div>')
+       : deadItems.map(p => '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);font-size:13px"><span>'+escHtml(p.emoji||'📦')+' '+escHtml(p.name)+'</span><span style="color:var(--acc2)">Stock: '+p.stock_qty+'</span></div>').join('') + '<div style="font-size:11px;color:var(--t3);margin-top:8px">No sales in 30+ days — consider discounting</div>')
     + '</div>'
 
     // Payment Pattern (with payment-mode breakdown)
@@ -1697,7 +1699,7 @@ function renderInsights(){
        + Object.keys(pmMap).filter(k=>pmMap[k]>0).map(k=>{
            const pct = Math.round((pmMap[k]/pmTotal)*100);
            const icons = {Cash:'💵', UPI:'📲', Card:'💳', Bank:'🏦', Cheque:'📑', Credit:'📒', Other:'💰'};
-           return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>'+icons[k]+' '+k+'</span><span style="color:var(--acc);font-weight:700">'+fINR(pmMap[k])+' ('+pct+'%)</span></div><div style="height:5px;background:var(--surf3);border-radius:3px"><div style="height:5px;width:'+pct+'%;background:linear-gradient(90deg,var(--acc),var(--acc3));border-radius:3px"></div></div></div>';
+           return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>'+icons[k]+' '+escHtml(k)+'</span><span style="color:var(--acc);font-weight:700">'+fINR(pmMap[k])+' ('+pct+'%)</span></div><div style="height:5px;background:var(--surf3);border-radius:3px"><div style="height:5px;width:'+pct+'%;background:linear-gradient(90deg,var(--acc),var(--acc3));border-radius:3px"></div></div></div>';
          }).join('')
        : '<div style="font-size:12px;color:var(--t2);text-align:center;padding:12px">No payments in this period</div>')
     + (overdueCount>0?'<button onclick="window.location.href=\'customers.html\'" style="width:100%;margin-top:12px;padding:10px;border-radius:10px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);color:var(--acc2);font-family:var(--font-h);font-size:13px;font-weight:700;cursor:pointer">📲 Send Payment Reminders</button>':'')
@@ -1706,14 +1708,14 @@ function renderInsights(){
     // Category Performance
     + (topCats.length > 0
        ? '<div style="background:var(--surf2);border:1px solid var(--bord);border-radius:16px;padding:16px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="font-size:22px">📊</span><div style="font-family:var(--font-h);font-size:14px;font-weight:800">Category Performance</div></div>'
-       + topCats.map(([cat,rev])=>{const pct = Math.round((rev/topCats[0][1])*100); return '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span style="font-weight:600">'+cat+'</span><span style="color:var(--acc)">'+fINR(rev)+'</span></div><div style="height:6px;background:var(--surf3);border-radius:4px"><div style="height:6px;width:'+pct+'%;background:linear-gradient(90deg,#F5A623,#FF8A00);border-radius:4px"></div></div></div>';}).join('')
+       + topCats.map(([cat,rev])=>{const pct = Math.round((rev/topCats[0][1])*100); return '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span style="font-weight:600">'+escHtml(cat)+'</span><span style="color:var(--acc)">'+fINR(rev)+'</span></div><div style="height:6px;background:var(--surf3);border-radius:4px"><div style="height:6px;width:'+pct+'%;background:linear-gradient(90deg,#F5A623,#FF8A00);border-radius:4px"></div></div></div>';}).join('')
        + '</div>'
        : '')
 
     // Top Customers
     + (topCusts.length > 0
        ? '<div style="background:var(--surf2);border:1px solid var(--bord);border-radius:16px;padding:16px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="font-size:22px">⭐</span><div style="font-family:var(--font-h);font-size:14px;font-weight:800">Top Customers (this period)</div></div>'
-       + topCusts.map(([nm,rev],i)=>'<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);font-size:13px"><span><span style="color:var(--acc);font-weight:700;margin-right:6px">#'+(i+1)+'</span>'+nm+'</span><span style="color:var(--acc3);font-weight:700">'+fINR(rev)+'</span></div>').join('')
+       + topCusts.map(([nm,rev],i)=>'<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);font-size:13px"><span><span style="color:var(--acc);font-weight:700;margin-right:6px">#'+(i+1)+'</span>'+escHtml(nm)+'</span><span style="color:var(--acc3);font-weight:700">'+fINR(rev)+'</span></div>').join('')
        + '</div>'
        : '')
 
@@ -1725,7 +1727,7 @@ function renderInsights(){
 function renderForecast(){
   const wrap=document.getElementById('report-content');
   if(!isBiz()){
-    wrap.innerHTML='<div style="text-align:center;padding:48px 20px"><div style="font-size:44px;margin-bottom:12px">🔮</div><div style="font-family:var(--font-h);font-size:17px;font-weight:800;margin-bottom:8px">Advanced Forecasting</div><div style="font-size:13px;color:var(--t2);margin-bottom:20px;line-height:1.6">Stock reorder alerts, revenue predictions,<br>customer churn — Business plan</div><button onclick="window.location.href=\'subscription.html\'" style="padding:13px 28px;border-radius:12px;background:linear-gradient(135deg,#F59E0B,#EF4444);border:none;color:#fff;font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer">🏭 Upgrade to Business — ₹199/month</button></div>';
+    wrap.innerHTML='<div style="text-align:center;padding:48px 20px"><div style="font-size:44px;margin-bottom:12px">🔮</div><div style="font-family:var(--font-h);font-size:17px;font-weight:800;margin-bottom:8px">Advanced Forecasting</div><div style="font-size:13px;color:var(--t2);margin-bottom:20px;line-height:1.6">Stock reorder alerts, revenue predictions,<br>customer churn — Business plan</div><button onclick="window.location.href=\'subscription.html\'" style="padding:13px 28px;border-radius:12px;background:linear-gradient(135deg,#F59E0B,#EF4444);border:none;color:#fff;font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer">🏭 Upgrade to Business — ₹499/month</button></div>';
     return;
   }
   const allBills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id')).filter(b=>(b.status||'').toLowerCase()!=='voided');
@@ -1796,14 +1798,14 @@ function renderForecast(){
     + '<div style="background:var(--surf2);border:1px solid var(--bord);border-radius:16px;padding:16px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="font-size:22px">📦</span><div style="font-family:var(--font-h);font-size:14px;font-weight:800">Stock Reorder Alerts</div>'+(reorderAlerts.length>0?'<span style="font-size:10px;background:rgba(239,68,68,.12);color:var(--acc2);border-radius:8px;padding:2px 8px;font-weight:700">'+reorderAlerts.length+' URGENT</span>':'')+'</div>'
     + (reorderAlerts.length===0
        ? '<div style="font-size:13px;color:var(--acc3)">✅ All products have adequate stock for current sales rate</div>'
-       : reorderAlerts.map(p => '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:'+(p._daysLeft<=3?'rgba(239,68,68,.08)':p._daysLeft<=7?'rgba(245,158,11,.06)':'rgba(99,102,241,.05)')+';border-radius:10px;margin-bottom:8px;border:1px solid '+(p._daysLeft<=3?'rgba(239,68,68,.2)':p._daysLeft<=7?'rgba(245,158,11,.15)':'rgba(99,102,241,.15)')+'"><div><div style="font-size:13px;font-weight:700">'+(p.emoji||'📦')+' '+p.name+'</div><div style="font-size:11px;color:var(--t2)">Stock: '+p.stock_qty+' · Selling '+p._daily.toFixed(1)+'/day</div></div><div style="text-align:right"><div style="font-size:16px;font-weight:900;color:'+(p._daysLeft<=3?'var(--acc2)':p._daysLeft<=7?'#F59E0B':'#6366F1')+'">'+p._daysLeft+'d</div><div style="font-size:10px;color:var(--t2)">left</div></div></div>').join(''))
+       : reorderAlerts.map(p => '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:'+(p._daysLeft<=3?'rgba(239,68,68,.08)':p._daysLeft<=7?'rgba(245,158,11,.06)':'rgba(99,102,241,.05)')+';border-radius:10px;margin-bottom:8px;border:1px solid '+(p._daysLeft<=3?'rgba(239,68,68,.2)':p._daysLeft<=7?'rgba(245,158,11,.15)':'rgba(99,102,241,.15)')+'"><div><div style="font-size:13px;font-weight:700">'+escHtml(p.emoji||'📦')+' '+escHtml(p.name)+'</div><div style="font-size:11px;color:var(--t2)">Stock: '+p.stock_qty+' · Selling '+p._daily.toFixed(1)+'/day</div></div><div style="text-align:right"><div style="font-size:16px;font-weight:900;color:'+(p._daysLeft<=3?'var(--acc2)':p._daysLeft<=7?'#F59E0B':'#6366F1')+'">'+p._daysLeft+'d</div><div style="font-size:10px;color:var(--t2)">left</div></div></div>').join(''))
     + '</div>'
 
     // Churn risk
     + '<div style="background:var(--surf2);border:1px solid var(--bord);border-radius:16px;padding:16px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="font-size:22px">👥</span><div style="font-family:var(--font-h);font-size:14px;font-weight:800">Customer Churn Risk</div>'+(churnList.length>0?'<span style="font-size:10px;background:rgba(239,68,68,.12);color:var(--acc2);border-radius:8px;padding:2px 8px;font-weight:700">'+churnList.length+' AT RISK</span>':'')+'</div>'
     + (churnList.length===0
        ? '<div style="font-size:13px;color:var(--acc3)">✅ All customers visited in last '+daysInWindow+' days</div>'
-       : churnList.map(c => '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--bord);font-size:13px"><span style="font-weight:600">'+c.name+'</span><span style="color:var(--acc2);font-size:11px">Not seen '+daysInWindow+'+ days</span></div>').join(''))
+       : churnList.map(c => '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--bord);font-size:13px"><span style="font-weight:600">'+escHtml(c.name)+'</span><span style="color:var(--acc2);font-size:11px">Not seen '+daysInWindow+'+ days</span></div>').join(''))
     + (churnList.length>0?'<button onclick="window.location.href=\'wa-center.html\'" style="width:100%;margin-top:12px;padding:10px;border-radius:10px;background:rgba(37,211,102,.08);border:1px solid rgba(37,211,102,.2);color:var(--acc3);font-family:var(--font-h);font-size:13px;font-weight:700;cursor:pointer">📲 Send Win-Back WhatsApp</button>':'')
     + '</div>'
 
@@ -1983,9 +1985,9 @@ function renderVoidsReport(){
     filteredVoids.forEach(b=>{
       const dt=new Date(b.voided_at||b.created_at||'');
       html+='<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(239,68,68,.04);border:1px solid rgba(239,68,68,.1);border-radius:10px;margin-bottom:8px">';
-      html+='<div><div style="font-size:13px;font-weight:700;text-decoration:line-through;opacity:.6">'+(b.invoice_no||'—')+'</div>';
-      html+='<div style="font-size:11px;color:var(--t2)">'+(b.customer_name||'Walk-in')+' · '+dt.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})+'</div>';
-      if(b.voided_by)html+='<div style="font-size:10px;color:var(--acc2)">By: '+b.voided_by+'</div>';
+      html+='<div><div style="font-size:13px;font-weight:700;text-decoration:line-through;opacity:.6">'+escHtml(b.invoice_no||'—')+'</div>';
+      html+='<div style="font-size:11px;color:var(--t2)">'+escHtml(b.customer_name||'Walk-in')+' · '+dt.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})+'</div>';
+      if(b.voided_by)html+='<div style="font-size:10px;color:var(--acc2)">By: '+escHtml(b.voided_by)+'</div>';
       html+='</div>';
       html+='<div style="text-align:right"><div style="font-family:var(--font-h);font-size:14px;font-weight:800;color:var(--acc2);text-decoration:line-through">'+fINR(b.grand_total||0)+'</div></div>';
       html+='</div>';
@@ -2022,11 +2024,11 @@ function renderVoidsReport(){
       
       html+='<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--bord);font-size:12px">';
       html+='<div style="min-width:70px;font-size:10px;color:var(--t3)">'+timeStr+'</div>';
-      html+='<div style="flex:1"><div style="font-weight:700;color:'+color+'">'+label+'</div>';
-      if(det.invoice_no)html+='<div style="font-size:10px;color:var(--t2)">'+det.invoice_no+(det.customer?' · '+det.customer:'')+(det.amount?' · '+fINR(det.amount):'')+'</div>';
-      if(det.item_name)html+='<div style="font-size:10px;color:var(--t2)">Item: '+det.item_name+(det.item_total?' · '+fINR(det.item_total):'')+'</div>';
+      html+='<div style="flex:1"><div style="font-weight:700;color:'+color+'">'+escHtml(label)+'</div>';
+      if(det.invoice_no)html+='<div style="font-size:10px;color:var(--t2)">'+escHtml(det.invoice_no)+(det.customer?' · '+escHtml(det.customer):'')+(det.amount?' · '+fINR(det.amount):'')+'</div>';
+      if(det.item_name)html+='<div style="font-size:10px;color:var(--t2)">Item: '+escHtml(det.item_name)+(det.item_total?' · '+fINR(det.item_total):'')+'</div>';
       html+='</div>';
-      html+='<div style="font-size:10px;color:var(--t3);white-space:nowrap">'+(e.user||'Admin')+'</div>';
+      html+='<div style="font-size:10px;color:var(--t3);white-space:nowrap">'+escHtml(e.user||'Admin')+'</div>';
       html+='</div>';
     });
     

@@ -699,6 +699,12 @@ const _sb=supabase.createClient(SB_URL,SB_KEY);
 let _shop=null,_shopId=null,_user=null;
 let _theme=localStorage.getItem('sbp_theme')||'dark';
 let _products=[],_categories=[];
+/* Phase 0-C: outlet-scoped products cache (sbp_products_<shopId>).
+   Legacy sbp_products is written with current-outlet rows only.
+   See window.SbpProductsCache in lib/sidebar-engine.js. */
+function _readProductsCache(){return window.SbpProductsCache?window.SbpProductsCache.read(_shopId):JSON.parse(localStorage.getItem('sbp_products')||'[]');}
+function _writeProductsCache(){return window.SbpProductsCache?window.SbpProductsCache.write(_products,_shopId):(_products=_writeProductsCache(),_products);}
+
 let _filteredProds=[];
 let _curCatFilter='all',_searchVal='';
 let _editProdId=null;
@@ -830,7 +836,7 @@ function deleteCategory(idx){
   _products.forEach(p=>{if(p.category===nm)p.category='General'});
   _categories.splice(idx,1);
   localStorage.setItem('sbp_categories',JSON.stringify(_categories));
-  localStorage.setItem('sbp_products',JSON.stringify(_products));
+  _products=_writeProductsCache();
   renderCatManager();
   toast('🗑️ Category deleted','i');
 }
@@ -1026,12 +1032,12 @@ async function saveProduct(){
       _products.unshift(saved);
       toast('✅ '+name+' added!','s');
     }
-    localStorage.setItem('sbp_products',JSON.stringify(_products));
+    _products=_writeProductsCache();
     // Save photo on product object directly
     if(_prodPhotoB64){
       const _pid=_editProdId||(_products[0]?.id);
       const idx=_products.findIndex(x=>String(x.id)===String(_pid));
-      if(idx>=0){_products[idx].photo=_prodPhotoB64;localStorage.setItem('sbp_products',JSON.stringify(_products));}
+      if(idx>=0){_products[idx].photo=_prodPhotoB64;_products=_writeProductsCache();}
     }
     // Save photo to localStorage backup
     const _sid=_shopId;
@@ -1039,7 +1045,7 @@ async function saveProduct(){
     if(_sid&&_pid) _savePhotoAndGetUrl(String(_sid),String(_pid)).then(url=>{
       if(url){
         const i=_products.findIndex(x=>String(x.id)===String(_pid));
-        if(i>=0){_products[i].photo_url=url;localStorage.setItem('sbp_products',JSON.stringify(_products));}
+        if(i>=0){_products[i].photo_url=url;_products=_writeProductsCache();}
         if(window._sb)window._sb.from('products').update({photo_url:url}).eq('id',_pid).then(()=>{}).catch(()=>{});
       }
     }).catch(()=>{});
@@ -1052,7 +1058,7 @@ async function saveProduct(){
 async function deleteProd(id,name){
   if(!confirm('Delete "'+name+'"?'))return;
   _products=_products.filter(p=>String(p.id)!==String(id));
-  localStorage.setItem('sbp_products',JSON.stringify(_products));
+  _products=_writeProductsCache();
   if(_online&&!String(id).startsWith('local_'))await _sb.from('products').delete().eq('id',id);
   applyProdFilter();
   toast('🗑️ '+name+' deleted','i');
@@ -1090,13 +1096,13 @@ function bulkImport(inp){
         };
         if(!_products.find(x=>x.name===p.name)){_products.push(p);imported++;}
       }
-      localStorage.setItem('sbp_products',JSON.stringify(_products));
+      _products=_writeProductsCache();
       // Push to Supabase in background
       if(_online&&_shopId&&imported>0){
         const newItems=_products.filter(p=>String(p.id).startsWith('local_')).slice(0,imported);
         newItems.forEach(async p=>{
           const{data}=await _sb.from('products').insert({...p,id:undefined}).select().single();
-          if(data){const idx=_products.findIndex(x=>x.id===p.id);if(idx>=0)_products[idx]=data;localStorage.setItem('sbp_products',JSON.stringify(_products));}
+          if(data){const idx=_products.findIndex(x=>x.id===p.id);if(idx>=0)_products[idx]=data;_products=_writeProductsCache();}
         });
       }
       applyProdFilter();
@@ -1130,7 +1136,7 @@ async function init(){
   _shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   _resetTimer();
 
-  _products=JSON.parse(localStorage.getItem('sbp_products')||'[]');
+  _products=_readProductsCache();
   _categories=JSON.parse(localStorage.getItem('sbp_categories')||'[]');
   _filteredProds=[..._products];
 
@@ -1151,11 +1157,11 @@ async function init(){
       const{data:prods}=await _sb.from('products').select('*').eq('shop_id',_shopId).order('name');
       if(prods){
         // Keep local_ products that haven't synced yet + merge with Supabase data
-        const localOnly=_products.filter(p=>String(p.id).startsWith('local_'));
+        const localOnly=_products.filter(p=>String(p.id).startsWith('local_')&&(!p.shop_id||String(p.shop_id)===String(_shopId)));
         const merged=[...prods,...localOnly.filter(l=>!prods.find(s=>s.name===l.name))];
         _products=merged;
         _filteredProds=[..._products];
-        localStorage.setItem('sbp_products',JSON.stringify(_products));
+        _products=_writeProductsCache();
         renderProducts();
       }
     }catch(e){console.warn(e)}
@@ -1209,7 +1215,7 @@ async function syncLocalProducts() {
       }
     } catch(e) {}
   }
-  localStorage.setItem('sbp_products', JSON.stringify(_products));
+  _products=_writeProductsCache();
   _filteredProds = [..._products];
 }
 

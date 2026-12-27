@@ -53,6 +53,12 @@ function _sbpPlanInfo(){
   return {plan, expired:!!(exp && new Date(exp) < new Date())};
 }
 function isPro(){const p=_sbpPlanInfo().plan;return p==='pro'||p==='business';}
+/* Phase 0-C: outlet-scoped products cache (sbp_products_<shopId>).
+   Legacy sbp_products is written with current-outlet rows only.
+   See window.SbpProductsCache in lib/sidebar-engine.js. */
+function _readProductsCache(shopId){shopId=shopId||localStorage.getItem('sbp_shop_id');return window.SbpProductsCache?window.SbpProductsCache.read(shopId):JSON.parse(localStorage.getItem('sbp_products')||'[]');}
+function _writeProductsCache(rows,shopId){shopId=shopId||localStorage.getItem('sbp_shop_id');return window.SbpProductsCache?window.SbpProductsCache.write(rows,shopId):(localStorage.setItem('sbp_products',JSON.stringify(rows)),rows);}
+
 function isBiz(){return _sbpPlanInfo().plan==='business';}
 function isFree(){return _sbpPlanInfo().plan==='free';}
 
@@ -132,7 +138,7 @@ async function syncNow(){
     ]);
     if(billsRes.data) localStorage.setItem('sbp_bills', JSON.stringify(billsRes.data));
     if(custsRes.data) localStorage.setItem('sbp_customers', JSON.stringify(custsRes.data));
-    if(prodsRes.data) localStorage.setItem('sbp_products', JSON.stringify(prodsRes.data));
+    if(prodsRes.data) _writeProductsCache(prodsRes.data, shopId);
     toast('✅ Synced! '+(billsRes.data?.length||0)+' bills, '+(custsRes.data?.length||0)+' customers','s',3000);
     if(typeof updateStorageBadge === 'function') updateStorageBadge();
   } catch(err){
@@ -1026,7 +1032,7 @@ html,body{height:100%;overflow:hidden}
             <div style="font-size:28px" id="plan-icon">⚡</div>
             <div>
               <div style="font-family:var(--font-h);font-size:16px;font-weight:800" id="plan-name">Free Plan</div>
-              <div style="font-size:12px;color:var(--t2)" id="plan-status">Unlimited bills · Free forever</div>
+              <div style="font-size:12px;color:var(--t2)" id="plan-status">100 bills/month · Free forever</div>
             </div>
             <div style="margin-left:auto">
               <span id="plan-badge" style="background:rgba(245,166,35,.2);color:var(--acc);border:1px solid rgba(245,166,35,.4);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:700">FREE</span>
@@ -1035,7 +1041,7 @@ html,body{height:100%;overflow:hidden}
           <div style="background:var(--surf2);border-radius:10px;padding:10px 12px;margin-bottom:14px">
             <div style="display:flex;justify-content:space-between;margin-bottom:6px">
               <span style="font-size:12px;color:var(--t2)">Bills this month</span>
-              <span style="font-size:12px;font-weight:700" id="bill-count-display">Unlimited</span>
+              <span style="font-size:12px;font-weight:700" id="bill-count-display">0 / 100</span>
             </div>
             <div style="height:6px;background:var(--bord);border-radius:4px;overflow:hidden">
               <div id="bill-progress" style="height:100%;background:linear-gradient(90deg,var(--acc),#FF8A00);border-radius:4px;width:0%;transition:.4s ease"></div>
@@ -1407,7 +1413,7 @@ function gatedGoTo(page, featureName){
         </div>
         <div style="display:flex;flex-direction:column;gap:8px">
           <button onclick="goTo('subscription.html')" style="padding:13px;border-radius:12px;background:linear-gradient(135deg,#F5A623,#FF8A00);border:none;color:#0A0E1A;font-family:'Outfit',sans-serif;font-size:14px;font-weight:800;cursor:pointer">
-            🚀 ${isHindi?'अपग्रेड करें — ₹199/month':'Upgrade to Business — ₹199/month'}
+            🚀 ${isHindi?'अपग्रेड करें — ₹499/month':'Upgrade to Business — ₹499/month'}
           </button>
           <button onclick="document.getElementById('biz-upgrade-modal').style.display='none'" style="padding:10px;border-radius:10px;border:1.5px solid var(--bord,#2A2A3A);background:transparent;color:var(--t2,#8A8AA8);font-family:'Outfit',sans-serif;font-size:12px;font-weight:700;cursor:pointer">
             ${isHindi?'बाद में':'Maybe Later'}
@@ -1727,7 +1733,7 @@ async function forceSyncNow(){
   try{
     const bills=JSON.parse(localStorage.getItem('sbp_bills')||'[]');
     const custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
-    const prods=JSON.parse(localStorage.getItem('sbp_products')||'[]');
+    const prods=_readProductsCache();
     toast('☁️ Cloud data up to date!','s');
   }catch(err){toast('❌ Sync error: '+err.message,'e')}
 }
@@ -1738,7 +1744,7 @@ function exportAllData(){
     shop:JSON.parse(localStorage.getItem('sbp_shop')||'{}'),
     customers:JSON.parse(localStorage.getItem('sbp_customers')||'[]'),
     bills:JSON.parse(localStorage.getItem('sbp_bills')||'[]'),
-    products:JSON.parse(localStorage.getItem('sbp_products')||'[]'),
+    products:_readProductsCache(),
     expenses:JSON.parse(localStorage.getItem('sbp_expenses')||'[]'),
     exportedAt:new Date().toISOString(),
     version:'1.0'
@@ -1759,7 +1765,7 @@ function processImport(input){
       const data=JSON.parse(e.target.result);
       if(data.customers)localStorage.setItem('sbp_customers',JSON.stringify(data.customers));
       if(data.bills)localStorage.setItem('sbp_bills',JSON.stringify(data.bills));
-      if(data.products)localStorage.setItem('sbp_products',JSON.stringify(data.products));
+      if(data.products){const _impShopId=(data.shop&&data.shop.id)||(data.products[0]&&data.products[0].shop_id)||localStorage.getItem('sbp_shop_id');_writeProductsCache(data.products,_impShopId);}
       if(data.expenses)localStorage.setItem('sbp_expenses',JSON.stringify(data.expenses));
       if(data.shop)localStorage.setItem('sbp_shop',JSON.stringify(data.shop));
       toast('✅ Data restored! Please refresh the app.','s',5000);
@@ -2012,19 +2018,19 @@ function loadPlanInfo() {
   const bills = JSON.parse(localStorage.getItem('sbp_bills') || '[]');
   const ym = sbpYM();
   const count = bills.filter(b => (b.invoice_date||b.created_at||'').startsWith(ym)).length;
-  const limit = 999999; // Unlimited
+  const limit = isProLocal ? 999999 : 100; // Free = 100 bills/month; Pro/Business unlimited
   const pct = Math.min(100, Math.round((count/limit)*100));
 
   document.getElementById('plan-icon').textContent = isBizLocal?'🏭':plan==='pro'?'💎':'⚡';
   const planLabel = isBizLocal?'Business Plan':plan==='pro'?'Pro Plan':'Free Plan';
   document.getElementById('plan-name').textContent = planLabel;
-  const planStatus = isBizLocal?'Multi-user · Advanced insights · Priority support':plan==='pro'?'Cloud backup · Smart insights · No watermark':'Unlimited bills · Local storage · Free forever';
+  const planStatus = isBizLocal?'Business ₹499/month · Multi-user · Advanced insights · Priority support':plan==='pro'?'Pro ₹99/month · Cloud backup · Smart insights · No watermark':'100 bills/month · Local storage · Free forever';
   document.getElementById('plan-status').textContent = planStatus;
   document.getElementById('plan-badge').textContent = isBizLocal?'BUSINESS':plan==='pro'?'PRO':'FREE';
   document.getElementById('plan-badge').style.background = isProLocal ? 'rgba(16,185,129,.2)' : 'rgba(245,166,35,.2)';
   document.getElementById('plan-badge').style.color = isProLocal ? 'var(--acc3)' : 'var(--acc)';
-  document.getElementById('bill-count-display').textContent = 'Unlimited';
-  document.getElementById('bill-progress').style.width = '100%';
+  document.getElementById('bill-count-display').textContent = isProLocal ? 'Unlimited' : count + ' / 100';
+  document.getElementById('bill-progress').style.width = (isProLocal ? 100 : pct) + '%';
   document.getElementById('bill-progress').style.background = pct >= 90 ? 'linear-gradient(90deg,#EF4444,#F97316)' : 'linear-gradient(90deg,var(--acc),#FF8A00)';
   const btn = document.getElementById('upgrade-btn');
   if (isBizLocal) { btn.textContent = '🏭 Business Plan Active'; btn.style.background = 'rgba(245,158,11,.1)'; btn.style.border = '1px solid rgba(245,158,11,.3)'; btn.style.color = '#F59E0B'; btn.onclick = null; }
@@ -2049,7 +2055,7 @@ function openUpgradeModal() {
             ${hi ? 'ShopBill Pro में अपग्रेड करें' : 'Upgrade to ShopBill Pro'}
           </div>
           <div style="font-size:13px;color:rgba(255,255,255,.85)">
-            ${hi ? '₹99 से कम में अपना पूरा बिज़नेस संभालो' : 'Run your entire business for less than ₹99'}
+            ${hi ? '₹99/माह में अपना पूरा बिज़नेस संभालो' : 'Run your entire business for ₹99/month'}
           </div>
         </div>
         <!-- Free vs Pro comparison -->
@@ -2073,7 +2079,7 @@ function openUpgradeModal() {
             <div style="font-family:var(--font-h);font-size:13px;color:var(--t2);margin-bottom:4px">${hi?'मासिक सदस्यता':'Monthly Subscription'}</div>
             <div style="font-family:var(--font-h);font-size:38px;font-weight:900;color:var(--acc)">₹99<span style="font-size:14px;font-weight:500;color:var(--t2)">/month</span></div>
             <div style="font-size:11px;color:var(--acc3);margin-top:2px">${hi?'एक पेमेंट रिकवरी से ₹99 वसूल — बाकी सब फायदा':'Recover one payment → ₹99 recovered. Rest is profit.'}</div>
-            <div style="font-size:10px;color:var(--t3);margin-top:4px">${hi?'कभी भी रद्द करें · कोई छुपा चार्ज नहीं':'Cancel anytime · No hidden charges'}</div>
+            <div style="font-size:10px;color:var(--t3);margin-top:4px">${hi?'कोई सेटअप फीस नहीं · पेड प्लान के साथ सेवाएँ मुफ्त · कभी भी रद्द करें':'No setup fee · Services free with a paid plan · Cancel anytime · No hidden charges'}</div>
           </div>
           <button onclick="initiateUpgrade()" style="width:100%;padding:16px;border-radius:14px;background:linear-gradient(135deg,#F5A623,#FF8A00);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:16px;font-weight:800;cursor:pointer;margin-bottom:10px;letter-spacing:.3px">
             🚀 ${hi?'₹99/माह में सब्सक्राइब करें':'Subscribe for ₹99/month'}

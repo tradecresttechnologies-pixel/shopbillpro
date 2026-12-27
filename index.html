@@ -437,9 +437,9 @@ const T = {
     f1:'हमेशा मुफ्त',f2:'ऑफलाइन काम करे',f3:'GST रेडी',f4:'WhatsApp बिल',
     login_title:'स्वागत है',login_sub:'ShopBill Pro में लॉगिन करें',
     signup_title:'खाता बनाएं',signup_sub:'आज से मुफ्त बिलिंग शुरू करें',
-    confirm_title:'ईमेल confirm करें',confirm_sub:'हमने confirmation link भेजा है',
-    confirm_spam:'Inbox, spam और promotions देखें। Link आने में कुछ मिनट लग सकते हैं।',
-    resend:'Confirmation email दोबारा भेजें',resend_wait:'दोबारा भेजें',
+    confirm_title:'Confirm your email',confirm_sub:'We sent a confirmation link to',
+    confirm_spam:'Check inbox, spam and promotions. The link may take a few minutes.',
+    resend:'Resend confirmation email',resend_wait:'Resend in',
     newpass_title:'नया पासवर्ड सेट करें',newpass_sub:'अपने खाते के लिए नया पासवर्ड डालें',
     savepass:'नया पासवर्ड सेव करें →',
   }
@@ -580,7 +580,7 @@ async function doResendConfirm(prefix){
   _resendCooldownTick();
   const{error}=await _sb.auth.resend({type:'signup',email:_confirmEmail,options:{emailRedirectTo:_authRedirect()}});
   if(error){toast('❌ '+error.message,'e',6000);return;}
-  toast(_lang==='hi'?'✅ Confirmation email दोबारा भेजा गया':'✅ Confirmation email resent — check inbox/spam','s',6000);
+  toast('✅ Confirmation email resent — check inbox/spam','s',6000);
 }
 function showReset(){
   _tab='reset';

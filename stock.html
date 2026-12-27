@@ -683,6 +683,12 @@ html,body{height:100%;overflow:hidden}
 let _shop=null,_shopId=null;
 let _theme=localStorage.getItem('sbp_theme')||'dark';
 let _products=[],_filtered=[];
+/* Phase 0-C: outlet-scoped products cache (sbp_products_<shopId>).
+   Legacy sbp_products is written with current-outlet rows only.
+   See window.SbpProductsCache in lib/sidebar-engine.js. */
+function _readProductsCache(){return window.SbpProductsCache?window.SbpProductsCache.read(_shopId):JSON.parse(localStorage.getItem('sbp_products')||'[]');}
+function _writeProductsCache(){return window.SbpProductsCache?window.SbpProductsCache.write(_products,_shopId):(_products=_writeProductsCache(),_products);}
+
 let _statusFilter='all',_searchVal='';
 let _curItem=null,_entryType='in';
 let _catFilter='all';
@@ -868,7 +874,7 @@ async function confirmStockEntry(){
   // Update local
   const idx=_products.findIndex(p=>String(p.id)===String(_curItem.id));
   if(idx>=0){_products[idx].stock_qty=newStock;_curItem.stock_qty=newStock;}
-  localStorage.setItem('sbp_products',JSON.stringify(_products));
+  _products=_writeProductsCache();
   _moves.unshift(move);
   if(_moves.length>500)_moves.splice(500);
   localStorage.setItem('sbp_stock_moves',JSON.stringify(_moves));
@@ -904,7 +910,7 @@ async function confirmSetStock(){
 
   const idx=_products.findIndex(p=>String(p.id)===String(_curItem.id));
   if(idx>=0){_products[idx].stock_qty=newStock;_curItem.stock_qty=newStock;}
-  localStorage.setItem('sbp_products',JSON.stringify(_products));
+  _products=_writeProductsCache();
   _moves.unshift(move);localStorage.setItem('sbp_stock_moves',JSON.stringify(_moves));
 
   if(_online&&!String(_curItem.id).startsWith('local_')){
@@ -966,7 +972,7 @@ async function init(){
   _shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   _resetTimer();
 
-  _products=JSON.parse(localStorage.getItem('sbp_products')||'[]');
+  _products=_readProductsCache();
   _filtered=[..._products];
   buildCatChips();
   renderStock(_products);
@@ -977,10 +983,10 @@ async function init(){
       const{data}=await _sb.from('products').select('*').eq('shop_id',_shopId).order('name');
       if(data){
         // Merge Supabase data with any local_ products
-        const localOnly=_products.filter(p=>String(p.id).startsWith('local_'));
+        const localOnly=_products.filter(p=>String(p.id).startsWith('local_')&&(!p.shop_id||String(p.shop_id)===String(_shopId)));
         const merged=[...data,...localOnly.filter(l=>!data.find(s=>s.name===l.name))];
         _products=merged;_filtered=[..._products];
-        localStorage.setItem('sbp_products',JSON.stringify(_products));
+        _products=_writeProductsCache();
         buildCatChips();applyFilter();
       }
     }catch(e){console.warn(e)}

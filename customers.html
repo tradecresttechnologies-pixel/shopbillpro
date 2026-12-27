@@ -49,6 +49,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-escape.js?v=phase0-20261228"></script>
+<script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
 <script src="conversion.js"></script>
@@ -852,7 +854,7 @@ async function loadCustomerLoyalty(custId){
     <div class="det-section" style="background:linear-gradient(135deg,rgba(245,166,35,.10),rgba(255,138,0,.06));border:1.5px solid rgba(245,166,35,.30);border-radius:14px;padding:14px 14px 12px;margin-bottom:14px">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
         <div class="det-sec-t" style="margin:0">🎁 Loyalty Points</div>
-        <button onclick="openLoyaltyAdjust('${custId}')" style="background:transparent;border:1px solid var(--bord);color:var(--t2);font-size:11px;padding:4px 10px;border-radius:8px;cursor:pointer">Adjust</button>
+        <button onclick="openLoyaltyAdjust('${SbpEscape.js(custId)}')" style="background:transparent;border:1px solid var(--bord);color:var(--t2);font-size:11px;padding:4px 10px;border-radius:8px;cursor:pointer">Adjust</button>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px">
         <div style="text-align:center;padding:10px 6px;background:var(--surf2);border-radius:10px">
@@ -900,7 +902,7 @@ async function loadCustomerLoyaltyTxns(custId){
       const sign = t.points > 0 ? '+' : '';
       const color = t.points > 0 ? 'var(--acc3)' : 'var(--acc2)';
       return `<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px dashed var(--bord)">
-        <span>${TYPE_ICONS[t.txn_type]||'•'} ${t.description||t.txn_type}</span>
+        <span>${TYPE_ICONS[t.txn_type]||'•'} ${escHtml(t.description||t.txn_type)}</span>
         <span style="font-weight:700;color:${color}">${sign}${t.points}</span>
       </div>`;
     }).join('')}
@@ -924,8 +926,8 @@ async function openLoyaltyAdjust(custId){
   }
 }
 function fINR(n){return '₹'+(parseFloat(n)||0).toLocaleString('en-IN',{maximumFractionDigits:0})}
-function fDate(d){if(!d)return '—';try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}catch{return d}}
-function fDateShort(d){if(!d)return '—';try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short'});}catch{return d}}
+function fDate(d){if(!d)return '—';try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}catch{return '—'}}
+function fDateShort(d){if(!d)return '—';try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short'});}catch{return '—'}}
 function initials(name=''){return name.split(' ').map(w=>w[0]||'').join('').substring(0,2).toUpperCase()||'??'}
 function avatarColor(s=''){const c=['#F5A623','#2563EB','#059669','#D97706','#DC2626','#0891B2','#E8940D','#65A30D'];let h=0;for(let i=0;i<s.length;i++)h=s.charCodeAt(i)+((h<<5)-h);return c[Math.abs(h)%c.length]}
 function todayISO(){return sbpToday()}
@@ -975,14 +977,14 @@ function renderCustomers(list){
     const bal=custLiveBal(c.name);
     const {activeBills:totalBills,totalVal}=custLiveSales(c.name);
     const typeClass=c.customer_type==='VIP'?'vip':c.customer_type==='Wholesale'?'who':'reg';
-    return `<div class="cust-card" onclick="openCustDetail('${c.id}')">
+    return `<div class="cust-card" onclick="openCustDetail('${SbpEscape.js(c.id)}')">
       <div class="cust-top">
-        <div class="cust-av" style="background:${avatarColor(c.name)}">${initials(c.name)}</div>
+        <div class="cust-av" style="background:${avatarColor(c.name)}">${escHtml(initials(c.name))}</div>
         <div style="flex:1;min-width:0">
-          <div class="cust-nm">${c.name}</div>
-          <div class="cust-info">📱 ${c.whatsapp||c.phone||'—'}</div>
-          ${c.email?`<div class="cust-info">✉️ ${c.email}</div>`:''}
-          ${c.city?`<div class="cust-info">📍 ${c.city}</div>`:''}
+          <div class="cust-nm">${escHtml(c.name)}</div>
+          <div class="cust-info">📱 ${escHtml(c.whatsapp||c.phone||'—')}</div>
+          ${c.email?`<div class="cust-info">✉️ ${escHtml(c.email)}</div>`:''}
+          ${c.city?`<div class="cust-info">📍 ${escHtml(c.city)}</div>`:''}
         </div>
         <div class="cust-bal">
           <div class="cust-bal-val ${bal>0?'due':'clr'}">${fINR(bal)}</div>
@@ -990,7 +992,7 @@ function renderCustomers(list){
         </div>
       </div>
       <div class="cust-tags">
-        <span class="ctag ${typeClass}">${c.customer_type||'Regular'}</span>
+        <span class="ctag ${typeClass}">${escHtml(c.customer_type||'Regular')}</span>
         ${c.gstin?'<span class="ctag gst">🏛️ GST Reg</span>':''}
         ${bal>0?'<span class="ctag out">⚠️ Outstanding</span>':''}
       </div>
@@ -1055,15 +1057,15 @@ function openCustDetail(custId){
         ? `<div class="hist-amt" style="text-decoration:line-through;color:var(--t2)">${fINR(b.grand_total)}</div>
            <div style="font-size:10px;color:var(--acc2);font-weight:700;margin-top:2px">−${fINR(b.grand_total)} Reversed</div>`
         : `<div class="hist-amt">${fINR(b.grand_total)}</div>`;
-      return `<div class="hist-item ${voided?'voided':''}" style="${voided?'opacity:.65':''}" onclick="goTo('bills.html?id=${b.id}')">
+      return `<div class="hist-item ${voided?'voided':''}" style="${voided?'opacity:.65':''}" onclick="goTo('bills.html?id=${SbpEscape.js(b.id)}')">
         <div style="flex:1;min-width:0">
-          <div class="hist-inv">${b.invoice_no||'—'}</div>
+          <div class="hist-inv">${escHtml(b.invoice_no||'—')}</div>
           <div class="hist-dt">📅 ${fDate(b.invoice_date||b.created_at)}</div>
-          <div class="hist-items">${items}</div>
+          <div class="hist-items">${escHtml(items)}</div>
         </div>
         <div>
           ${amtBlock}
-          <div style="margin-top:4px"><span class="badge ${sc}">${b.status||'Pending'}</span></div>
+          <div style="margin-top:4px"><span class="badge ${escHtml(sc)}">${escHtml(b.status||'Pending')}</span></div>
           <div class="hist-tap">👆 Tap to view</div>
         </div>
       </div>`;
@@ -1073,11 +1075,11 @@ function openCustDetail(custId){
   document.getElementById('cust-detail-content').innerHTML=`
     <div class="handle"></div>
     <div class="det-hd">
-      <div class="det-av" style="background:${avatarColor(c.name)}">${initials(c.name)}</div>
+      <div class="det-av" style="background:${avatarColor(c.name)}">${escHtml(initials(c.name))}</div>
       <div>
-        <div class="det-nm">${c.name}</div>
-        <div class="det-sub">${c.customer_type||'Regular'} · Since ${c.joined_at?fDateShort(c.joined_at):'—'}</div>
-        <div class="det-badge">${c.customer_type||'Regular'}</div>
+        <div class="det-nm">${escHtml(c.name)}</div>
+        <div class="det-sub">${escHtml(c.customer_type||'Regular')} · Since ${c.joined_at?fDateShort(c.joined_at):'—'}</div>
+        <div class="det-badge">${escHtml(c.customer_type||'Regular')}</div>
       </div>
     </div>
 
@@ -1088,16 +1090,16 @@ function openCustDetail(custId){
     </div>
 
     <!-- Loyalty Points Section (009_loyalty) — populated async by loadCustomerLoyalty() -->
-    <div id="cust-loyalty-section" data-cust-id="${c.id}" style="display:none"></div>
+    <div id="cust-loyalty-section" data-cust-id="${SbpEscape.attr(c.id)}" style="display:none"></div>
 
     <div class="det-section">
       <div class="det-sec-t">Contact Details</div>
       <div class="det-grid">
-        <div class="det-item"><div class="lbl">WhatsApp</div><div class="val">📱 ${c.whatsapp||'—'}</div></div>
-        <div class="det-item"><div class="lbl">Phone</div><div class="val">📞 ${c.phone||'—'}</div></div>
-        <div class="det-item" style="grid-column:1/-1"><div class="lbl">Email</div><div class="val">✉️ ${c.email||'—'}</div></div>
-        <div class="det-item" style="grid-column:1/-1"><div class="lbl">Address</div><div class="val">📍 ${c.address||'—'}${c.city?', '+c.city:''}</div></div>
-        ${c.gstin?`<div class="det-item" style="grid-column:1/-1"><div class="lbl">GST Number</div><div class="val">🏛️ ${c.gstin}</div></div>`:''}
+        <div class="det-item"><div class="lbl">WhatsApp</div><div class="val">📱 ${escHtml(c.whatsapp||'—')}</div></div>
+        <div class="det-item"><div class="lbl">Phone</div><div class="val">📞 ${escHtml(c.phone||'—')}</div></div>
+        <div class="det-item" style="grid-column:1/-1"><div class="lbl">Email</div><div class="val">✉️ ${escHtml(c.email||'—')}</div></div>
+        <div class="det-item" style="grid-column:1/-1"><div class="lbl">Address</div><div class="val">📍 ${escHtml(c.address||'—')}${c.city?', '+escHtml(c.city):''}</div></div>
+        ${c.gstin?`<div class="det-item" style="grid-column:1/-1"><div class="lbl">GST Number</div><div class="val">🏛️ ${escHtml(c.gstin)}</div></div>`:''}
         ${c.credit_limit>0?`<div class="det-item"><div class="lbl">Credit Limit</div><div class="val">${fINR(c.credit_limit)}</div></div>`:''}
       </div>
     </div>
@@ -1111,26 +1113,26 @@ function openCustDetail(custId){
     <!-- BATCH 013 (6 May 2026): View Full Timeline link to customer-history.html.
          Brings up the unified bills + appointments + loyalty + join timeline view
          with summary stats. Existing modal stays as the quick view. -->
-    <button onclick="goTo('customer-history.html?customer_id=${c.id}')"
+    <button onclick="goTo('customer-history.html?customer_id=${SbpEscape.js(c.id)}')"
       style="width:100%;margin-top:10px;padding:11px;background:var(--surf2);color:var(--text);border:1px solid var(--bord);border-radius:12px;font-family:var(--font-h);font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">
       📋 <span class="lang-en">View Full Timeline</span><span class="lang-hi">पूरा इतिहास देखें</span> →
     </button>
 
     <div class="btn-row col2" style="margin-top:8px">
-      <button class="btn-wa" onclick="openWhatsApp('${c.whatsapp||c.phone||''}','${c.name}')">📲 WhatsApp</button>
-      <button class="btn-pri" onclick="closeModal('cust-detail-modal');goTo('billing.html?cust=${encodeURIComponent(c.name)}&wa=${c.whatsapp||''}')">🧾 New Bill</button>
+      <button class="btn-wa" onclick="openWhatsApp('${SbpEscape.js(c.whatsapp||c.phone||'')}','${SbpEscape.js(c.name)}')">📲 WhatsApp</button>
+      <button class="btn-pri" onclick="closeModal('cust-detail-modal');goTo('billing.html?cust=${SbpEscape.js(encodeURIComponent(c.name))}&wa=${SbpEscape.js(c.whatsapp||'')}')">🧾 New Bill</button>
     </div>
     ${bal>0?`
-    <button onclick="sendReminder('${c.name.replace(/'/g,"\\'")}','${(c.whatsapp||c.phone||'').replace(/'/g,"\\'")}',${bal})"
+    <button onclick="sendReminder('${SbpEscape.js(c.name)}','${SbpEscape.js(c.whatsapp||c.phone||'')}',${bal})"
       style="width:100%;margin-top:8px;padding:14px;border-radius:14px;background:linear-gradient(135deg,#F59E0B,#D97706);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 4px 16px rgba(245,158,11,.35);display:flex;align-items:center;justify-content:center;gap:8px">
       📲 Send Payment Reminder — ${fINR(bal)} Due
     </button>
-    <button onclick="openCollectPayment('${c.id}')"
+    <button onclick="openCollectPayment('${SbpEscape.js(c.id)}')"
       style="width:100%;margin-top:8px;padding:15px;border-radius:14px;background:linear-gradient(135deg,#10B981,#059669);border:none;color:#fff;font-family:var(--font-h);font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 4px 16px rgba(16,185,129,.35)">
       💰 Collect Payment — ${fINR(bal)} Due
     </button>`:''}
     <div class="btn-row col2" style="margin-top:8px">
-      <button class="btn-sec" onclick="openEditCustomer('${c.id}')">✏️ Edit</button>
+      <button class="btn-sec" onclick="openEditCustomer('${SbpEscape.js(c.id)}')">✏️ Edit</button>
       <button class="btn-sec" onclick="closeModal('cust-detail-modal')">✕ Close</button>
     </div>
     <div style="height:10px"></div>
@@ -1190,11 +1192,11 @@ function sbpShowMarkAsPaidPrompt(name, phone, amount){
   const modal=document.createElement('div');
   modal.id='mark-paid-modal';
   modal.style.cssText='position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:18px';
-  const safeName = name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+  const safeName = SbpEscape.js(name);
   modal.innerHTML='<div style="background:var(--surf,#13131C);border-radius:20px;width:100%;max-width:380px;padding:24px;text-align:center">'
     + '<div style="font-size:48px;margin-bottom:10px">💸</div>'
     + '<div style="font-family:\'Outfit\',sans-serif;font-size:17px;font-weight:800;color:var(--text,#F0EFF8);margin-bottom:6px">'
-    + (isHindi?'क्या '+name+' ने pay कर दिया?':'Did '+name+' pay?') + '</div>'
+    + (isHindi?'क्या '+escHtml(name)+' ने pay कर दिया?':'Did '+escHtml(name)+' pay?') + '</div>'
     + '<div style="font-size:13px;color:var(--t2,#8A8AA8);margin-bottom:20px">'
     + (isHindi?'अगर payment हुआ है तो mark कर दें — ledger update हो जाएगा':'If they paid, mark it — ledger will be updated') + '</div>'
     + '<button onclick="sbpMarkCustomerPaid(\''+safeName+'\','+amount+');document.getElementById(\'mark-paid-modal\').remove()" style="width:100%;padding:14px;border-radius:12px;background:linear-gradient(135deg,#10B981,#059669);border:none;color:#fff;font-family:\'Outfit\',sans-serif;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:8px">'
@@ -1342,10 +1344,10 @@ function renderReminders(){
     const viewLabel=isHindi?'देखें':'View';
     return `<div style="background:var(--surf);border:1px solid var(--bord);border-radius:var(--rs2);padding:13px;margin:0 14px 8px">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-        <div style="width:40px;height:40px;border-radius:11px;background:${avatarColor(c.name)};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0">${initials(c.name)}</div>
+        <div style="width:40px;height:40px;border-radius:11px;background:${avatarColor(c.name)};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0">${escHtml(initials(c.name))}</div>
         <div style="flex:1;min-width:0">
-          <div style="font-family:var(--font-h);font-size:14px;font-weight:700">${c.name}</div>
-          <div style="font-size:11px;color:var(--t2)">${c.phone?'📱 '+c.phone:(isHindi?'नंबर नहीं':'No phone')} · ${c.type}</div>
+          <div style="font-family:var(--font-h);font-size:14px;font-weight:700">${escHtml(c.name)}</div>
+          <div style="font-size:11px;color:var(--t2)">${c.phone?'📱 '+escHtml(c.phone):(isHindi?'नंबर नहीं':'No phone')} · ${escHtml(c.type)}</div>
         </div>
         <div style="text-align:right">
           <div style="font-family:var(--font-h);font-size:16px;font-weight:900;color:var(--acc2)">${fINR(c.balance)}</div>
@@ -1353,12 +1355,12 @@ function renderReminders(){
         </div>
       </div>
       <div style="display:flex;gap:6px">
-        <button onclick="sendReminder('${c.name.replace(/'/g,"\\'")}','${c.phone.replace(/'/g,"\\'")}',${c.balance})"
+        <button onclick="sendReminder('${SbpEscape.js(c.name)}','${SbpEscape.js(c.phone)}',${c.balance})"
           style="flex:2;padding:9px;border-radius:10px;background:${hasPhone?'rgba(37,211,102,.12)':'rgba(239,68,68,.08)'};border:1px solid ${hasPhone?'rgba(37,211,102,.3)':'rgba(239,68,68,.2)'};color:${hasPhone?'#25D366':'var(--acc2)'};font-family:var(--font-h);font-size:12px;font-weight:700;cursor:pointer"
           ${hasPhone?'':'disabled'}>
           📲 ${hasPhone?sendLabel:noPhLabel}
         </button>
-        <button onclick="openCustDetail('${c.id}')"
+        <button onclick="openCustDetail('${SbpEscape.js(c.id)}')"
           style="flex:1;padding:9px;border-radius:10px;background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.2);color:var(--acc);font-family:var(--font-h);font-size:12px;font-weight:700;cursor:pointer">
           👤 ${viewLabel}
         </button>
@@ -1645,11 +1647,11 @@ function renderLedger(filter='all'){
       <button onclick="openModal('add-expense-modal');document.getElementById('exp-date').value=todayISO()" style="font-size:12px;padding:6px 14px;border-radius:20px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);color:var(--acc2);cursor:pointer;font-weight:700">＋ Add Expense</button>
     </div>
     ${displayEntries.map(e=>`
-      <div class="led-entry" onclick="${e.type==='income'?`goTo('bills.html?id=${e.id}')`:''}">
+      <div class="led-entry" onclick="${e.type==='income'?`goTo('bills.html?id=${SbpEscape.js(e.id)}')`:''}">
         <div class="le-ic ${e.type==='income'?'cr':'dr'}">${e.type==='income'?'💚':'🔴'}</div>
         <div style="flex:1;min-width:0">
-          <div class="le-desc">${e.desc}</div>
-          <div class="le-meta">${e.meta}</div>
+          <div class="le-desc">${escHtml(e.desc)}</div>
+          <div class="le-meta">${escHtml(e.meta)}</div>
         </div>
         <div class="le-amt ${e.type==='income'?'cr':'dr'}">${e.type==='income'?'+':'-'}${fINR(e.amount)}</div>
       </div>`).join('')}
@@ -1790,8 +1792,8 @@ function openCollectPayment(custId){
   document.getElementById('collect-cust-info').innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div>
-        <div style="font-family:var(--font-h);font-size:16px;font-weight:800">${cust.name}</div>
-        <div style="font-size:11px;color:var(--t2);margin-top:2px">${cust.whatsapp?'📱 '+cust.whatsapp:''}</div>
+        <div style="font-family:var(--font-h);font-size:16px;font-weight:800">${escHtml(cust.name)}</div>
+        <div style="font-size:11px;color:var(--t2);margin-top:2px">${cust.whatsapp?'📱 '+escHtml(cust.whatsapp):''}</div>
       </div>
       <div style="text-align:right">
         <div style="font-size:11px;color:var(--t2)">Total Due</div>

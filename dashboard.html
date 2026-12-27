@@ -49,6 +49,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-escape.js?v=phase0-20261228"></script>
+<script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <script src="conversion.js"></script>
 <!-- BATCH 1B-C-Pilot v2: smart sidebar engine (handles both desktop #dsb and mobile .bnav) -->
 <script src="lib/sidebar-engine.js"></script>
@@ -991,10 +993,10 @@ function gatedGoTo(page, featureName){
   if(!modal){ modal=document.createElement('div'); modal.id='biz-upgrade-modal'; modal.style.cssText='position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px'; document.body.appendChild(modal); }
   modal.innerHTML=`<div style="background:var(--surf,#1C1C28);border-radius:20px;padding:28px 24px;max-width:340px;width:100%;text-align:center">
     <div style="font-size:44px;margin-bottom:12px">🔒</div>
-    <div style="font-family:'Outfit',sans-serif;font-size:18px;font-weight:800;margin-bottom:6px;color:var(--text,#F0EFF8)">${featureName}</div>
+    <div style="font-family:'Outfit',sans-serif;font-size:18px;font-weight:800;margin-bottom:6px;color:var(--text,#F0EFF8)">${escHtml(featureName)}</div>
     <div style="font-size:11px;font-weight:700;background:linear-gradient(135deg,#F59E0B,#EF4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:12px;letter-spacing:.5px">BUSINESS PLAN FEATURE</div>
-    <div style="font-size:13px;color:var(--t2,#8A8AA8);line-height:1.6;margin-bottom:20px">${isHindi?featureName+' sirf Business plan mein available hai!':featureName+' is available in the Business plan!'}</div>
-    <button onclick="goTo('subscription.html')" style="width:100%;padding:13px;border-radius:12px;background:linear-gradient(135deg,#F5A623,#FF8A00);border:none;color:#0A0E1A;font-family:'Outfit',sans-serif;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:8px">🚀 ${isHindi?'अपग्रेड करें — ₹199/mo':'Upgrade — ₹199/month'}</button>
+    <div style="font-size:13px;color:var(--t2,#8A8AA8);line-height:1.6;margin-bottom:20px">${isHindi?escHtml(featureName)+' sirf Business plan mein available hai!':escHtml(featureName)+' is available in the Business plan!'}</div>
+    <button onclick="goTo('subscription.html')" style="width:100%;padding:13px;border-radius:12px;background:linear-gradient(135deg,#F5A623,#FF8A00);border:none;color:#0A0E1A;font-family:'Outfit',sans-serif;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:8px">🚀 ${isHindi?'अपग्रेड करें — ₹499/month':'Upgrade — ₹499/monthnth'}</button>
     <button onclick="document.getElementById('biz-upgrade-modal').style.display='none'" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--bord,#2A2A3A);background:transparent;color:var(--t2,#8A8AA8);font-size:12px;font-weight:700;cursor:pointer">${isHindi?'बाद में':'Maybe Later'}</button>
   </div>`;
   modal.style.display='flex';
@@ -1060,18 +1062,18 @@ function doSearch(q){
   const mb=bills.filter(b=>(b.invoice_no||'').toLowerCase().includes(term)||(b.customer_name||'').toLowerCase().includes(term)).slice(0,5);
   const mc=custs.filter(c=>(c.name||'').toLowerCase().includes(term)||(c.whatsapp||'').includes(term)||(c.phone||'').includes(term)).slice(0,5);
   const mp=prods.filter(p=>(p.name||'').toLowerCase().includes(term)||(p.code||'').toLowerCase().includes(term)).slice(0,5);
-  if(!mb.length&&!mc.length&&!mp.length){box.innerHTML='<div style="text-align:center;color:var(--t2);padding:24px;font-size:13px">No results for "'+q+'"</div>';return}
+  if(!mb.length&&!mc.length&&!mp.length){box.innerHTML='<div style="text-align:center;color:var(--t2);padding:24px;font-size:13px">No results for "'+escHtml(q)+'"</div>';return}
   let html='';
   if(mb.length){
     html+='<div style="font-size:10px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:1px;padding:10px 0 6px">🧾 Bills</div>';
     mb.forEach(b=>{
-      html+=`<div onclick="document.getElementById('search-modal').style.display='none';window.location.href='bills.html?search=${encodeURIComponent(b.invoice_no||'')}';"
+      html+=`<div onclick="document.getElementById('search-modal').style.display='none';window.location.href='bills.html?search=${SbpEscape.js(encodeURIComponent(b.invoice_no||''))}';"
         style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;cursor:pointer;transition:.2s;border:1px solid var(--bord);margin-bottom:6px;background:var(--surf2)"
         onmouseover="this.style.borderColor='var(--acc)'" onmouseout="this.style.borderColor='var(--bord)'">
         <div style="width:36px;height:36px;border-radius:10px;background:rgba(245,166,35,.1);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">🧾</div>
         <div style="flex:1;min-width:0">
-          <div style="font-family:var(--font-h);font-size:13px;font-weight:700">${b.invoice_no||'—'}</div>
-          <div style="font-size:11px;color:var(--t2)">${b.customer_name||'Walk-in'} · ${b.invoice_date||''}</div>
+          <div style="font-family:var(--font-h);font-size:13px;font-weight:700">${escHtml(b.invoice_no||'—')}</div>
+          <div style="font-size:11px;color:var(--t2)">${escHtml(b.customer_name||'Walk-in')} · ${escHtml(b.invoice_date||'')}</div>
         </div>
         <div style="font-family:var(--font-h);font-size:14px;font-weight:800;color:var(--acc)">₹${(b.grand_total||0).toLocaleString('en-IN')}</div>
       </div>`;
@@ -1080,13 +1082,13 @@ function doSearch(q){
   if(mc.length){
     html+='<div style="font-size:10px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:1px;padding:10px 0 6px">👥 Customers</div>';
     mc.forEach(c=>{
-      html+=`<div onclick="document.getElementById('search-modal').style.display='none';window.location.href='customers.html?search=${encodeURIComponent(c.name||'')}';"
+      html+=`<div onclick="document.getElementById('search-modal').style.display='none';window.location.href='customers.html?search=${SbpEscape.js(encodeURIComponent(c.name||''))}';"
         style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;cursor:pointer;transition:.2s;border:1px solid var(--bord);margin-bottom:6px;background:var(--surf2)"
         onmouseover="this.style.borderColor='var(--acc)'" onmouseout="this.style.borderColor='var(--bord)'">
         <div style="width:36px;height:36px;border-radius:10px;background:rgba(16,185,129,.1);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">👤</div>
         <div style="flex:1;min-width:0">
-          <div style="font-family:var(--font-h);font-size:13px;font-weight:700">${c.name||'—'}</div>
-          <div style="font-size:11px;color:var(--t2)">📱 ${c.whatsapp||c.phone||'—'}</div>
+          <div style="font-family:var(--font-h);font-size:13px;font-weight:700">${escHtml(c.name||'—')}</div>
+          <div style="font-size:11px;color:var(--t2)">📱 ${escHtml(c.whatsapp||c.phone||'—')}</div>
         </div>
         <div style="font-size:11px;color:var(--t2)">₹${(c.balance||0).toLocaleString('en-IN')}</div>
       </div>`;
@@ -1095,13 +1097,13 @@ function doSearch(q){
   if(mp.length){
     html+='<div style="font-size:10px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:1px;padding:10px 0 6px">📦 Products</div>';
     mp.forEach(p=>{
-      html+=`<div onclick="document.getElementById('search-modal').style.display='none';window.location.href='stock.html?search=${encodeURIComponent(p.name||'')}';"
+      html+=`<div onclick="document.getElementById('search-modal').style.display='none';window.location.href='stock.html?search=${SbpEscape.js(encodeURIComponent(p.name||''))}';"
         style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;cursor:pointer;transition:.2s;border:1px solid var(--bord);margin-bottom:6px;background:var(--surf2)"
         onmouseover="this.style.borderColor='var(--acc)'" onmouseout="this.style.borderColor='var(--bord)'">
-        <div style="width:36px;height:36px;border-radius:10px;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;border:1px solid var(--bord)">${p.emoji||'📦'}</div>
+        <div style="width:36px;height:36px;border-radius:10px;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;border:1px solid var(--bord)">${escHtml(p.emoji||'📦')}</div>
         <div style="flex:1;min-width:0">
-          <div style="font-family:var(--font-h);font-size:13px;font-weight:700">${p.name||'—'}</div>
-          <div style="font-size:11px;color:var(--t2)">${p.category||'General'} · Stock: ${p.stock_qty||0} ${p.unit||''}</div>
+          <div style="font-family:var(--font-h);font-size:13px;font-weight:700">${escHtml(p.name||'—')}</div>
+          <div style="font-size:11px;color:var(--t2)">${escHtml(p.category||'General')} · Stock: ${p.stock_qty||0} ${escHtml(p.unit||'')}</div>
         </div>
         <div style="font-family:var(--font-h);font-size:13px;font-weight:700;color:var(--acc)">₹${p.price||0}</div>
       </div>`;
@@ -1124,7 +1126,7 @@ function fINR(n) {
 function fDate(d) {
   if (!d) return '—';
   try { return new Date(d).toLocaleDateString('en-IN', { day:'2-digit', month:'short' }); }
-  catch { return d; }
+  catch { return '—'; }
 }
 function initials(name='') {
   return name.split(' ').map(w=>w[0]||'').join('').substring(0,2).toUpperCase() || '??';
@@ -1270,13 +1272,13 @@ function renderRecentBills(bills) {
     const paid   = parseFloat(b.paid_amount || 0);
     const bal    = parseFloat(b.balance_due || 0);
     const voided = sc === 'voided';
-    return `<div class="bill-card ${sc}" onclick="sessionStorage.setItem('sbp_open_bill','${b.id}');goTo('bills.html?id=${b.id}')">
+    return `<div class="bill-card ${sc}" onclick="sessionStorage.setItem('sbp_open_bill','${SbpEscape.js(b.id)}');goTo('bills.html?id=${SbpEscape.js(b.id)}')">
       <div class="bc-top">
-        <span class="bc-inv">${b.invoice_no || '—'}</span>
+        <span class="bc-inv">${escHtml(b.invoice_no || '—')}</span>
         <span class="bc-date">📅 ${fDate(b.invoice_date || b.created_at)}</span>
       </div>
-      <div class="bc-cust">${b.customer_name || 'Walk-in Customer'}</div>
-      <div class="bc-items">${items}</div>
+      <div class="bc-cust">${escHtml(b.customer_name || 'Walk-in Customer')}</div>
+      <div class="bc-items">${escHtml(items)}</div>
       <div class="bc-bot">
         <div>
           <div class="bc-amt" style="${voided?'text-decoration:line-through;color:var(--t2)':''}">${fINR(amt)}</div>
@@ -1321,10 +1323,10 @@ function renderOutstandingCusts(custs) {
 
   el.innerHTML = list.map(c => `
     <div class="cust-mini" onclick="goTo('customers.html')">
-      <div class="cm-av" style="background:${avatarColor(c.name)}">${initials(c.name)}</div>
+      <div class="cm-av" style="background:${avatarColor(c.name)}">${escHtml(initials(c.name))}</div>
       <div style="flex:1;min-width:0">
-        <div class="cm-nm">${c.name}</div>
-        <div class="cm-info">📱 ${c.whatsapp || '—'}</div>
+        <div class="cm-nm">${escHtml(c.name)}</div>
+        <div class="cm-info">📱 ${escHtml(c.whatsapp || '—')}</div>
       </div>
       <div class="cm-bal">
         <div class="cm-val due">${fINR(c.bal)}</div>
@@ -1656,7 +1658,7 @@ function showPlanBanner() {
   const bills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
   const ym = sbpYM();
   const count = bills.filter(b => (b.invoice_date||b.created_at||'').startsWith(ym)).length;
-  const limit = 30;
+  const limit = 100;
   const pct = Math.round((count/limit)*100);
   if (count < 20) return; // Only show banner when approaching limit
   const banner = document.createElement('div');
@@ -1749,7 +1751,7 @@ function renderBizAlerts() {
     <div style="display:flex;flex-direction:column;gap:8px">
       ${urgent.map(p=>`
         <div style="background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.15);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="window.location.href='stock.html'">
-          <div style="font-size:13px;font-weight:600">${p.emoji||'📦'} ${p.name}</div>
+          <div style="font-size:13px;font-weight:600">${escHtml(p.emoji||'📦')} ${escHtml(p.name)}</div>
           <div style="font-size:12px;color:var(--acc2);font-weight:700">Runs out in ${p._days}d ⚠️</div>
         </div>`).join('')}
       ${churn>0?`<div style="background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.15);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="window.location.href='reports.html'">

@@ -51,6 +51,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-escape.js?v=phase0-20261228"></script>
+<script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
 <!-- BATCH 017 BUG-025 FIX: hospitality.js MUST load before init() so
@@ -1176,10 +1178,10 @@ function showItemSuggestions(input){
     :_posItems.slice(0,8);
   if(!results.length){sugg.classList.remove('show');return;}
   sugg.innerHTML=results.map(p=>`
-    <div class="item-sugg-item" onmousedown="selectItemSuggestion(this,'${p.id}')">
+    <div class="item-sugg-item" onmousedown="selectItemSuggestion(this,'${SbpEscape.js(p.id)}')">
       <div>
-        <div class="item-sugg-name">${p.name}</div>
-        <div class="item-sugg-meta">${p.category||''} ${p.stock_qty!=null?'· Stock: '+p.stock_qty:''}</div>
+        <div class="item-sugg-name">${escHtml(p.name)}</div>
+        <div class="item-sugg-meta">${escHtml(p.category||'')} ${p.stock_qty!=null?'· Stock: '+p.stock_qty:''}</div>
       </div>
       <div class="item-sugg-price">₹${p.price||p.selling_price||0}</div>
     </div>`).join('');
@@ -1451,20 +1453,20 @@ function buildBillHTML(b, status='DRAFT'){
   <!-- Header -->
   <div class="bill-header">
     <div>
-      <div class="shop-name">${s.emoji||'🏪'} ${s.name||'Your Shop'}</div>
+      <div class="shop-name">${escHtml(s.emoji||'🏪')} ${escHtml(s.name||'Your Shop')}</div>
       <div class="shop-meta">
-        ${s.address ? s.address + '<br>' : ''}
-        ${s.phone ? '📞 ' + s.phone : ''}
-        ${s.gstin ? ' &nbsp;·&nbsp; GSTIN: ' + s.gstin : ''}
-        ${s.email ? '<br>✉️ ' + s.email : ''}
-        ${s.upi_id ? '<br>💳 UPI: ' + s.upi_id : ''}
+        ${s.address ? escHtml(s.address) + '<br>' : ''}
+        ${s.phone ? '📞 ' + escHtml(s.phone) : ''}
+        ${s.gstin ? ' &nbsp;·&nbsp; GSTIN: ' + escHtml(s.gstin) : ''}
+        ${s.email ? '<br>✉️ ' + escHtml(s.email) : ''}
+        ${s.upi_id ? '<br>💳 UPI: ' + escHtml(s.upi_id) : ''}
       </div>
     </div>
     <div class="invoice-badge">
       <div class="inv-label">${displayGST ? 'Tax Invoice' : 'Invoice'}</div>
-      <div class="inv-number">${invoiceNo}</div>
-      <div class="inv-date">🕒 ${invoiceDate}${(b.invtime||b._time)?(', '+(b.invtime||b._time)):(', '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}))}</div>
-      <div><span class="status-badge">${paymentStatus}</span></div>
+      <div class="inv-number">${escHtml(invoiceNo)}</div>
+      <div class="inv-date">🕒 ${escHtml(invoiceDate)}${(b.invtime||b._time)?(', '+escHtml(b.invtime||b._time)):(', '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}))}</div>
+      <div><span class="status-badge">${escHtml(paymentStatus)}</span></div>
     </div>
   </div>
 
@@ -1472,16 +1474,16 @@ function buildBillHTML(b, status='DRAFT'){
   <div class="bill-to-section">
     <div>
       <div class="section-label">Bill To</div>
-      <div class="customer-name">${custName}</div>
+      <div class="customer-name">${escHtml(custName)}</div>
       <div class="customer-meta">
-        ${custPhone ? '📞 ' + custPhone : ''}
-        ${custAddress ? '<br>' + custAddress : ''}
-        ${(b.custGSTIN||b.gst) ? '<br>🏛️ GSTIN: ' + (b.custGSTIN||b.gst) : ''}
+        ${custPhone ? '📞 ' + escHtml(custPhone) : ''}
+        ${custAddress ? '<br>' + escHtml(custAddress) : ''}
+        ${(b.custGSTIN||b.gst) ? '<br>🏛️ GSTIN: ' + escHtml(b.custGSTIN||b.gst) : ''}
       </div>
     </div>
     <div style="text-align:right">
       <div class="section-label">Payment</div>
-      <div class="pay-mode">${payMode}</div>
+      <div class="pay-mode">${escHtml(payMode)}</div>
     </div>
   </div>
 
@@ -1501,7 +1503,7 @@ function buildBillHTML(b, status='DRAFT'){
     <tbody>
       ${itemRows.map(it => `
       <tr>
-        <td><div class="item-name">${it.nm}</div>${it.hsn ? '<div class="item-meta">HSN: ' + it.hsn + '</div>' : ''}</td>
+        <td><div class="item-name">${escHtml(it.nm)}</div>${it.hsn ? '<div class="item-meta">HSN: ' + escHtml(it.hsn) + '</div>' : ''}</td>
         <td style="text-align:right">${it.q}</td>
         <td style="text-align:right">₹${it.r}</td>
         ${b.items.some(i=>parseFloat(i.disc||0)>0) ? '<td style="text-align:right">' + (it.disc>0?'₹'+it.disc.toFixed(2):'—') + '</td>' : ''}
@@ -1531,7 +1533,7 @@ function buildBillHTML(b, status='DRAFT'){
 
   ${taxSummaryHTML}
 
-  ${billNote ? `<div class="note-box">📝 Note: ${billNote}</div>` : ''}
+  ${billNote ? `<div class="note-box">📝 Note: ${escHtml(billNote)}</div>` : ''}
 
   <!-- UPI QR Code on bill -->
   ${s.upi ? `
@@ -1540,14 +1542,14 @@ function buildBillHTML(b, status='DRAFT'){
     <div id="bill-upi-qr-${Math.random().toString(36).slice(2)}" style="width:120px;height:120px;margin:0 auto 8px;background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center">
       <img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=upi://pay?pa=${encodeURIComponent(s.upi)}&pn=${encodeURIComponent(s.name||'Shop')}&am=${grandTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Bill '+invoiceNo)}" style="width:120px;height:120px;border-radius:6px" alt="UPI QR">
     </div>
-    <div style="font-size:12px;font-weight:700;color:#F5A623">${s.upi}</div>
+    <div style="font-size:12px;font-weight:700;color:#F5A623">${escHtml(s.upi)}</div>
     <div style="font-size:10px;color:#888;margin-top:3px">GPay · PhonePe · Paytm · Any UPI</div>
   </div>` : ''}
 
   <!-- Footer -->
   <div class="bill-footer">
     Thank you for your business! 🙏
-    <br>${s.name||'Your Shop'}
+    <br>${escHtml(s.name||'Your Shop')}
     ${watermark ? '<br><span style="color:#ccc;font-size:9px">Powered by ShopBill Pro · TradeCrest Technologies Pvt. Ltd.</span>' : ''}
   </div>
 </div>
@@ -1747,7 +1749,7 @@ async function sbpPopulateFolioSelect(selectId){
     const rm = b.room_number || b.room?.room_number || 'Room';
     const gn = b.guest_name || b.customer_name || 'Guest';
     const id = b.id || b.booking_id;
-    return `<option value="${id}" data-hotel-id="${hotelShopId}">Room ${rm} — ${gn}</option>`;
+    return `<option value="${SbpEscape.attr(id)}" data-hotel-id="${SbpEscape.attr(hotelShopId)}">Room ${escHtml(rm)} — ${escHtml(gn)}</option>`;
   }).join('');
 }
 
@@ -2082,7 +2084,7 @@ async function confirmSettle(){
           }
         }
       }
-      if(stockChanged) localStorage.setItem('sbp_products', JSON.stringify(products));
+      if(stockChanged){ localStorage.setItem('sbp_products', JSON.stringify(products)); try{ var _sid=localStorage.getItem('sbp_shop_id'); if(_sid) localStorage.setItem('sbp_products_'+_sid, JSON.stringify(products)); }catch(e){} }
     } catch(e){ console.warn('Stock deduction failed:', e.message); }
 
     // FIX #10 — Auto-record cash receipts in Cash Register if open today
@@ -2329,15 +2331,15 @@ async function sendWAWithUPIQR(){
   card.style.cssText='position:fixed;left:-9999px;top:0;width:380px;background:#fff;padding:24px;font-family:Arial,sans-serif;color:#111';
   card.innerHTML = '<div style="text-align:center;border-bottom:2px solid #F5A623;padding-bottom:14px;margin-bottom:14px">'
     + '<div style="font-size:14px;color:#666;letter-spacing:1px;font-weight:600">'+(isHindi?'भुगतान करें':'PAY VIA UPI')+'</div>'
-    + '<div style="font-size:22px;font-weight:900;color:#111;margin-top:4px">'+(s.name||'Shop')+'</div></div>'
+    + '<div style="font-size:22px;font-weight:900;color:#111;margin-top:4px">'+escHtml(s.name||'Shop')+'</div></div>'
     + '<div style="text-align:center;margin-bottom:14px">'
     + '<div style="font-size:13px;color:#666">'+(isHindi?'राशि':'Amount')+'</div>'
     + '<div style="font-size:36px;font-weight:900;color:#0A8043">₹'+grand+'</div>'
-    + (b.invno?'<div style="font-size:12px;color:#888;margin-top:2px">'+(isHindi?'Bill':'Invoice')+': '+b.invno+'</div>':'')
+    + (b.invno?'<div style="font-size:12px;color:#888;margin-top:2px">'+(isHindi?'Bill':'Invoice')+': '+escHtml(b.invno)+'</div>':'')
     + '</div>'
     + '<div id="sbp-qr-target" style="width:280px;height:280px;margin:0 auto 12px;background:#fff;padding:8px;border:2px solid #F5A623;border-radius:8px"></div>'
     + '<div style="text-align:center;font-size:13px;color:#444;margin-bottom:6px;font-weight:600">'+(isHindi?'किसी भी UPI app से scan करें':'Scan with any UPI app')+'</div>'
-    + '<div style="text-align:center;font-size:11px;color:#666;font-family:monospace;background:#F5F5F5;padding:6px;border-radius:6px">'+s.upi+'</div>'
+    + '<div style="text-align:center;font-size:11px;color:#666;font-family:monospace;background:#F5F5F5;padding:6px;border-radius:6px">'+escHtml(s.upi)+'</div>'
     + '<div style="text-align:center;font-size:9px;color:#999;margin-top:14px">Powered by ShopBill Pro</div>';
   document.body.appendChild(card);
 
@@ -2464,7 +2466,7 @@ function downloadPDF(){
   const invNo=b.invno||b.invoiceNo||'INV';
   const win=window.open('','_blank');
   if(!win){toast('Allow popups for PDF','e');return}
-  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${invNo}</title>
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(invNo)}</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
       *{box-sizing:border-box}
@@ -2487,12 +2489,12 @@ function downloadPDF(){
     <div class="bill-area">${html}</div>
     <script>
     function shareBillWA(){
-      var text='🧾 Invoice ${invNo} — ₹${b.grand.toFixed(2)}\\nView/print this bill and pay online.';
+      var text='🧾 Invoice ${SbpEscape.js(invNo)} — ₹${b.grand.toFixed(2)}\\nView/print this bill and pay online.';
       window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
     }
     function shareBill(){
       if(navigator.share){
-        navigator.share({title:'Invoice ${invNo}',text:'Invoice ${invNo} — ₹${b.grand.toFixed(2)}',url:window.location.href}).catch(function(){});
+        navigator.share({title:'Invoice ${SbpEscape.js(invNo)}',text:'Invoice ${SbpEscape.js(invNo)} — ₹${b.grand.toFixed(2)}',url:window.location.href}).catch(function(){});
       }else{
         window.print();
       }
@@ -2527,12 +2529,12 @@ function printKOT(){
     const qty = parseFloat(it.q||it.qty||1);
     return `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;padding:7px 0;border-bottom:1px dashed #ccc">
-      <div style="flex:1;font-size:15px;font-weight:700;line-height:1.3">${nm}</div>
+      <div style="flex:1;font-size:15px;font-weight:700;line-height:1.3">${escHtml(nm)}</div>
       <div style="font-size:20px;font-weight:900;min-width:32px;text-align:right">×${qty}</div>
     </div>`;
   }).join('');
 
-  const note = b.note ? `<div style="margin-top:10px;padding:8px;border:1px dashed #999;border-radius:6px;font-size:12px"><strong>Note:</strong> ${b.note}</div>` : '';
+  const note = b.note ? `<div style="margin-top:10px;padding:8px;border:1px dashed #999;border-radius:6px;font-size:12px"><strong>Note:</strong> ${escHtml(b.note)}</div>` : '';
 
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <title>KOT ${kotNo}</title>
@@ -2545,9 +2547,9 @@ function printKOT(){
 </style>
 </head><body>
   <div class="center" style="font-size:11px;letter-spacing:2px;font-weight:700;margin-bottom:4px">KITCHEN ORDER TICKET</div>
-  <div class="center" style="font-size:18px;font-weight:900;margin-bottom:2px">${(s.name||'').toUpperCase().substring(0,20)}</div>
+  <div class="center" style="font-size:18px;font-weight:900;margin-bottom:2px">${escHtml((s.name||'').toUpperCase().substring(0,20))}</div>
   <div style="border-top:2px solid #000;border-bottom:2px solid #000;padding:6px 0;margin:8px 0;display:flex;justify-content:space-between;font-size:12px">
-    <div><strong>Table:</strong> T${tableNum}</div>
+    <div><strong>Table:</strong> T${escHtml(tableNum)}</div>
     <div><strong>${kotNo}</strong></div>
     <div>${now}</div>
   </div>
@@ -2651,11 +2653,11 @@ function autofillFromName(val){
   ).slice(0,8);
   if(!matches.length){sugg.classList.remove('show');return}
   sugg.innerHTML=matches.map(c=>`
-    <div class="cust-sugg-item" onmousedown="selectManualCust('${(c.name||'').replace(/'/g,"\\'")}','${(c.whatsapp||c.phone||'').replace(/'/g,"\\'")}','${(c.gstin||'').replace(/'/g,"\\'")}','${(c.email||'').replace(/'/g,"\\'")}','${((c.address||'')+(c.city?', '+c.city:'')).replace(/'/g,"\\'")}')">
-      <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--acc),#FF8A00);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">${(c.name||'??').substring(0,2).toUpperCase()}</div>
+    <div class="cust-sugg-item" onmousedown="selectManualCust('${SbpEscape.js(c.name||'')}','${SbpEscape.js(c.whatsapp||c.phone||'')}','${SbpEscape.js(c.gstin||'')}','${SbpEscape.js(c.email||'')}','${SbpEscape.js((c.address||'')+(c.city?', '+c.city:''))}')">
+      <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--acc),#FF8A00);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">${escHtml((c.name||'??').substring(0,2).toUpperCase())}</div>
       <div style="flex:1;min-width:0">
-        <div class="cust-sugg-name">${c.name}</div>
-        <div class="cust-sugg-wa">📱 ${c.whatsapp||c.phone||'—'}</div>
+        <div class="cust-sugg-name">${escHtml(c.name)}</div>
+        <div class="cust-sugg-wa">📱 ${escHtml(c.whatsapp||c.phone||'—')}</div>
       </div>
     </div>`).join('');
   sugg.classList.add('show');
@@ -2691,12 +2693,12 @@ function renderCustPicker(search=''){
   const list=search?_custs.filter(c=>c.name?.toLowerCase().includes(search.toLowerCase())||(c.whatsapp||'').includes(search)||(c.phone||'').includes(search)):_custs;
   if(!list.length){el.innerHTML='<div style="text-align:center;padding:20px;color:var(--t2);font-size:12px">No customers found</div>';return}
   el.innerHTML=list.map(c=>`
-    <div class="cust-pick-item" onclick="pickCustomer('${c.id||''}','${c.name}','${c.whatsapp||c.phone||''}','${c.gstin||''}','${c.email||''}','${(c.address||'')+(c.city?', '+c.city:'')}')">
-      <div class="cp-av" style="background:${avatarColor(c.name)}">${initials(c.name)}</div>
+    <div class="cust-pick-item" onclick="pickCustomer('${SbpEscape.js(c.id||'')}','${SbpEscape.js(c.name)}','${SbpEscape.js(c.whatsapp||c.phone||'')}','${SbpEscape.js(c.gstin||'')}','${SbpEscape.js(c.email||'')}','${SbpEscape.js((c.address||'')+(c.city?', '+c.city:''))}')">
+      <div class="cp-av" style="background:${avatarColor(c.name)}">${escHtml(initials(c.name))}</div>
       <div style="flex:1;min-width:0">
-        <div class="cp-nm">${c.name}</div>
-        <div class="cp-info">📱 ${c.whatsapp||c.phone||'—'}${c.gstin?' · 🏛️ '+c.gstin:''}</div>
-        ${c.address?`<div class="cp-info">📍 ${c.address}${c.city?', '+c.city:''}</div>`:''}
+        <div class="cp-nm">${escHtml(c.name)}</div>
+        <div class="cp-info">📱 ${escHtml(c.whatsapp||c.phone||'—')}${c.gstin?' · 🏛️ '+escHtml(c.gstin):''}</div>
+        ${c.address?`<div class="cp-info">📍 ${escHtml(c.address)}${c.city?', '+escHtml(c.city):''}</div>`:''}
       </div>
       <div style="font-size:10px;color:${parseFloat(c.balance)>0?'var(--acc2)':'var(--acc3)'};font-weight:700;flex-shrink:0">${parseFloat(c.balance)>0?'Due ₹'+parseFloat(c.balance).toLocaleString('en-IN'):'Clear'}</div>
     </div>`).join('');
@@ -2932,12 +2934,12 @@ function renderPOS(filter=''){
     const inCart=cart[item.id]>0;
     const photoSrc=_getPhotoSrc(item);
     const visualEl=photoSrc
-      ?`<div class="pos-item-emoji"><img src="${photoSrc}" style="width:42px;height:42px;object-fit:cover;border-radius:10px"></div>`
-      :`<div class="pos-item-emoji">${item.emoji||'📦'}</div>`;
-    return `<div class="pos-item${inCart?' in-cart':''}" onclick="addToCart('${item.id}')">
+      ?`<div class="pos-item-emoji"><img src="${SbpEscape.attr(photoSrc)}" style="width:42px;height:42px;object-fit:cover;border-radius:10px"></div>`
+      :`<div class="pos-item-emoji">${escHtml(item.emoji||'📦')}</div>`;
+    return `<div class="pos-item${inCart?' in-cart':''}" onclick="addToCart('${SbpEscape.js(item.id)}')">
       ${visualEl}
-      <div class="pos-item-name">${item.name}</div>
-      <div class="pos-item-price">₹${item.price}<span class="pos-item-unit">/${item.unit||'pc'}</span></div>
+      <div class="pos-item-name">${escHtml(item.name)}</div>
+      <div class="pos-item-price">₹${item.price}<span class="pos-item-unit">/${escHtml(item.unit||'pc')}</span></div>
       <div class="pos-item-stock">Stock: ${item.stock_qty||0}</div>
       ${inCart?`<div class="cart-badge">${cart[item.id]}</div>`:''}
     </div>`;
@@ -2996,12 +2998,12 @@ function renderCart(){
     const item=_posItems.find(p=>String(p.id)===String(id));if(!item)return'';
     const amt=item.price*(cart[id]||0);total+=amt;
     return `<div class="cart-item">
-      <div class="cart-item-nm">${item.name}</div>
+      <div class="cart-item-nm">${escHtml(item.name)}</div>
       <div class="cart-item-bot">
         <div class="qty-ctrl">
-          <button class="qty-btn" onclick="changeQty('${id}',-1)">−</button>
+          <button class="qty-btn" onclick="changeQty('${SbpEscape.js(id)}',-1)">−</button>
           <span class="qty-num">${cart[id]}</span>
-          <button class="qty-btn" onclick="changeQty('${id}',1)">+</button>
+          <button class="qty-btn" onclick="changeQty('${SbpEscape.js(id)}',1)">+</button>
         </div>
         <span class="cart-item-price">₹${amt.toLocaleString('en-IN')}</span>
       </div>
@@ -3040,11 +3042,11 @@ function autofillPCOCustomer(val){
   ).slice(0,8);
   if(!matches.length){sugg.classList.remove('show');return}
   sugg.innerHTML=matches.map(c=>`
-    <div class="cust-sugg-item" onmousedown="selectPCOCust('${(c.name||'').replace(/'/g,"\\'")}','${(c.whatsapp||c.phone||'').replace(/'/g,"\\'")}')">
-      <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--acc),#FF8A00);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">${(c.name||'??').substring(0,2).toUpperCase()}</div>
+    <div class="cust-sugg-item" onmousedown="selectPCOCust('${SbpEscape.js(c.name||'')}','${SbpEscape.js(c.whatsapp||c.phone||'')}')">
+      <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--acc),#FF8A00);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">${escHtml((c.name||'??').substring(0,2).toUpperCase())}</div>
       <div style="flex:1;min-width:0">
-        <div class="cust-sugg-name">${c.name}</div>
-        <div class="cust-sugg-wa">📱 ${c.whatsapp||c.phone||'—'}</div>
+        <div class="cust-sugg-name">${escHtml(c.name)}</div>
+        <div class="cust-sugg-wa">📱 ${escHtml(c.whatsapp||c.phone||'—')}</div>
       </div>
     </div>`).join('');
   sugg.classList.add('show');
@@ -3121,8 +3123,8 @@ function pcoRenderSummary(){
     const item=_posItems.find(p=>String(p.id)===String(id));if(!item)return'';
     return `<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--bord);font-size:12px">
       <div style="display:flex;align-items:center;gap:7px">
-        <span style="font-size:16px">${item.emoji||'📦'}</span>
-        <div><div style="font-weight:700">${item.name}</div>
+        <span style="font-size:16px">${escHtml(item.emoji||'📦')}</span>
+        <div><div style="font-weight:700">${escHtml(item.name)}</div>
         <div style="color:var(--t2);font-size:10px">₹${item.price} × ${cart[id]} · GST ${item.gst_rate||0}%</div></div>
       </div>
       <div style="font-family:var(--font-h);font-weight:800;color:var(--acc)">₹${(item.price*cart[id]).toLocaleString('en-IN')}</div>
@@ -3325,7 +3327,7 @@ async function confirmPOSCheckout(){
               await _sb.from('products').update({stock_qty:ns}).eq('id',it.productId);
             }
           }
-          localStorage.setItem('sbp_products',JSON.stringify(_posItems));
+          localStorage.setItem('sbp_products',JSON.stringify(_posItems)); try{ var _sid2=localStorage.getItem('sbp_shop_id'); if(_sid2) localStorage.setItem('sbp_products_'+_sid2,JSON.stringify(_posItems)); }catch(e){}
           // Increment counter
           const counter=shop.invoice_counter||1;
           shop.invoice_counter=counter+1;
@@ -3491,7 +3493,7 @@ async function init(){
       const localOnly=_posItems.filter(p=>String(p.id).startsWith('local_'));
       const merged=[...prodRes.data,...localOnly.filter(l=>!prodRes.data.find(s=>s.name===l.name))];
       _posItems=merged;
-      localStorage.setItem('sbp_products',JSON.stringify(_posItems));
+      localStorage.setItem('sbp_products',JSON.stringify(_posItems)); try{ var _sid2=localStorage.getItem('sbp_shop_id'); if(_sid2) localStorage.setItem('sbp_products_'+_sid2,JSON.stringify(_posItems)); }catch(e){}
       const posView=document.getElementById('view-pos');
       if(posView && posView.style.display==='flex'){
         renderPOS(document.getElementById('pos-search-inp')?.value||'');
@@ -3535,7 +3537,7 @@ function loadFromTemplateParams(){
         const banner=document.createElement('div');
         banner.id='edit-mode-banner';
         banner.style.cssText='background:rgba(6,182,212,.12);border:1.5px solid rgba(6,182,212,.4);border-radius:var(--rs);padding:12px 14px;margin-bottom:12px;font-size:12px;font-weight:700;color:#06B6D4;display:flex;align-items:center;gap:8px;flex-wrap:wrap';
-        banner.innerHTML=`<span style="font-size:16px">✏️</span><span style="flex:1">Editing Bill: <strong>${b.invoice_no||''}</strong> — ${b.customer_name||'Customer'}. <span style="opacity:.8">Save will update this bill.</span></span><span onclick="if(confirm('Cancel editing? Form will reset.'))resetBillForm()" style="cursor:pointer;color:var(--acc2);font-size:11px;padding:3px 8px;border:1px solid rgba(239,68,68,.3);border-radius:6px;background:rgba(239,68,68,.08)">✕ Cancel Edit</span>`;
+        banner.innerHTML=`<span style="font-size:16px">✏️</span><span style="flex:1">Editing Bill: <strong>${escHtml(b.invoice_no||'')}</strong> — ${escHtml(b.customer_name||'Customer')}. <span style="opacity:.8">Save will update this bill.</span></span><span onclick="if(confirm('Cancel editing? Form will reset.'))resetBillForm()" style="cursor:pointer;color:var(--acc2);font-size:11px;padding:3px 8px;border:1px solid rgba(239,68,68,.3);border-radius:6px;background:rgba(239,68,68,.08)">✕ Cancel Edit</span>`;
         const itemsParent=document.getElementById('items-wrap')?.closest('.fsec')||document.getElementById('items-wrap')?.parentElement;
         const mainPad=document.querySelector('.sb .pad');
         if(mainPad) mainPad.insertBefore(banner,mainPad.firstChild);
@@ -4015,7 +4017,7 @@ function loadFromTemplateParams(){
         banner.style.background = 'linear-gradient(135deg,rgba(239,68,68,.18),rgba(239,68,68,.05))';
         banner.style.borderColor = '#EF4444';
         banner.style.color = '#FCA5A5';
-        banner.innerHTML = '<span style="font-size:18px">⚠️</span><div>Folio could not be loaded: '+ String(reason||'unknown') +'. <br>Open DevTools console for details, or build the bill manually.</div>';
+        banner.innerHTML = '<span style="font-size:18px">⚠️</span><div>Folio could not be loaded: '+ escHtml(String(reason||'unknown')) +'. <br>Open DevTools console for details, or build the bill manually.</div>';
       }
     } catch(e){}
   }
@@ -4118,11 +4120,11 @@ function printThermal(size){
     return `
     <div style="margin-bottom:5px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start">
-        <span style="flex:1;word-break:break-word;padding-right:4px">${name}</span>
+        <span style="flex:1;word-break:break-word;padding-right:4px">${escHtml(name)}</span>
         <span style="white-space:nowrap;font-weight:700">₹${tot.toFixed(2)}</span>
       </div>
       <div style="color:#555;font-size:${fsSm}">
-        ${qty} × ₹${rate.toFixed(2)}${gstR > 0 ? ` + GST ${gstR}% (₹${gstAmt.toFixed(2)})` : ''}${(it.hsn||it.hsn_code) ? ` · HSN:${it.hsn||it.hsn_code}` : ''}
+        ${qty} × ₹${rate.toFixed(2)}${gstR > 0 ? ` + GST ${gstR}% (₹${gstAmt.toFixed(2)})` : ''}${(it.hsn||it.hsn_code) ? ` · HSN:${escHtml(it.hsn||it.hsn_code)}` : ''}
       </div>
     </div>`;
   }).join('');
@@ -4153,7 +4155,7 @@ function printThermal(size){
   const html = `<!DOCTYPE html>
 <html><head>
 <meta charset="UTF-8">
-<title>${invoiceNo}</title>
+<title>${escHtml(invoiceNo)}</title>
 <style>
   @page { size: ${mmW} auto; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -4184,22 +4186,22 @@ function printThermal(size){
 </head><body>
 
   <!-- Shop Header -->
-  <div class="center bold xl" style="margin-bottom:3px">${shopName}</div>
-  ${shopTag ? `<div class="center sm" style="margin-bottom:2px">${shopTag}</div>` : ''}
-  ${shopAddr ? `<div class="center sm" style="margin-bottom:2px">${shopAddr}</div>` : ''}
-  ${shopPhone ? `<div class="center sm">Ph: ${shopPhone}</div>` : ''}
-  ${shopGSTIN ? `<div class="center sm">GSTIN: ${shopGSTIN}</div>` : ''}
+  <div class="center bold xl" style="margin-bottom:3px">${escHtml(shopName)}</div>
+  ${shopTag ? `<div class="center sm" style="margin-bottom:2px">${escHtml(shopTag)}</div>` : ''}
+  ${shopAddr ? `<div class="center sm" style="margin-bottom:2px">${escHtml(shopAddr)}</div>` : ''}
+  ${shopPhone ? `<div class="center sm">Ph: ${escHtml(shopPhone)}</div>` : ''}
+  ${shopGSTIN ? `<div class="center sm">GSTIN: ${escHtml(shopGSTIN)}</div>` : ''}
   ${gstAmt > 0 ? `<div class="center bold" style="margin-top:4px;letter-spacing:1px;font-size:${fsSm}">--- TAX INVOICE ---</div>` : ''}
 
   ${divider}
 
   <!-- Invoice Info -->
-  <div class="row"><span>Invoice:</span><span class="bold">${invoiceNo}</span></div>
-  <div class="row"><span>Date:</span><span>${validDate}</span></div>
-  <div class="row"><span>Customer:</span><span class="bold">${custName}</span></div>
-  ${custPhone ? `<div class="row"><span>Phone:</span><span>${custPhone}</span></div>` : ''}
-  ${(b.custGSTIN||b.gst) ? `<div class="row"><span>GSTIN:</span><span style="font-size:${fsSm}">${b.custGSTIN||b.gst}</span></div>` : ''}
-  <div class="row"><span>Payment:</span><span class="badge">${payMode}</span></div>
+  <div class="row"><span>Invoice:</span><span class="bold">${escHtml(invoiceNo)}</span></div>
+  <div class="row"><span>Date:</span><span>${escHtml(validDate)}</span></div>
+  <div class="row"><span>Customer:</span><span class="bold">${escHtml(custName)}</span></div>
+  ${custPhone ? `<div class="row"><span>Phone:</span><span>${escHtml(custPhone)}</span></div>` : ''}
+  ${(b.custGSTIN||b.gst) ? `<div class="row"><span>GSTIN:</span><span style="font-size:${fsSm}">${escHtml(b.custGSTIN||b.gst)}</span></div>` : ''}
+  <div class="row"><span>Payment:</span><span class="badge">${escHtml(payMode)}</span></div>
 
   ${divider}
 
@@ -4225,7 +4227,7 @@ function printThermal(size){
 
   ${shopUPI ? `
   <div class="center sm" style="margin-bottom:2px">Pay via UPI</div>
-  <div class="center bold" style="margin-bottom:4px">${shopUPI}</div>
+  <div class="center bold" style="margin-bottom:4px">${escHtml(shopUPI)}</div>
   ` : ''}
 
   ${divider}
@@ -4702,7 +4704,7 @@ function confirmPayment(type) {
   document.getElementById('pay-success-detail').innerHTML =
     '₹' + received.toFixed(2) + ' received via ' + _payMode +
     '<br>' + (isFull ? '✅ Bill fully paid' : '⏳ Partial — ₹' + newDue.toFixed(2) + ' remaining') +
-    '<br><span style="color:var(--t2)">' + (_payBillData.custName || 'Walk-in Customer') + '</span>';
+    '<br><span style="color:var(--t2)">' + escHtml(_payBillData.custName || 'Walk-in Customer') + '</span>';
   
   _payBillData.receivedAmount = received;
   

@@ -61,6 +61,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-escape.js?v=phase0-20261228"></script>
+<script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
 <script src="lib/auth-pin.js"></script>
@@ -693,7 +695,7 @@ function toggleTheme(){_theme=_theme==='dark'?'light':'dark';localStorage.setIte
 function openModal(id){const el=document.getElementById(id);el.classList.add('open');el.style.display='flex';el.addEventListener('click',e=>{if(e.target===el)closeModal(id);},{once:true})}
 function closeModal(id){const el=document.getElementById(id);el.classList.remove('open');el.style.display='none'}
 function fINR(n){return '₹'+(parseFloat(n)||0).toLocaleString('en-IN',{maximumFractionDigits:0})}
-function fDate(d){if(!d)return '—';try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}catch{return d}}
+function fDate(d){if(!d)return '—';try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}catch{return '—'}}
 
 // ── Render Bills ──
 function renderBills(list){
@@ -715,13 +717,13 @@ function renderBills(list){
     const voided=sc==='voided';
     const items=b.bill_items?.map(i=>i.item_name).join(', ')||b.items_summary||'—';
     const bal=parseFloat(b.balance_due||0);
-    return `<div class="bill-card ${sc}" onclick="openBillPreview('${b.id}')">
+    return `<div class="bill-card ${sc}" onclick="openBillPreview('${SbpEscape.js(b.id)}')">
       <div class="bc-top">
-        <span class="bc-inv">${b.invoice_no||'—'}</span>
+        <span class="bc-inv">${escHtml(b.invoice_no||'—')}</span>
         <span class="bc-date">📅 ${fDate(b.invoice_date||b.created_at)}</span>
       </div>
-      <div class="bc-cust">${b.customer_name||'Walk-in Customer'}</div>
-      <div class="bc-items">${items}</div>
+      <div class="bc-cust">${escHtml(b.customer_name||'Walk-in Customer')}</div>
+      <div class="bc-items">${escHtml(items)}</div>
       <div class="bc-bot">
         <div>
           <div class="bc-amt" style="${voided?'text-decoration:line-through;color:var(--t2)':''}">${fINR(b.grand_total)}</div>
@@ -729,8 +731,8 @@ function renderBills(list){
         </div>
         <div class="bc-actions" onclick="event.stopPropagation()">
           <span class="badge ${sc}">${_eff}</span>
-          ${_eff!=='Paid' && !voided?`<button class="card-btn settle" onclick="event.stopPropagation();openSettleModal('${b.id}')">💳 Settle</button>`:''}
-          <button class="card-btn send" onclick="event.stopPropagation();quickSend('${b.id}')">📤</button>
+          ${_eff!=='Paid' && !voided?`<button class="card-btn settle" onclick="event.stopPropagation();openSettleModal('${SbpEscape.js(b.id)}')">💳 Settle</button>`:''}
+          <button class="card-btn send" onclick="event.stopPropagation();quickSend('${SbpEscape.js(b.id)}')">📤</button>
         </div>
       </div>
     </div>`;
@@ -786,14 +788,14 @@ function openBillPreview(billId){
             : '';
       const _qtyLabel = it.qty_unit_label || (it.unit ? `${it.qty||1} ${it.unit}${(it.qty||1)>1?'s':''}` : `Qty: ${it.qty||1}`);
       return `<div class="bdoc-table-row" style="${voided?'opacity:.4;text-decoration:line-through':''}">
-        <div><div class="bdoc-item-nm">${it.item_name||'Item'}${_kindBadge}${voided?' <span style="color:var(--acc2);font-size:10px">[VOID]</span>':''}</div><div class="bdoc-item-sub">${_qtyLabel} × ₹${it.rate||0} | GST ${gstRate}%${gstRate>0?' (₹'+gstAmt.toFixed(2)+')':''}${it.hsn_code?' · HSN:'+it.hsn_code:''}</div></div>
+        <div><div class="bdoc-item-nm">${escHtml(it.item_name||'Item')}${_kindBadge}${voided?' <span style="color:var(--acc2);font-size:10px">[VOID]</span>':''}</div><div class="bdoc-item-sub">${escHtml(_qtyLabel)} × ₹${it.rate||0} | GST ${gstRate}%${gstRate>0?' (₹'+gstAmt.toFixed(2)+')':''}${it.hsn_code?' · HSN:'+escHtml(it.hsn_code):''}</div></div>
         <div style="text-align:center">${it.qty||1}</div>
         <div style="text-align:right">₹${it.rate||0}</div>
         <div style="text-align:right;font-weight:800;display:flex;flex-direction:column;align-items:flex-end;gap:3px">
           <span>₹${it.line_total||((it.qty||1)*(it.rate||0)).toFixed(2)}</span>
           ${!isVoided&&!voided?`<div class="bill-action-btn" style="display:flex;gap:4px">
-            <button onclick="event.stopPropagation();voidItem('${b.id}',${idx})" style="font-size:9px;padding:2px 6px;border-radius:6px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);color:var(--acc2);cursor:pointer;font-weight:700">Void</button>
-            <button onclick="event.stopPropagation();deleteItem('${b.id}',${idx})" style="font-size:9px;padding:2px 6px;border-radius:6px;background:rgba(138,138,168,.08);border:1px solid rgba(138,138,168,.2);color:var(--t2);cursor:pointer;font-weight:700">Del</button>
+            <button onclick="event.stopPropagation();voidItem('${SbpEscape.js(b.id)}',${idx})" style="font-size:9px;padding:2px 6px;border-radius:6px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);color:var(--acc2);cursor:pointer;font-weight:700">Void</button>
+            <button onclick="event.stopPropagation();deleteItem('${SbpEscape.js(b.id)}',${idx})" style="font-size:9px;padding:2px 6px;border-radius:6px;background:rgba(138,138,168,.08);border:1px solid rgba(138,138,168,.2);color:var(--t2);cursor:pointer;font-weight:700">Del</button>
           </div>`:''}
         </div>
       </div>`;
@@ -803,16 +805,16 @@ function openBillPreview(billId){
   const html=`<div class="bill-doc">
     <div class="bdoc-hd">
       <div class="bdoc-stamp ${sc}">${SbpCache.effectiveStatus(b)}</div>
-      <div class="bdoc-shop-name">🏪 ${s.name||'Your Shop'}</div>
-      <div class="bdoc-shop-tag">${s.tag||''}</div>
+      <div class="bdoc-shop-name">🏪 ${escHtml(s.name||'Your Shop')}</div>
+      <div class="bdoc-shop-tag">${escHtml(s.tag||'')}</div>
       <div class="bdoc-shop-info">
-        <div>📞 ${s.phone||''}</div><div>📱 ${s.wa||''}</div>
-        <div style="grid-column:1/-1">📍 ${s.addr||''}${s.city?', '+s.city:''}${s.pin?' — '+s.pin:''}</div>
-        ${s.gstin?`<div>🏛️ GSTIN: ${s.gstin}</div>`:''}
+        <div>📞 ${escHtml(s.phone||'')}</div><div>📱 ${escHtml(s.wa||'')}</div>
+        <div style="grid-column:1/-1">📍 ${escHtml(s.addr||'')}${s.city?', '+escHtml(s.city):''}${s.pin?' — '+escHtml(s.pin):''}</div>
+        ${s.gstin?`<div>🏛️ GSTIN: ${escHtml(s.gstin)}</div>`:''}
       </div>
       <div class="bdoc-inv-badge">
         <div><div style="font-size:9px;opacity:.6;font-weight:700;letter-spacing:.5px;text-transform:uppercase">${parseFloat(b.gst_amount||0)>0?'Tax Invoice':'Invoice No.'}</div>
-        <div class="bdoc-inv-no">${b.invoice_no||'—'}</div></div>
+        <div class="bdoc-inv-no">${escHtml(b.invoice_no||'—')}</div></div>
         <div class="bdoc-inv-dates">
           <div>📅 ${fDate(b.invoice_date)}</div>
         </div>
@@ -822,12 +824,12 @@ function openBillPreview(billId){
       <div class="bdoc-row2">
         <div>
           <div class="bdoc-lbl">Bill To</div>
-          <div class="bdoc-val">${b.customer_name||'Customer'}</div>
-          <div class="bdoc-sub">${b.customer_wa?'📱 '+b.customer_wa+'<br>':''}${b.customer_gstin?'🏛️ GSTIN: '+b.customer_gstin:''}</div>
+          <div class="bdoc-val">${escHtml(b.customer_name||'Customer')}</div>
+          <div class="bdoc-sub">${b.customer_wa?'📱 '+escHtml(b.customer_wa)+'<br>':''}${b.customer_gstin?'🏛️ GSTIN: '+escHtml(b.customer_gstin):''}</div>
         </div>
         <div style="text-align:right">
           <div class="bdoc-lbl">Payment</div>
-          <div class="bdoc-val">💳 ${b.payment_mode||'Cash'}</div>
+          <div class="bdoc-val">💳 ${escHtml(b.payment_mode||'Cash')}</div>
           <div class="bdoc-sub" style="text-align:right;color:${SbpCache.effectiveStatus(b)==='Paid'?'#10B981':'#EF4444'};font-weight:700">${SbpCache.effectiveStatus(b)==='Paid'?'✅ PAID':b.balance_due>0?'Due: '+fINR(b.balance_due):''}</div>
         </div>
       </div>
@@ -848,7 +850,7 @@ function openBillPreview(billId){
         <div class="bdoc-tot-line grand"><span>Grand Total</span><span>${fINR(b.grand_total)}</span></div>
         ${(()=>{const p=parseFloat(b.paid_amount||0);const bal=parseFloat(b.balance_due||0);if(!(p>0))return '';let out=`<div class="bdoc-tot-line" style="color:var(--acc3)"><span>Paid</span><span>${fINR(p)}</span></div>`;if(bal>0)out+=`<div class="bdoc-tot-line" style="color:var(--acc2);font-weight:700"><span>Balance Due</span><span>${fINR(bal)}</span></div>`;else if(bal<0)out+=`<div class="bdoc-tot-line" style="color:#F59E0B;font-weight:700"><span>Excess Paid / Refund Due</span><span>${fINR(Math.abs(bal))}</span></div>`;return out;})()}
       </div>
-      ${s.upi?`<div class="bdoc-upi"><div style="font-size:36px">📲</div><div><div style="font-size:12px;font-weight:700;color:#065F46">Pay via UPI — Zero Charges</div><div class="bdoc-upi-id">${s.upi}</div></div></div>`:''}
+      ${s.upi?`<div class="bdoc-upi"><div style="font-size:36px">📲</div><div><div style="font-size:12px;font-weight:700;color:#065F46">Pay via UPI — Zero Charges</div><div class="bdoc-upi-id">${escHtml(s.upi)}</div></div></div>`:''}
       <div class="bdoc-footer"><div class="bdoc-thanks">Thank you for your business! 🙏</div>${isFree()?'<div class="bdoc-brand">Powered by ShopBill Pro</div>':''}</div>
     </div>
   </div>`;
@@ -894,7 +896,7 @@ function printBillPreview(size){
   
   const bodyW=size==='58mm'?'58mm':size==='80mm'?'80mm':'auto';
   
-  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${b.invoice_no}</title>
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escHtml(b.invoice_no)}</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
       :root{--font-h:'Outfit',sans-serif;--acc:#F5A623;--acc2:#EF4444;--acc3:#10B981;--text:#111;--t2:#6B6880}
@@ -994,8 +996,8 @@ function openSettleModal(billId){
   _curSettleBill=b;_settlePayMethod='Cash';_settleType='full';
 
   document.getElementById('settle-bill-info').innerHTML=`
-    <div style="font-family:var(--font-h);font-size:14px;font-weight:800">${b.customer_name||'Customer'}</div>
-    <div style="font-size:11px;color:var(--t2);margin-top:2px">${b.invoice_no} · ${fDate(b.invoice_date)}</div>`;
+    <div style="font-family:var(--font-h);font-size:14px;font-weight:800">${escHtml(b.customer_name||'Customer')}</div>
+    <div style="font-size:11px;color:var(--t2);margin-top:2px">${escHtml(b.invoice_no)} · ${fDate(b.invoice_date)}</div>`;
   document.getElementById('settle-stats').innerHTML=`
     <div class="ssb-card"><div class="ssb-val">${fINR(b.grand_total)}</div><div class="ssb-lbl">Bill Total</div></div>
     <div class="ssb-card"><div class="ssb-val" style="color:var(--acc3)">${fINR(b.paid_amount||0)}</div><div class="ssb-lbl">Paid</div></div>
@@ -1126,27 +1128,27 @@ function renderBillActions(b){
 
   // ── Edit Bill — only for Pending (reopened) bills ──
   if(isPending){
-    html+=`<button onclick="editBill('${b.id}')" style="${btnStyle};background:rgba(6,182,212,.1);border-color:rgba(6,182,212,.3);color:#06B6D4">✏️ Edit Bill</button>`;
-    html+=`<button onclick="voidBill('${b.id}')" style="${btnStyle};background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.25);color:var(--acc2)">🚫 Void Bill</button>`;
-    html+=`<button onclick="deleteBill('${b.id}')" style="${btnStyle};background:rgba(239,68,68,.06);border-color:rgba(239,68,68,.2);color:#ff6b6b">🗑️ Delete</button>`;
+    html+=`<button onclick="editBill('${SbpEscape.js(b.id)}')" style="${btnStyle};background:rgba(6,182,212,.1);border-color:rgba(6,182,212,.3);color:#06B6D4">✏️ Edit Bill</button>`;
+    html+=`<button onclick="voidBill('${SbpEscape.js(b.id)}')" style="${btnStyle};background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.25);color:var(--acc2)">🚫 Void Bill</button>`;
+    html+=`<button onclick="deleteBill('${SbpEscape.js(b.id)}')" style="${btnStyle};background:rgba(239,68,68,.06);border-color:rgba(239,68,68,.2);color:#ff6b6b">🗑️ Delete</button>`;
   } else if(isPaid){
-    html+=`<button onclick="reopenBill('${b.id}')" style="${btnStyle};background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.25);color:var(--acc)">🔓 Reopen</button>`;
-    html+=`<button onclick="voidBill('${b.id}')" style="${btnStyle};background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.25);color:var(--acc2)">🚫 Void Bill</button>`;
+    html+=`<button onclick="reopenBill('${SbpEscape.js(b.id)}')" style="${btnStyle};background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.25);color:var(--acc)">🔓 Reopen</button>`;
+    html+=`<button onclick="voidBill('${SbpEscape.js(b.id)}')" style="${btnStyle};background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.25);color:var(--acc2)">🚫 Void Bill</button>`;
   } else if(isVoided){
-    html+=`<button onclick="reopenBill('${b.id}')" style="${btnStyle};background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.25);color:var(--acc)">🔓 Reopen</button>`;
-    html+=`<button onclick="deleteBill('${b.id}')" style="${btnStyle};background:rgba(239,68,68,.06);border-color:rgba(239,68,68,.2);color:#ff6b6b">🗑️ Delete</button>`;
+    html+=`<button onclick="reopenBill('${SbpEscape.js(b.id)}')" style="${btnStyle};background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.25);color:var(--acc)">🔓 Reopen</button>`;
+    html+=`<button onclick="deleteBill('${SbpEscape.js(b.id)}')" style="${btnStyle};background:rgba(239,68,68,.06);border-color:rgba(239,68,68,.2);color:#ff6b6b">🗑️ Delete</button>`;
   } else {
     // Credit / Partial
     if(isCredit){
-      html+=`<button onclick="reopenBill('${b.id}')" style="${btnStyle};background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.25);color:var(--acc)">🔓 Reopen & Reverse</button>`;
+      html+=`<button onclick="reopenBill('${SbpEscape.js(b.id)}')" style="${btnStyle};background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.25);color:var(--acc)">🔓 Reopen & Reverse</button>`;
     } else {
-      html+=`<button onclick="reopenBill('${b.id}')" style="${btnStyle};background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.25);color:var(--acc)">🔓 Reopen</button>`;
+      html+=`<button onclick="reopenBill('${SbpEscape.js(b.id)}')" style="${btnStyle};background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.25);color:var(--acc)">🔓 Reopen</button>`;
     }
-    html+=`<button onclick="voidBill('${b.id}')" style="${btnStyle};background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.25);color:var(--acc2)">🚫 Void Bill</button>`;
+    html+=`<button onclick="voidBill('${SbpEscape.js(b.id)}')" style="${btnStyle};background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.25);color:var(--acc2)">🚫 Void Bill</button>`;
   }
 
   const hasAudit = b.audit_log && Array.isArray(b.audit_log) && b.audit_log.length > 0;
-  html+=`<button onclick="showBillAuditTrail('${b.id}')" style="${btnStyle};background:${hasAudit?'rgba(139,92,246,.1)':'rgba(138,138,168,.06)'};border-color:${hasAudit?'rgba(139,92,246,.3)':'rgba(138,138,168,.2)'};color:${hasAudit?'#8B5CF6':'var(--t2)'}">📋 Audit${hasAudit?` (${b.audit_log.length})`:''}</button>`;
+  html+=`<button onclick="showBillAuditTrail('${SbpEscape.js(b.id)}')" style="${btnStyle};background:${hasAudit?'rgba(139,92,246,.1)':'rgba(138,138,168,.06)'};border-color:${hasAudit?'rgba(139,92,246,.3)':'rgba(138,138,168,.2)'};color:${hasAudit?'#8B5CF6':'var(--t2)'}">📋 Audit${hasAudit?` (${b.audit_log.length})`:''}</button>`;
   el.innerHTML=html;
 }
 
@@ -1231,11 +1233,11 @@ function showBillAuditTrail(billId){
     return `<div style="padding:10px 0;border-bottom:1px solid var(--bord,#2A2A3A);display:flex;gap:10px;align-items:flex-start">
       <div style="width:8px;height:8px;border-radius:50%;background:${col};margin-top:5px;flex-shrink:0"></div>
       <div style="flex:1;min-width:0">
-        <div style="font-size:12px;font-weight:700;color:${col}">${actionLabel}</div>
-        ${e.note?`<div style="font-size:11px;color:var(--t2,#8A8AA8);margin-top:2px">${e.note}</div>`:''}
-        ${e.before||e.after?`<div style="font-size:10px;color:var(--t3,#4A4A60);margin-top:2px">${e.before?'Before: '+JSON.stringify(e.before):''} ${e.after?'→ After: '+JSON.stringify(e.after):''}</div>`:''}
+        <div style="font-size:12px;font-weight:700;color:${col}">${escHtml(actionLabel)}</div>
+        ${e.note?`<div style="font-size:11px;color:var(--t2,#8A8AA8);margin-top:2px">${escHtml(e.note)}</div>`:''}
+        ${e.before||e.after?`<div style="font-size:10px;color:var(--t3,#4A4A60);margin-top:2px">${e.before?'Before: '+escHtml(JSON.stringify(e.before)):''} ${e.after?'→ After: '+escHtml(JSON.stringify(e.after)):''}</div>`:''}
       </div>
-      <div style="font-size:10px;color:var(--t3,#4A4A60);flex-shrink:0;text-align:right">${dtStr}<br><span style="font-size:9px">${e.user||'Admin'}</span></div>
+      <div style="font-size:10px;color:var(--t3,#4A4A60);flex-shrink:0;text-align:right">${dtStr}<br><span style="font-size:9px">${escHtml(e.user||'Admin')}</span></div>
     </div>`;
   }).join(''):`<div style="text-align:center;padding:30px 20px;color:var(--t2,#8A8AA8);font-size:13px">📋 No audit entries yet for this bill</div>`;
 
@@ -1245,7 +1247,7 @@ function showBillAuditTrail(billId){
         <div style="font-family:var(--font-h,'Outfit'),sans-serif;font-size:16px;font-weight:800;color:var(--text,#F0EFF8)">📋 Audit Trail</div>
         <div onclick="document.getElementById('audit-trail-modal').style.display='none'" style="width:32px;height:32px;border-radius:10px;background:var(--surf2,#1C1C28);border:1px solid var(--bord,#2A2A3A);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;color:var(--text,#F0EFF8)">✕</div>
       </div>
-      <div style="font-size:11px;color:var(--t2,#8A8AA8);margin-bottom:14px;flex-shrink:0">${b.invoice_no} · ${b.customer_name}</div>
+      <div style="font-size:11px;color:var(--t2,#8A8AA8);margin-bottom:14px;flex-shrink:0">${escHtml(b.invoice_no)} · ${escHtml(b.customer_name)}</div>
       <div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch">${rows}</div>
     </div>`;
   modal.style.display='flex';

@@ -19,6 +19,8 @@ function isPro(){const p=_sbpPlanInfo().plan;return p==='pro'||p==='business';}
 function isBiz(){return _sbpPlanInfo().plan==='business';}
 </script>
 <script src="lang.js"></script>
+<script src="lib/sbp-escape.js?v=phase0-20261228"></script>
+<script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <script src="lib/sidebar-engine.js"></script>
 <script src="conversion.js"></script>
 <script>
@@ -430,7 +432,7 @@ let _filter  = 'all';
 let _view    = localStorage.getItem('sbp_menu_view') || 'grid';
 
 function $(id){ return document.getElementById(id); }
-function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function esc(s){ return escHtml(s); } /* Phase 0: shared escaper from lib/sbp-escape.js */
 function fINR(n){ return n>0?'₹'+parseFloat(n).toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:2}):'₹0'; }
 function toast(msg,type='i'){const h=$('toast-host');const e=document.createElement('div');e.className='toast '+type;e.textContent=msg;h.appendChild(e);setTimeout(()=>{e.style.opacity='0';setTimeout(()=>e.remove(),200)},2500);}
 function openModal(id){ if(id)$(id).classList.add('open'); }
@@ -467,7 +469,7 @@ function renderFilters(){
 
   // Update cat datalist
   const dl = $('cat-list');
-  dl.innerHTML = cats.map(c=>`<option value="${esc(c)}">`).join('');
+  dl.innerHTML = cats.map(c=>`<option value="${SbpEscape.attr(c)}">`).join('');
 }
 
 function setFilter(cat, el){
@@ -518,9 +520,9 @@ function renderGrid(items, el){
       </div>
       ${citems.map(item=>{
         const avail = item.is_available !== false;
-        const imgHtml = item.image_url ? `<img src="${esc(item.image_url)}" alt="" loading="lazy" onerror="this.style.display='none'">` : '';
+        const imgHtml = item.image_url ? `<img src="${SbpEscape.attr(item.image_url)}" alt="" loading="lazy" onerror="this.style.display='none'">` : '';
         const emoji = emojiForCat(item.category);
-        return `<div class="menu-card ${avail?'':'unavailable'}" onclick="openEditModal('${item.id}')">
+        return `<div class="menu-card ${avail?'':'unavailable'}" onclick="openEditModal('${SbpEscape.js(item.id)}')">
           <div class="mc-img">${imgHtml || emoji}<div class="mc-avail-dot ${avail?'on':'off'}"></div></div>
           <div class="mc-body">
             <div class="mc-cat">${esc(item.category||'')}</div>
@@ -548,7 +550,7 @@ function renderList(items, el){
       <div class="menu-list-view">
         ${citems.map(item=>{
           const avail = item.is_available !== false;
-          return `<div class="ml-row ${avail?'':'unavailable'}" onclick="openEditModal('${item.id}')">
+          return `<div class="ml-row ${avail?'':'unavailable'}" onclick="openEditModal('${SbpEscape.js(item.id)}')">
             <div class="ml-info">
               <div class="ml-name">${esc(item.name)}</div>
               ${item.description?`<div class="ml-cat">${esc(item.description.substring(0,60))}</div>`:''}
