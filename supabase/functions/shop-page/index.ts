@@ -33,8 +33,17 @@
 //   SUPABASE_ANON_KEY           — auto-set by Supabase
 //
 // THIS FILE IS SAFE TO SERVE WITH NO AUTH HEADER — it queries via anon.
+//
+// SEO HONESTY: the SSR meta/JSON-LD/sitemap/robots work here makes shop
+// pages indexable and understandable to crawlers. It does NOT guarantee
+// indexing or ranking — search engines decide that. See _shared/shop-seo.ts.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  ROBOTS_META, OG_LOCALE, extractSeoFields, buildShopTitle,
+  buildShopDescription, buildLocalBusinessJsonLd, buildBreadcrumbJsonLd,
+  safeJsonLdStringify, locationLabel,
+} from "../_shared/shop-seo.ts";
 
 const SUPABASE_URL      = Deno.env.get("SUPABASE_URL")      ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -139,60 +148,28 @@ function schemaTypeForShopType(shopType: string | null): string {
   return "LocalBusiness";
 }
 
-// ── Build JSON-LD ────────────────────────────────────────────────────
-function buildJsonLd(opts: {
-  shopName:     string;
-  shopType:     string | null;
-  description:  string;
-  url:          string;
-  phone:        string;
-  whatsapp:     string;
-  email:        string;
-  addr:         string;
-  city:         string;
-  hours:        string;
-  photoUrl:     string;
-}): string {
-  const schemaType = schemaTypeForShopType(opts.shopType);
-
-  const ld: Record<string, unknown> = {
-    "@context":  "https://schema.org",
-    "@type":     schemaType,
-    "name":      opts.shopName,
-    "url":       opts.url,
-  };
-
-  if (opts.description) ld["description"] = opts.description;
-  if (opts.phone)       ld["telephone"]   = opts.phone;
-  if (opts.email)       ld["email"]       = opts.email;
-  if (opts.photoUrl)    ld["image"]       = opts.photoUrl;
-
-  if (opts.addr || opts.city) {
-    ld["address"] = {
-      "@type": "PostalAddress",
-      "streetAddress":   opts.addr || undefined,
-      "addressLocality": opts.city || undefined,
-      "addressCountry":  "IN",
-    };
-  }
-
-  // Opening hours: pass through as-is for crawlers to interpret.
-  // (We don't try to parse "Mon-Sat 10AM-9PM" into openingHoursSpecification
-  //  — too lossy across the 76 shop verticals. Free-text in description is
-  //  fine for Schema.org per their LocalBusiness docs.)
-  if (opts.hours) ld["openingHours"] = opts.hours;
-
-  // contactPoint helps for Restaurant/Hotel/Clinic — sameAs for WhatsApp
-  // would need verified business profile, skip for now.
-  if (opts.whatsapp && opts.whatsapp !== opts.phone) {
-    ld["contactPoint"] = {
-      "@type": "ContactPoint",
-      "telephone": opts.whatsapp,
-      "contactType": "customer service",
-    };
-  }
-
-  return JSON.stringify(ld);
+// ── SEO bundle for one shop (shared by crawler + human renders) ─────
+// All pure logic lives in ../_shared/shop-seo.ts (unit-tested by
+// tests/builder-seo.test.js). Fields come from shop.content via
+// extractSeoFields, which reads new builder keys (area, geo_lat/lng,
+// google_business_url, social urls, offers_text, business_subtype,
+// sector) defensively — shops without them render exactly as before,
+// just with the improved title/description fallbacks.
+function seoForShop(shop: any, url: string) {
+  const fields = extractSeoFields(shop);
+  const title = buildShopTitle(fields);
+  const description = buildShopDescription(fields);
+  const jsonLdScripts =
+    `<script type="application/ld+json">${safeJsonLdStringify(
+      buildLocalBusinessJsonLd(fields, schemaTypeForShopType(fields.shopType), url, description))}</script>\n` +
+    `<script type="application/ld+json">${safeJsonLdStringify(
+      buildBreadcrumbJsonLd(fields, url, "https://shopbillpro.in/"))}</script>`;
+  const meta = buildMetaBlock({
+    title, description, url, canonical: url,
+    photoUrl: fields.photoUrl, shopType: fields.shopType || null,
+    jsonLdScripts,
+  });
+  return { fields, title, description, meta };
 }
 
 // ── Build meta tags block (used for BOTH crawlers and humans) ───────
@@ -203,7 +180,7 @@ function buildMetaBlock(opts: {
   canonical:    string;
   photoUrl:     string;
   shopType:     string | null;
-  jsonLd:       string;
+  jsonLdScripts: string;
 }): string {
   const ogType = (() => {
     const t = String(opts.shopType || "").toLowerCase();
@@ -219,6 +196,7 @@ function buildMetaBlock(opts: {
     : "";
 
   return `<title>${escHtml(opts.title)}</title>
+<meta name="robots" content="${ROBOTS_META}">
 <meta name="description" content="${escAttr(opts.description)}">
 <link rel="canonical" href="${escAttr(opts.canonical)}">
 <meta property="og:title" content="${escAttr(opts.title)}">
@@ -226,11 +204,12 @@ function buildMetaBlock(opts: {
 <meta property="og:url" content="${escAttr(opts.url)}">
 <meta property="og:type" content="${ogType}">
 <meta property="og:site_name" content="ShopBill Pro">
+<meta property="og:locale" content="${OG_LOCALE}">
 ${img}
 <meta name="twitter:card" content="${opts.photoUrl ? "summary_large_image" : "summary"}">
 <meta name="twitter:title" content="${escAttr(opts.title)}">
 <meta name="twitter:description" content="${escAttr(opts.description)}">
-<script type="application/ld+json">${opts.jsonLd}</script>`;
+${opts.jsonLdScripts}`;
 }
 
 // ── 404 / error response ────────────────────────────────────────────
@@ -271,36 +250,18 @@ async function fetchShopBySlug(sb: any, slug: string) {
 
 // ── Render full SSR page (crawler version) ──────────────────────────
 function renderCrawlerHtml(shop: any, slug: string, url: string): string {
-  const content = shop.content || {};
-  const shopName = content.name || shop.shop_name || "Shop";
-  const tagline  = content.tagline || "";
-  const phone    = content.phone   || "";
-  const wa       = content.whatsapp || phone || "";
-  const email    = content.email   || "";
-  const addr     = content.address || "";
-  const city     = content.city    || "";
-  const hours    = content.hours   || "";
-  const photoUrl = content.photo_url || "";
+  const content = (shop.content && typeof shop.content === "object") ? shop.content : {};
+  const { fields, meta } = seoForShop(shop, url);
+  const shopName = fields.name;
+  const tagline  = fields.tagline;
+  const phone    = fields.phone;
+  const wa       = fields.whatsapp;
+  const email    = fields.email;
+  const addr     = fields.address;
+  const city     = fields.city;
+  const hours    = fields.hours;
+  const photoUrl = fields.photoUrl;
   const services = Array.isArray(content.services) ? content.services : [];
-
-  const desc = tagline
-    || (city ? `${shopName} in ${city}. Contact, address, hours.` : `${shopName}. Contact, address, hours.`);
-
-  const canonicalUrl = url;
-  const title = `${shopName} · ShopBill Pro`;
-
-  const jsonLd = buildJsonLd({
-    shopName, shopType: shop.shop_type || null,
-    description: desc, url: canonicalUrl,
-    phone, whatsapp: wa, email,
-    addr, city, hours, photoUrl,
-  });
-
-  const meta = buildMetaBlock({
-    title, description: desc,
-    url: canonicalUrl, canonical: canonicalUrl,
-    photoUrl, shopType: shop.shop_type || null, jsonLd,
-  });
 
   // ── AI-mode: inline the raw ai_html (already a full HTML doc) ──
   if (shop.ai_mode === true && shop.ai_html && typeof shop.ai_html === "string"
@@ -309,18 +270,23 @@ function renderCrawlerHtml(shop: any, slug: string, url: string): string {
     // prepend if no <head> tag.
     const ai = shop.ai_html;
     if (/<head[^>]*>/i.test(ai)) {
-      return ai.replace(/<head([^>]*)>/i, `<head$1>\n${meta}\n`);
+      return ai.replace(/<head([^>]*)>/i, (_m: string, a: string) => `<head${a}>\n${meta}\n`);
     }
     if (/<html[^>]*>/i.test(ai)) {
-      return ai.replace(/<html([^>]*)>/i, `<html$1><head>${meta}</head>`);
+      return ai.replace(/<html([^>]*)>/i, (_m: string, a: string) => `<html${a}><head>${meta}</head>`);
     }
     return `<!DOCTYPE html><html lang="en"><head>${meta}</head><body>${ai}</body></html>`;
   }
 
   // ── Legacy mode: render minimal but content-rich HTML ──
-  const fullAddr = [addr, city].filter(Boolean).join(", ");
+  const fullAddr = [addr, locationLabel(fields.area, city), fields.state, fields.postalCode]
+    .filter(Boolean).join(", ");
   let body = `<header><h1>${escHtml(shopName)}</h1>`;
   if (tagline) body += `<p class="tagline">${escHtml(tagline)}</p>`;
+  if (fields.label && (fields.area || city)) {
+    body += `<p>${escHtml(fields.label)} in ${escHtml(locationLabel(fields.area, city))}</p>`;
+  }
+  if (fields.offersText) body += `<p>${escHtml(fields.offersText)}</p>`;
   body += `</header><main>`;
 
   if (photoUrl) {
@@ -354,10 +320,9 @@ function renderCrawlerHtml(shop: any, slug: string, url: string): string {
 
   body += `<footer><p>Powered by <a href="https://shopbillpro.in/">ShopBill Pro</a></p></footer></main>`;
 
-  return `<!DOCTYPE html><html lang="en"><head>
+  return `<!DOCTYPE html><html lang="en-IN"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="robots" content="index, follow">
 ${meta}
 <style>body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:720px;margin:0 auto;padding:24px;color:#0F0E18;line-height:1.55}h1{font-size:32px;margin:0 0 4px}h2{font-size:20px;margin:24px 0 8px;color:#5E5A7A}.tagline{color:#5E5A7A;font-size:16px;margin:0 0 16px}ul{padding-left:20px}li{margin-bottom:6px}footer{margin-top:32px;padding-top:16px;border-top:1px solid #E5E5EE;color:#5E5A7A;font-size:13px}a{color:#FF6B35}</style>
 </head><body>${body}</body></html>`;
@@ -407,27 +372,7 @@ async function renderHumanShell(
   url: string,
   reqOrigin: string,
 ): Promise<string> {
-  const content = shop.content || {};
-  const shopName = content.name || shop.shop_name || "Shop";
-  const tagline  = content.tagline || "";
-  const photoUrl = content.photo_url || "";
-  const city     = content.city || "";
-  const desc = tagline
-    || (city ? `${shopName} in ${city}. Contact, address, hours.` : `${shopName}. Contact, address, hours.`);
-
-  const jsonLd = buildJsonLd({
-    shopName, shopType: shop.shop_type || null,
-    description: desc, url, phone: content.phone || "",
-    whatsapp: content.whatsapp || content.phone || "",
-    email: content.email || "",
-    addr: content.address || "", city: content.city || "",
-    hours: content.hours || "", photoUrl,
-  });
-  const meta = buildMetaBlock({
-    title: `${shopName} · ShopBill Pro`,
-    description: desc, url, canonical: url,
-    photoUrl, shopType: shop.shop_type || null, jsonLd,
-  });
+  const { meta } = seoForShop(shop, url);
 
   const shell = await getShell(reqOrigin);
   if (!shell) {
@@ -442,15 +387,16 @@ async function renderHumanShell(
   //
   // Pattern: find the block from <title>...</title> through the OG type meta,
   // replace with our full meta block. Robust to whitespace changes.
-  const replaced = shell.replace(
+  const shellNoRobots = shell.replace(/<meta\s+name=["']robots["'][^>]*>\s*/i, "");
+  const replaced = shellNoRobots.replace(
     /<title>[\s\S]*?<\/title>[\s\S]*?<meta property="og:type"[^>]*>/i,
-    meta
+    () => meta
   );
 
-  if (replaced === shell) {
+  if (replaced === shellNoRobots) {
     // Replacement didn't fire (s.html changed structure). Inject after <head>.
     console.warn("[shop-page] meta replacement pattern missed, injecting after <head>");
-    return shell.replace(/<head([^>]*)>/i, `<head$1>\n${meta}\n`);
+    return shellNoRobots.replace(/<head([^>]*)>/i, (_m: string, a: string) => `<head${a}>\n${meta}\n`);
   }
 
   return replaced;

@@ -28,6 +28,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180x180.png?v=2">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/lib/sector-themes.js"></script>
 
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -237,6 +238,14 @@ body{background:var(--bg);color:var(--text);min-height:100dvh;overflow-x:hidden}
 .psp-success-title{font-family:var(--font-h);font-size:22px;font-weight:800;margin-bottom:8px}
 .psp-success-msg{color:var(--t2);font-size:13.5px;line-height:1.6;margin-bottom:18px}
 .psp-success-id{font-family:monospace;font-size:11px;color:var(--t2);background:var(--surf);padding:6px 10px;border-radius:6px;border:1px dashed var(--bord);display:inline-block}
+
+/* Breadcrumb */
+.psp-breadcrumb{margin-bottom:12px;font-size:12px;color:var(--t2)}
+.psp-breadcrumb ol{list-style:none;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.psp-breadcrumb li+li::before{content:'\203A';margin-right:6px;color:var(--t2)}
+.psp-breadcrumb a{color:var(--t2);text-decoration:none}
+.psp-breadcrumb a:hover{color:var(--acc)}
+.psp-breadcrumb [aria-current]{color:var(--text);font-weight:600}
 
 /* Footer */
 .psp-foot{margin-top:20px;text-align:center;padding:18px 16px;background:var(--surf);border:1px solid var(--bord);border-radius:16px}
@@ -471,6 +480,7 @@ function renderShop(data) {
       '},true);' +
       '<\/script>' +
       '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"><\/script>' +
+      '<script src="' + origin + '/lib/sector-themes.js"><\/script>' +
       '<script src="' + origin + '/lib/live-site.js"><\/script>';
 
     // Inject the runtime block INTO <head> as early as possible. This works
@@ -522,6 +532,15 @@ function renderShop(data) {
   const photoUrl = c.photo_url || '';
   const services = Array.isArray(c.services) ? c.services : [];
   const showPoweredBy = c.show_powered_by !== false;
+
+  // Sector premium theme (optional, guarded): accent palette + data-sector
+  // from shop_type/business_type. No-op if lib/sector-themes.js is absent.
+  try {
+    if (window.SBPSectorThemes) {
+      window.SBPSectorThemes.applySectorTheme(document,
+        window.SBPSectorThemes.themeForSector(data));
+    }
+  } catch (e) { /* theme is cosmetic; never break rendering */ }
 
   // SEO meta tags
   document.title = `${shopName} · ShopBill Pro`;
@@ -595,27 +614,35 @@ function renderShop(data) {
 
   // Footer (Powered by)
   const footerHtml = showPoweredBy ? `
-    <div class="psp-foot">
+    <footer class="psp-foot">
       <div class="psp-foot-line">⚡ Powered by ShopBill Pro</div>
       <a href="https://app.shopbillpro.in/signup.html" class="psp-foot-cta" target="_blank" rel="noopener">
         Get your free shop page →
       </a>
       <div class="psp-foot-sub">Free GST billing · WhatsApp bills · Multi-staff · Reports</div>
-    </div>` : '';
+    </footer>` : '';
 
   document.getElementById('psp-root').innerHTML = `
-    <div class="psp-hero">
+    <nav class="psp-breadcrumb" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="/">Home</a></li>
+        <li aria-current="page">${escHtml(shopName)}</li>
+      </ol>
+    </nav>
+    <header class="psp-hero">
       <div class="psp-photo">${photoHtml}</div>
       <h1 class="psp-name">${escHtml(shopName)}</h1>
       ${tagline ? `<p class="psp-tagline">${escHtml(tagline)}</p>` : ''}
       <div class="psp-badge">✓ Verified on ShopBill Pro</div>
-    </div>
+    </header>
+    <main>
     ${actionsHtml}
     <div id="psp-book-cta-slot"></div>
     ${aboutCard}
     ${servicesCard}
     ${galleryCard}
     ${infoCard}
+    </main>
     ${footerHtml}
   `;
 

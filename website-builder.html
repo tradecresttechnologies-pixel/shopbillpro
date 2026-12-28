@@ -757,10 +757,28 @@ body{
               <option value="healthcare">Healthcare / स्वास्थ्य</option>
               <option value="services">Services / सेवाएँ</option>
               <option value="education">Education / शिक्षा</option>
+              <option value="wholesale">Wholesale &amp; Distribution</option>
               <option value="online_brand">Online Brand / ऑनलाइन</option>
             </select>
             <div class="helper">
               <span class="lang-en">Used by AI to choose layout style. To change your actual shop type, use Settings → Change Business Type.</span>
+            </div>
+          </div>
+
+          <div class="form-row two">
+            <div>
+              <label class="lbl" for="business-sector">Business Sector</label>
+              <select class="sel" id="business-sector">
+                <option value="">— Select Sector —</option>
+              </select>
+              <div class="helper">Choose the sector that best describes your business.</div>
+            </div>
+            <div>
+              <label class="lbl" for="business-subtype">Specific Business Type</label>
+              <select class="sel" id="business-subtype">
+                <option value="">— Select Sector First —</option>
+              </select>
+              <div class="helper">Used to select the right website sections and search category.</div>
             </div>
           </div>
 
@@ -1029,6 +1047,12 @@ body{
             <textarea class="ta" id="c-address" rows="2" placeholder="Full street address"></textarea>
           </div>
 
+          <div class="form-row">
+            <label class="lbl" for="c-area">Area / Locality</label>
+            <input type="text" class="inp" id="c-area" maxlength="100" placeholder="e.g. Civil Lines">
+            <div class="helper">Helps customers searching in your area find your business.</div>
+          </div>
+
           <div class="form-row two">
             <div>
               <label class="lbl"><span class="lang-en">City</span><span class="lang-hi">शहर</span></label>
@@ -1061,6 +1085,46 @@ body{
             <input type="text" class="inp" id="c-hours" placeholder="e.g. Mon–Sat 9 AM–9 PM · Sun closed">
             <div class="helper"><span class="lang-en">Free-form text · shown in info card</span></div>
           </div>
+
+          <div class="form-row">
+            <label class="lbl" for="google-business-url">Google Maps / Google Business Profile Link</label>
+            <input type="url" class="inp" id="google-business-url" maxlength="500" placeholder="https://maps.app.goo.gl/..." autocomplete="off" spellcheck="false">
+            <div class="helper">Paste the share link from your Google Business Profile or Google Maps listing.</div>
+          </div>
+
+          <div class="form-row two">
+            <div>
+              <label class="lbl" for="instagram-url">Instagram Link</label>
+              <input type="url" class="inp" id="instagram-url" maxlength="500" placeholder="https://instagram.com/yourbusiness" autocomplete="off" spellcheck="false">
+            </div>
+            <div>
+              <label class="lbl" for="facebook-url">Facebook Link</label>
+              <input type="url" class="inp" id="facebook-url" maxlength="500" placeholder="https://facebook.com/yourbusiness" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="lbl" for="youtube-url">YouTube Link</label>
+            <input type="url" class="inp" id="youtube-url" maxlength="500" placeholder="https://youtube.com/@yourbusiness" autocomplete="off" spellcheck="false">
+          </div>
+
+          <div class="form-row">
+            <label class="lbl" for="current-offer">Current Offer</label>
+            <input type="text" class="inp" id="current-offer" maxlength="200" placeholder="e.g. Flat 20% off on first order">
+            <div class="helper">Optional. Shown as an offer banner on your website.</div>
+          </div>
+
+          <div class="form-row two">
+            <div>
+              <label class="lbl" for="geo-lat">Latitude (Optional)</label>
+              <input type="text" class="inp" id="geo-lat" inputmode="decimal" placeholder="e.g. 26.7606" autocomplete="off" spellcheck="false">
+            </div>
+            <div>
+              <label class="lbl" for="geo-lng">Longitude (Optional)</label>
+              <input type="text" class="inp" id="geo-lng" inputmode="decimal" placeholder="e.g. 83.3732" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+          <div class="helper" style="margin:-8px 0 14px">Optional. In Google Maps, right-click your exact location to copy its latitude and longitude. Leave both blank if you are not sure.</div>
 
           <div class="form-row">
             <label class="lbl"><span class="lang-en">UPI ID</span></label>
@@ -1217,6 +1281,7 @@ body{
 <script src="lib/services.js"></script>
 <script src="lib/shop-images.js"></script>
 <script src="lib/website-builder-fields.js"></script>
+<script src="lib/sector-taxonomy.js"></script>
 
 <script>
 const SB_URL = 'https://jfqeirfrkjdkqqixivru.supabase.co';
@@ -2016,8 +2081,159 @@ async function saveGalleryToDb(){
   } catch(e){ console.error(e); }
 }
 
+// ── Sector taxonomy (Part 1) ─────────────────────────────────────
+// Sector -> specific business type selects, kept in sync with the legacy
+// business-type macro so save / publish / AI flows are unchanged.
+function taxonomyApi(){ return window.SBPSectorTaxonomy || null; }
+
+function populateSectorOptions(selectedSector){
+  const sel = $('business-sector');
+  const tax = taxonomyApi();
+  if (!sel || !tax) return;
+  sel.innerHTML = '<option value="">— Select Sector —</option>' + tax.SECTORS.map(s =>
+    '<option value="' + escHtml(s.key) + '">' + escHtml(s.label) + '</option>').join('');
+  if (selectedSector) sel.value = selectedSector;
+}
+
+function populateSubtypeOptions(sectorKey, selectedSubtype){
+  const sel = $('business-subtype');
+  const tax = taxonomyApi();
+  if (!sel || !tax) return;
+  const subtypes = sectorKey ? tax.subtypesFor(sectorKey) : [];
+  sel.innerHTML = '<option value="">' +
+    (sectorKey ? '— Select Business Type —' : '— Select Sector First —') + '</option>' +
+    subtypes.map(s => '<option value="' + escHtml(s.slug) + '">' + escHtml(s.label) + '</option>').join('');
+  if (selectedSubtype && subtypes.some(s => s.slug === selectedSubtype)) {
+    sel.value = selectedSubtype;
+  }
+}
+
+/* Apply a sector/subtype pair to the form and sync the legacy macro. */
+function applySectorSelection(sectorKey, subtypeSlug){
+  const tax = taxonomyApi();
+  if (!tax) return;
+  populateSectorOptions(sectorKey || '');
+  populateSubtypeOptions(sectorKey || '', subtypeSlug || '');
+  const sector = tax.SECTORS.find(s => s.key === sectorKey);
+  if (sector && $('business-type').value !== sector.macro) {
+    $('business-type').value = sector.macro;
+  }
+}
+
+function onSectorChange(){
+  const tax = taxonomyApi();
+  if (!tax) return;
+  const sectorKey = $('business-sector').value;
+  const currentSubtype = $('business-subtype').value;
+  const keepSubtype = currentSubtype && tax.sectorForSubtype(currentSubtype) === sectorKey
+    ? currentSubtype : '';
+  applySectorSelection(sectorKey, keepSubtype);
+  renderQuickAddTemplates();
+  updateCompletion();
+}
+
+function onSubtypeChange(){
+  const tax = taxonomyApi();
+  if (!tax) return;
+  const subtype = $('business-subtype').value;
+  const sectorKey = subtype ? tax.sectorForSubtype(subtype) : $('business-sector').value;
+  if (sectorKey && sectorKey !== $('business-sector').value) {
+    applySectorSelection(sectorKey, subtype);
+  }
+  updateCompletion();
+}
+
+/* Legacy business-type select changed by hand: mirror it into the sector
+ * select, keeping the subtype only if it still belongs to that sector. */
+function onBusinessTypeChange(){
+  const tax = taxonomyApi();
+  if (tax) {
+    const sectorKey = tax.sectorForMacro($('business-type').value);
+    if (sectorKey && sectorKey !== $('business-sector').value) {
+      const currentSubtype = $('business-subtype').value;
+      const keepSubtype = currentSubtype && tax.sectorForSubtype(currentSubtype) === sectorKey
+        ? currentSubtype : '';
+      applySectorSelection(sectorKey, keepSubtype);
+    }
+  }
+  renderQuickAddTemplates();
+}
+
+/* Initial sector/subtype from the shop's stored shop_type, which may be a
+ * specific slug (kirana), a sidebar macro (beauty) or a builder macro. */
+function initSectorFromShopType(shopType){
+  const tax = taxonomyApi();
+  populateSectorOptions('');
+  populateSubtypeOptions('', '');
+  if (!tax || !shopType) return;
+  const subtypeSector = tax.sectorForSubtype(shopType);
+  if (subtypeSector) { applySectorSelection(subtypeSector, shopType); return; }
+  const macroSector = tax.sectorForMacro(shopType);
+  if (macroSector) applySectorSelection(macroSector, '');
+}
+
+function builderFieldValue(id){
+  const el = $(id);
+  return el ? el.value.trim() : '';
+}
+
+function collectBuilderValidationData(){
+  return {
+    phone: builderFieldValue('c-phone'),
+    whatsapp: builderFieldValue('c-whatsapp'),
+    pincode: builderFieldValue('c-pincode'),
+    email: builderFieldValue('c-email'),
+    google_business_url: builderFieldValue('google-business-url'),
+    instagram_url: builderFieldValue('instagram-url'),
+    facebook_url: builderFieldValue('facebook-url'),
+    youtube_url: builderFieldValue('youtube-url'),
+    geo_lat: builderFieldValue('geo-lat'),
+    geo_lng: builderFieldValue('geo-lng'),
+    sector: builderFieldValue('business-sector'),
+    business_subtype: builderFieldValue('business-subtype')
+  };
+}
+
+const BUILDER_ERROR_FIELD_IDS = {
+  phone: 'c-phone', whatsapp: 'c-whatsapp', pincode: 'c-pincode', email: 'c-email',
+  google_business_url: 'google-business-url', instagram_url: 'instagram-url',
+  facebook_url: 'facebook-url', youtube_url: 'youtube-url',
+  geo_lat: 'geo-lat', geo_lng: 'geo-lng',
+  sector: 'business-sector', business_subtype: 'business-subtype'
+};
+
+/* Blocks saving only when a filled field is invalid. Returns true when
+ * the form may be saved. */
+function validateBuilderBeforeSave(){
+  Object.values(BUILDER_ERROR_FIELD_IDS).forEach(id => {
+    const el = $(id);
+    if (el) { el.style.borderColor = ''; el.removeAttribute('aria-invalid'); }
+  });
+  const tax = taxonomyApi();
+  if (!tax) return true;
+  const errors = tax.validateBuilderForm(collectBuilderValidationData());
+  const keys = Object.keys(errors);
+  if (!keys.length) return true;
+  let firstEl = null;
+  keys.forEach(key => {
+    const el = $(BUILDER_ERROR_FIELD_IDS[key]);
+    if (el) {
+      el.style.borderColor = '#E03131';
+      el.setAttribute('aria-invalid', 'true');
+      if (!firstEl) firstEl = el;
+    }
+  });
+  toast(errors[keys[0]], 'e');
+  if (firstEl) {
+    firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    firstEl.focus({ preventScroll: true });
+  }
+  return false;
+}
+
 // ── Save All (shop info + content_json) ──────────────────────────
 async function handleSaveAll(){
+  if (!validateBuilderBeforeSave()) return false;
   loadingOn('Saving everything…');
   try {
     // 1. Update shops table (excluding shop_type — that has an FK constraint
@@ -2058,7 +2274,18 @@ async function handleSaveAll(){
       rooms:    _rooms,          // v4.8c
       stylists: _stylists,       // F4: beauty macro
       doctors:  _doctors,        // F4: healthcare macro
-      amenities: getSelectedAmenities()  // v4.8c
+      amenities: getSelectedAmenities(),  // v4.8c
+      // Sector taxonomy + local/social details (additive JSON keys)
+      sector:              builderFieldValue('business-sector'),
+      business_subtype:    builderFieldValue('business-subtype'),
+      area:                builderFieldValue('c-area'),
+      geo_lat:             builderFieldValue('geo-lat') === '' ? null : Number(builderFieldValue('geo-lat')),
+      geo_lng:             builderFieldValue('geo-lng') === '' ? null : Number(builderFieldValue('geo-lng')),
+      google_business_url: builderFieldValue('google-business-url'),
+      instagram_url:       builderFieldValue('instagram-url'),
+      facebook_url:        builderFieldValue('facebook-url'),
+      youtube_url:         builderFieldValue('youtube-url'),
+      offers_text:         builderFieldValue('current-offer')
     };
     const { data: cdata, error: cerr } = await _sb.rpc('sbp_update_website_content', {
       p_shop_id: _shopId,
@@ -2076,7 +2303,10 @@ async function handleSaveAll(){
       color_accent_hex:  _design.color_accent_hex,
       headline:          $('headline').value.trim(),
       description:       $('description').value.trim(),
-      business_type:     $('business-type').value
+      business_type:     $('business-type').value,
+      sector:            builderFieldValue('business-sector'),
+      business_subtype:  builderFieldValue('business-subtype'),
+      subtype:           builderFieldValue('business-subtype')
     };
     const { data: ddata, error: derr } = await _sb.rpc('sbp_save_website_builder_draft', {
       p_payload: draftPayload
@@ -2085,8 +2315,10 @@ async function handleSaveAll(){
     if (ddata && !ddata.ok) throw new Error(ddata.error || 'draft save failed');
 
     toast('All saved ✓');
+    return true;
   } catch(e){
     toast('Save failed: ' + (e.message || e), 'e');
+    return false;
   } finally {
     loadingOff();
   }
@@ -2102,8 +2334,8 @@ async function handleGenerate(){
   if (!$('description').value.trim())errs.push('Short description required');
   if (errs.length){ toast(errs[0], 'e'); return; }
 
-  // Save everything first
-  await handleSaveAll();
+  // Save everything first (stops here if validation blocked the save)
+  if (await handleSaveAll() === false) return;
 
   // Single-page generation — one call to Edge Function generates the whole site.
   loadingOn('ShopBill Pro AI is building your website…\nTakes 15–30 seconds');
@@ -2344,6 +2576,10 @@ async function loadWebsiteState(){
         const d = _websiteState.draft;
         $('headline').value      = d.headline    || $('headline').value;
         $('description').value   = d.description || $('description').value;
+        const draftSubtype = d.business_subtype || d.subtype || '';
+        const draftSector = d.sector ||
+          (draftSubtype && taxonomyApi() ? taxonomyApi().sectorForSubtype(draftSubtype) : '');
+        if (draftSector) applySectorSelection(draftSector, draftSubtype);
         if (d.design_style){
           document.querySelectorAll('#design-chips .chip').forEach(c =>
             c.classList.toggle('on', c.dataset.style === d.design_style)
@@ -2375,6 +2611,20 @@ async function loadContentJson(){
     $('tagline').value = c.tagline || '';
     $('about').value   = c.about   || '';
     $('c-hours').value = c.hours   || '';
+    // Sector taxonomy + local/social details (absent on older sites)
+    if (c.sector || c.business_subtype) {
+      const contentSector = c.sector ||
+        (taxonomyApi() ? taxonomyApi().sectorForSubtype(c.business_subtype) : '');
+      if (contentSector) applySectorSelection(contentSector, c.business_subtype || '');
+    }
+    if (c.area != null)                $('c-area').value = c.area;
+    if (c.geo_lat != null)             $('geo-lat').value = c.geo_lat;
+    if (c.geo_lng != null)             $('geo-lng').value = c.geo_lng;
+    if (c.google_business_url != null) $('google-business-url').value = c.google_business_url;
+    if (c.instagram_url != null)       $('instagram-url').value = c.instagram_url;
+    if (c.facebook_url != null)        $('facebook-url').value = c.facebook_url;
+    if (c.youtube_url != null)         $('youtube-url').value = c.youtube_url;
+    if (c.offers_text != null)         $('current-offer').value = c.offers_text;
     // Fallback fill: if the shops table didn't have these (older shops),
     // pull from content_json so the form isn't blank. The shops-table
     // prefill in init() runs first; only fill here if still empty.
@@ -2451,6 +2701,7 @@ async function init(){
   // Pre-fill shop info
   $('shop-name').value  = _shop.name    || '';
   $('business-type').value = _shop.shop_type || '';
+  initSectorFromShopType(_shop.shop_type || '');
 
   // F1 (DESIGN_04): Hide/relabel sections per vertical.
   // For food shops, this hides 'Rooms' and replaces hotel amenities
@@ -2491,7 +2742,9 @@ async function init(){
   });
   $('description').addEventListener('input', e => $('desc-count').textContent = e.target.value.length);
   $('about').addEventListener('input', e => $('about-count').textContent = e.target.value.length);
-  $('business-type').addEventListener('change', renderQuickAddTemplates);
+  $('business-type').addEventListener('change', onBusinessTypeChange);
+  $('business-sector').addEventListener('change', onSectorChange);
+  $('business-subtype').addEventListener('change', onSubtypeChange);
 
   // Trigger initial counts
   $('desc-count').textContent = $('description').value.length;

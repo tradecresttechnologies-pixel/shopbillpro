@@ -1,4 +1,4 @@
-﻿// supabase/functions/shop-sitemap/index.ts
+// supabase/functions/shop-sitemap/index.ts
 //
 // v8.0 — Public sitemap for shop websites.
 //
@@ -15,6 +15,9 @@
 //   Cache-Control: public, s-maxage=3600 (1 hour)
 //   Sitemaps don't need to be real-time. Crawlers re-fetch hourly.
 //
+// NOTE: a sitemap helps crawlers discover pages; it does not guarantee
+// indexing or ranking.
+//
 // REQUIRED SECRETS
 //   SUPABASE_URL, SUPABASE_ANON_KEY (auto-set)
 
@@ -23,7 +26,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const SUPABASE_URL      = Deno.env.get("SUPABASE_URL")      ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 
-const APP_ORIGIN = "https://shopbillpro.in";
+// Must match the canonical URL shop-page emits (app.shopbillpro.in/s/:slug),
+// otherwise the sitemap advertises URLs whose canonical points elsewhere.
+const APP_ORIGIN = "https://app.shopbillpro.in";
 
 function escXml(s: unknown): string {
   return String(s == null ? "" : s)
@@ -84,7 +89,7 @@ Deno.serve(async (req) => {
         `    <loc>https://${escXml(r.custom_domain)}/</loc>\n` +
         `    <lastmod>${escXml(lastmod)}</lastmod>\n` +
         `    <changefreq>weekly</changefreq>\n` +
-        `    <priority>0.7</priority>\n` +
+        `    <priority>0.8</priority>\n` +
         `  </url>`
       );
     } else {
@@ -93,7 +98,7 @@ Deno.serve(async (req) => {
         `    <loc>${APP_ORIGIN}/s/${escXml(r.slug)}</loc>\n` +
         `    <lastmod>${escXml(lastmod)}</lastmod>\n` +
         `    <changefreq>weekly</changefreq>\n` +
-        `    <priority>0.7</priority>\n` +
+        `    <priority>0.8</priority>\n` +
         `  </url>`
       );
     }
