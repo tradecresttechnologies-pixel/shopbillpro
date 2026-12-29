@@ -94,8 +94,11 @@ function renderThread(){
         await rpc('admin_support_reply',{p_token:token(),p_ticket:t.id,p_body:f.body.value.trim(),p_attachment_url:f.url.value.trim()||null});
         await rpc('admin_support_set_status',{p_token:token(),p_ticket:t.id,p_status:f.status.value,p_priority:f.priority.value});
         state.messages=await rpc('admin_support_messages',{p_token:token(),p_ticket:t.id});
+        try{var pr=await sb.functions.invoke('push-send',{body:{action:'support_reply',admin_token:token(),ticket_id:t.id}});
+          var pd=pr&&pr.data;window.__pushMsg=pd?(pd.sent>0?('Push sent to '+pd.sent+' device(s).'):('Reply saved. Push not delivered: '+(pd.error||'no subscriber device'))):'Reply saved. Push sender not reachable.';}
+        catch(pe){window.__pushMsg='Reply saved. Push sender not reachable.';}
       }
-      renderThread();refresh(true);
+      renderThread();refresh(true);if(window.__pushMsg){var e2=document.querySelector('#thread .err');if(e2){e2.style.color='#0f766e';e2.textContent=window.__pushMsg;}window.__pushMsg=null;}
     }catch(err){f.querySelector('.err').textContent=err.message||'Could not send reply.';}
   };
 }

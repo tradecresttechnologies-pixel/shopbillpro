@@ -395,7 +395,9 @@
                 <option value="all">🌍 All Users</option>
                 <option value="free">📱 Free Users Only</option>
                 <option value="pro">⭐ Pro Users Only</option>
-                <option value="active">👥 Active Users (30d)</option>
+                <option value="active">👥 Active Devices (30d)</option>
+                <option value="business">💼 Business Users Only</option>
+                <option value="admins">🛡️ Admin Devices (test)</option>
               </select>
             </div>
             <div class="form-group">
@@ -409,12 +411,20 @@
             </div>
           </div>
 
-          <button type="submit" class="btn" style="width: 100%; margin-top: 8px;">
+          <button type="submit" class="btn" id="sendBtn" style="width: 100%; margin-top: 8px;">
             Send Notification
           </button>
+          <p id="pushResult" role="status" style="margin-top:10px"></p>
         </form>
       </div>
 
+      <div class="send-notification" id="pushStatusCard">
+        <h2 style="margin-bottom:12px;font-size:18px">Push Delivery Status</h2>
+        <p id="pushStatus">Checking sender…</p>
+        <button type="button" class="btn" id="pushTestBtn">Send Test to My Admin Device</button>
+        <button type="button" class="btn" id="pushEnableBtn">Enable Push on This Device</button>
+        <p id="pushTestResult" role="status" style="margin-top:10px"></p>
+      </div>
       <!-- Recent Notifications -->
       <h2 style="margin-top: 32px; margin-bottom: 16px; font-size: 18px;">📋 Recent Notifications</h2>
       <div id="notificationsList"></div>
@@ -462,13 +472,19 @@
       const target = document.getElementById('notifTarget').value;
       const priority = document.getElementById('notifPriority').value;
 
-      await db.sendNotification(title, message, type);
-
-      alert(`✓ Notification sent to ${target} users!`);
-      document.getElementById('notificationForm').reset();
-      await loadNotifications();
-
-      auth.logAction('notification_sent', { title, type, target, priority });
+      const btn=document.getElementById('sendBtn'),res=document.getElementById('pushResult');
+      btn.disabled=true;res.textContent='Sending…';
+      try{
+        await db.sendNotification(title, message, type, target, priority);
+        const pr=await db.sb.functions.invoke('push-send',{body:{action:'send',admin_token:sessionStorage.getItem('sbp_admin_token')||'',segment:target,title:title,body:message,url:'/dashboard.html'}});
+        const pd=pr&&pr.data;
+        if(pd&&pd.sent>0)res.textContent='✓ Push delivered to '+pd.sent+' of '+pd.targeted+' device(s)'+(pd.failed?', '+pd.failed+' failed':'')+'.';
+        else res.textContent='Notification saved in panel, but push NOT delivered: '+((pd&&(pd.error||pd.note))||(pr&&pr.error&&pr.error.message)||'sender not reachable')+'. Check Push Delivery Status below.';
+        document.getElementById('notificationForm').reset();
+        await loadNotifications();loadPushStatus();
+        auth.logAction('notification_sent', { title, type, target, priority, push: pd||null });
+      }catch(err){res.textContent='✗ Send failed: '+(err.message||err);}
+      btn.disabled=false;
     });
 
     // Load notifications
@@ -535,6 +551,48 @@
         window.location.href = 'admin-login.html';
       };
     }
-  </script>
+  
+    async function invokePush(body){const r=await db.sb.functions.invoke('push-send',{body:Object.assign({admin_token:sessionStorage.getItem('sbp_admin_token')||''},body)});return r;}
+    async function loadPushStatus(){
+      const el=document.getElementById('pushStatus');if(!el)return;
+      try{
+        const st=await db.pushStatus();
+        const h=await invokePush({action:'health'});const hd=h&&h.data;
+        el.textContent='Sender: '+(hd&&hd.sender_connected?'CONNECTED (VAPID secrets set)':'NOT CONNECTED — set VAPID secrets on push-send edge function')
+          +' · VAPID public key: '+(st.vapid_public_key?'set':'NOT SET (Operations page)')
+          +' · User devices: '+(st.user_subscriptions||0)+' ('+(st.user_shops||0)+' shops)'
+          +' · Admin devices: '+(st.admin_subscriptions||0)
+          +(st.last_send?(' · Last send: '+st.last_send.sent+'/'+st.last_send.targeted+' delivered'):' · No sends yet');
+      }catch(e){el.textContent='Push status unavailable: '+(e.message||e)+' (migration 113 run?)';}
+    }
+    document.getElementById('pushTestBtn').addEventListener('click',async()=>{
+      const r=document.getElementById('pushTestResult');r.textContent='Sending test…';
+      try{const pr=await invokePush({action:'test'});const pd=pr&&pr.data;
+        r.textContent=pd&&pd.sent>0?('✓ Test push delivered to '+pd.sent+' admin device(s). Check your phone.')
+          :('✗ Test NOT delivered: '+((pd&&(pd.error||pd.note))||(pr.error&&pr.error.message)||'sender not reachable'));
+      }catch(e){r.textContent='✗ Test failed: '+(e.message||e);}
+      loadPushStatus();
+    });
+    document.getElementById('pushEnableBtn').addEventListener('click',async()=>{
+      const r=document.getElementById('pushTestResult');
+      try{
+        const st=await db.pushStatus();
+        if(!st.vapid_public_key){r.textContent='Set VAPID public key first (Operations → Push).';return;}
+        const perm=await Notification.requestPermission();
+        if(perm!=='granted'){r.textContent='Notification permission denied.';return;}
+        const reg=await navigator.serviceWorker.ready;
+        const pad='='.repeat((4-st.vapid_public_key.length%4)%4);
+        const raw=atob((st.vapid_public_key+pad).replace(/-/g,'+').replace(/_/g,'/'));
+        const key=Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
+        let sub=await reg.pushManager.getSubscription();
+        if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+        const j=sub.toJSON();
+        await db.savePushSubscription(j.endpoint,j.keys,navigator.userAgent);
+        r.textContent='✓ This device is subscribed. Now send a test.';
+      }catch(e){r.textContent='✗ Enable failed: '+(e.message||e);}
+      loadPushStatus();
+    });
+    loadPushStatus();
+</script>
 </body>
 </html>

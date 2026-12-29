@@ -27,12 +27,14 @@ try{window._sb=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,
 <div class="help-card"><h3>Billing &amp; GST</h3><p>Bill total, GST, printing or payment problems.</p></div>
 <div class="help-card"><h3>Stock &amp; Products</h3><p>Inventory, batch, expiry or barcode help.</p></div>
 <div class="help-card"><h3>Website &amp; Account</h3><p>Shop website, login, plan or staff access.</p></div>
-</div><div id="support-app"></div></main>
+</div><div id="push-banner" style="display:none;background:#fff7e6;border:1px solid #f5a623;border-radius:12px;padding:14px;margin:0 0 14px"><b>Get reply alerts on this device</b><p style="margin:6px 0">Turn on notifications so you know when our team replies, even when the app is closed.</p><button id="push-enable-btn" style="min-height:44px;padding:10px 18px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:700">Enable Notifications</button> <span id="push-banner-msg"></span></div><div id="support-app"></div></main>
   <div class="bnav"></div>
   <div class="bnav-overlay" onclick="if(window.SBPSidebar)SBPSidebar._closeDrawer()"></div>
   <div class="bnav-drawer"></div>
 </div>
 <script src="lib/support-chat.js?v=2"></script>
+<script src="lib/push-client.js"></script>
+<script>(function(){if(!window.SBPPush)return;SBPPush.status().then(function(s){if(s==="off")document.getElementById("push-banner").style.display="block";});document.getElementById("push-enable-btn").onclick=async function(){var r=await SBPPush.enable();document.getElementById("push-banner-msg").textContent=r.message;if(r.ok)setTimeout(function(){document.getElementById("push-banner").style.display="none";},2000);};})();</script>
 <script>
 if(window.SBPSidebar){SBPSidebar.render({currentPage:'support',layout:'desktop'});
 SBPSidebar.render({currentPage:'support',layout:'mobile-bottom',container:'.bnav'});

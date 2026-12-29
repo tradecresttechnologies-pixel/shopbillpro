@@ -94,17 +94,17 @@ self.addEventListener('message', (event) => {
 // no caching is introduced here.
 // ═══════════════════════════════════════════════════════════════════
 self.addEventListener('push', (event) => {
-  let data = { title: 'Payment received', body: 'Payment received' };
+  let data = { title: 'ShopBillPro', body: 'You have a new notification' };
   try { data = event.data ? event.data.json() : data; } catch (_) {}
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Payment received', {
+    self.registration.showNotification(data.title || 'ShopBillPro', {
       body: data.body || '',
       icon: '/icons/icon-192x192.png',
       badge: '/icons/icon-72x72.png',
       vibrate: [180, 80, 180],
-      tag: 'sbp-payment',
+      tag: data.tag || 'sbp-notification',
       renotify: true,
-      data: { url: '/bills' }
+      data: { url: data.url || '/bills' }
     })
   );
 });
@@ -114,7 +114,7 @@ self.addEventListener('notificationclick', (event) => {
   const url = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
-      for (const w of wins) { if ('focus' in w) return w.focus(); }
+      for (const w of wins) { if ('focus' in w) { if (w.navigate) w.navigate(url); return w.focus(); } }
       if (self.clients.openWindow) return self.clients.openWindow(url);
     })
   );

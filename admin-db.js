@@ -522,6 +522,7 @@ class AdminDB {
   listAdminUsers(){ return this._cdRpc('admin_list_admin_users'); }
   upsertAdminUser(userId,email,role,active=true){ return this._cdRpc('admin_upsert_admin_user',{p_user:userId,p_email:email,p_role:role,p_active:active}); }
   pushStatus(){ return this._cdRpc('admin_push_status'); }
+  pushLog(limit=20){ return this._cdRpc('admin_push_log',{p_limit:limit}); }
   setVapidPublic(key){ return this._cdRpc('admin_set_vapid_public',{p_key:key}); }
   savePushSubscription(endpoint,keys,ua){ return this._cdRpc('admin_save_push_subscription',{p_endpoint:endpoint,p_keys:keys,p_user_agent:ua}); }
 }

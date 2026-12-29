@@ -1099,6 +1099,10 @@ html,body{height:100%;overflow:hidden}
             <div class="mi-ic" style="background:rgba(37,99,235,.15)">🎫</div>
             <div class="mi-txt"><h4>My Support Tickets</h4><p>Track replies and ticket status</p></div>
             <span class="mi-arr">›</span></div>
+          <div class="menu-it" id="push-toggle-row">
+            <div class="mi-ic" style="background:rgba(245,166,35,.15)">🔔</div>
+            <div class="mi-txt"><h4>Notifications</h4><p id="push-status-txt">Get support replies and offers on this device</p></div>
+            <span class="mi-arr" id="push-toggle-arr">›</span></div>
         </div>
       </div>
 
@@ -2695,6 +2699,8 @@ if (document.readyState === 'loading') {
      so the sidebar engine picks up the new module set.
      ═══════════════════════════════════════════════════════════════ -->
 <script src="lib/shop-type-wizard.js"></script>
+<script src="lib/push-client.js"></script>
+<script>(function(){var row=document.getElementById("push-toggle-row");if(!row||!window.SBPPush)return;var txt=document.getElementById("push-status-txt");function show(s){txt.textContent=s==="on"?"ON — tap to turn off on this device":s==="denied"?"Blocked in browser settings":s==="supported_no"?"Not supported here — install the app first":"OFF — tap to turn on for this device";}SBPPush.status().then(show);row.onclick=async function(){var s=await SBPPush.status();txt.textContent="Please wait…";var r=s==="on"?await SBPPush.disable():await SBPPush.enable();txt.textContent=r.message||"Done";setTimeout(function(){SBPPush.status().then(show);},2500);};})();</script>
 <script>
 (function(){
   'use strict';
