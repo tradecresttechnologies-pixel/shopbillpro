@@ -1,56 +1,95 @@
-# ShopBillPro Sprint 1 Patch — Deploy README
-Date: 23 Dec 2026. Tickets: SBP-01 discount-before-GST, SBP-02 totals/status,
-SBP-03 signup trap, SBP-04 outlet cache isolation.
+# TradeCrest Website — Deploy & Manage Guide
 
-## Apply
-1. Back up your current code folder first (copy whole folder or git commit).
-2. Unzip this patch over your code folder, keeping paths. It contains only
-   changed/new files. New files: `lib/bill-calc.js`, `lib/sbp-cache.js`,
-   `tests/sprint1.test.js`, `db/migrations/106_bills_taxable_item_discount.sql`.
-3. Run tests (optional, needs Node): `node tests/sprint1.test.js`
-   Expected: `PASS 53 assertions` (count may grow if tests added later).
-4. Deploy as usual (Vercel). New lib files are loaded with
-   `?v=sprint1-20261223` cache-bust. Service worker is pass-through
-   (no caching), so no SW version bump needed; if a browser still shows
-   old behaviour, hard-refresh once (Ctrl+Shift+R).
+Plain static website (HTML/CSS/JS). No PHP, no Node, no build step, no database.
+Pages: Home, Services, Products, Pharmacy, Pricing, Company, Contact, 404.
 
-## Database (owner action)
-- Run `db/migrations/106_bills_taxable_item_discount.sql` in Supabase SQL
-  editor. It adds `bills.taxable_amount` + `bills.item_discount` and
-  backfills taxable = grand_total - gst_amount where empty.
-- The app also works before the migration: bill insert/update strips the
-  new columns and retries if they do not exist yet. Run the migration
-  anyway so taxable is stored.
-- Historical discounted bills: stored GST/taxable may be wrong (restaurant
-  path). Do NOT silently rewrite filed periods — take a CA decision.
+## 1) WhatsApp number lagana (sabse pehle ye karo)
 
-## Supabase Auth settings (owner action, SBP-03)
-In Supabase Dashboard → Authentication:
-1. URL Configuration: Site URL = `https://app.shopbillpro.in`, add redirect
-   URLs `https://app.shopbillpro.in/index.html?tab=login` (and localhost
-   equivalent if testing locally). Without this, confirmation/reset links
-   fall back to Site URL.
-2. Password policy: set minimum length 8 (app now enforces 8 in UI).
-3. Email confirmation: either keep ON with custom SMTP (default Supabase
-   mail is rate-limited and spam-prone — likely cause of lost confirm
-   emails) or turn OFF for fastest signup. App now supports both:
-   confirmation screen + resend with 60s cooldown if ON.
-4. Rotate secrets that were in `.env.production.local` inside the earlier
-   code zip, and the admin master password (security ticket SBP-15,
-   not in this patch).
+File: `assets/site.js` — sabse upar ek hi line hai:
 
-## Verify after deploy (test account only)
-1. Restaurant: 2 × ₹100 @5% GST, 10% discount → taxable ₹180, GST ₹9
-   (CGST ₹4.50 + SGST ₹4.50), total ₹189. Same in POS and manual billing.
-2. Pay ₹100 of ₹189 → status Partial, due ₹89 on dashboard, customers,
-   bills and reports. Collect ₹89 → Paid everywhere.
-3. Signup via shopbillpro.in "Get started" → lands on Create Account.
-   Unconfirmed login → confirmation screen with resend button.
-4. Switch outlet → dashboard/reports show only that outlet's data.
-5. GSTR-1 export for the ₹189 bill → taxable ₹180, rate 5%.
+```js
+var WHATSAPP_NUMBER = ""; // Vinay: yaha number dalna hai, country code ke saath, sirf digits
+```
 
-## Rollback
-Restore the backed-up files (or previous Vercel deployment). Migration 106
-only adds columns; leaving them in place is harmless for old code.
-Browser cache: per-shop keys (`sbp_bills_<shopId>` etc.) are additive;
-old code reading legacy keys still works for the current outlet.
+Quotes ke andar apna WhatsApp number likho — country code ke saath, sirf digits,
+plus/space/dash nahi. Format example: `91XXXXXXXXXX` (X ki jagah apne digits).
+
+Number khaali rehne par saare WhatsApp buttons enquiry form (`contact.html#enquiry`)
+par jate hain — koi fake ya toota link nahi banta. Number dalte hi floating
+WhatsApp icon, sticky mobile bar aur har page/service ke buttons ready-made
+message ke saath WhatsApp kholenge.
+
+## 2) GitHub se connect karna (recommended — easy management)
+
+Iske baad har change GitHub par push karte hi website apne aap update hogi.
+
+### Step A — GitHub par private repo banao (browser me)
+1. github.com par login karo, top-right **+**, **New repository**
+2. Repository name: `tradecrest-website`
+3. **Private** select karo
+4. "Add a README" / .gitignore / license — kuch bhi tick mat karo (repo khaali rakho)
+5. **Create repository** dabao
+
+### Step B — Website files push karo (PowerShell me)
+Pehle is folder ko apne PC par rakho, phir us folder ke andar PowerShell kholo
+(folder me Shift + Right-click, "Open PowerShell window here"), phir ye
+poora block ek saath paste karke Enter dabao:
+
+```powershell
+git init
+git add .
+git commit -m "TradeCrest website v2 lead-focused"
+git branch -M main
+git remote add origin https://github.com/YOUR-GITHUB-USERNAME/tradecrest-website.git
+git push -u origin main
+```
+
+`YOUR-GITHUB-USERNAME` ki jagah apna GitHub username likhna hai.
+Pehli baar GitHub login window khulega — apne account se sign in kar do.
+
+> Agar folder me pehle se `.git` hai (local repo ready hai), to `git init` aur
+> pehla commit dobara karne ki zaroorat nahi — sirf `git remote add ...` aur
+> `git push -u origin main` chalega. Agar "remote origin already exists" aaye to
+> pehle `git remote remove origin` chalao.
+
+### Step C — Hostinger ko GitHub se jodo (browser me, hPanel)
+1. hPanel, **Websites**, `tradecresttechnologies.com`, **Dashboard**
+2. **Advanced**, **Git**
+3. **Connect with GitHub**, apne GitHub account se authorize karo
+4. Repository select karo: `tradecrest-website`, branch: `main`
+5. Source directory: `./` (root) — Root directory: `public_html`
+6. **Deploy** dabao
+
+> **WARNING:** Pehla Git deploy `public_html` ke purane contents ko repo ki
+> files se replace kar dega. Isliye repo me poori website honi chahiye —
+> ye folder poori website hai, isliye safe hai. Deploy se pehle hPanel
+> File Manager se `public_html` ka ek backup zip download karke rakh lo.
+
+Iske baad jab bhi GitHub repo me change push hoga, Hostinger website
+auto-deploy kar dega. DNS/Cloudflare/SSL ko kuch nahi hoga — unhe mat chhedo.
+
+## 3) Manual zip upload (fallback, bina GitHub ke)
+
+1. hPanel, File Manager, `public_html` ka backup lo
+2. Zip upload karke `public_html` ke andar extract karo
+   (files seedha `public_html` me aani chahiye, kisi sub-folder me nahi)
+3. Browser me hard-refresh (Ctrl+F5) karke saare pages check karo
+
+## 4) Deploy ke baad check list
+
+- [ ] Home, Services, Products, Pharmacy, Pricing, Company, Contact — saare pages khulte hain
+- [ ] WhatsApp button dabane par sahi number par ready message khulta hai
+- [ ] Pricing calculator: "Send Estimate on WhatsApp" / "Send via Gmail" / "Copy enquiry" kaam karte hain
+- [ ] Contact enquiry builder: WhatsApp / Gmail / Copy teeno kaam karte hain
+- [ ] Phone par neeche sticky bar (WhatsApp / Free Estimate / Enquiry) dikhta hai
+- [ ] Google Search Console me `sitemap.xml` submit hai (7 pages)
+
+## Notes
+
+- Email buttons Gmail web compose kholte hain (mail app na ho tab bhi kaam karte
+  hain); "Open mail app" chhota secondary option hai.
+- Enquiry form kuch bhi website par store nahi karta — message WhatsApp/Gmail
+  me ready hokar khulta hai, bhejna visitor ke haath me hai.
+- `.htaccess` me sirf cache/security headers aur 404 page hai — koi URL
+  rewrite nahi, `.html` links waise hi chalenge.
+- Secrets kabhi repo me mat dalo — `.gitignore` unhe rokta hai.
