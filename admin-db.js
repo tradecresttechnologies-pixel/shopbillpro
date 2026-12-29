@@ -495,6 +495,35 @@ class AdminDB {
       return data.logs || [];
     } catch (e) { console.warn(e); this._flagBackendError('Could not reach the admin backend.'); return []; }
   }
+  // ── Phase C+D (migration 112) ──
+  async _cdRpc(name, args={}) {
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); throw new Error('supabase_not_loaded'); }
+    const { data, error } = await this.sb.rpc(name, { p_token: this._token(), ...args });
+    if (error) {
+      if (/admin_|schema cache|Could not find/i.test(error.message||''))
+        throw new Error('Migration 112 not run yet — run db/migrations/112_admin_phase_cd.sql in Supabase SQL Editor first.');
+      throw new Error(error.message);
+    }
+    return data;
+  }
+  shop360(shopId){ return this._cdRpc('admin_shop_360',{p_shop:shopId}); }
+  listShopsPage({search='',plan='all',limit=25,offset=0}={}){ return this._cdRpc('admin_list_shops_page',{p_search:search,p_plan:plan,p_limit:limit,p_offset:offset}); }
+  billingOverview(){ return this._cdRpc('admin_billing_overview'); }
+  createRefund(shopId,subId,amount,reason){ return this._cdRpc('admin_create_refund',{p_shop:shopId,p_subscription:subId,p_amount:amount,p_reason:reason}); }
+  setRefundStatus(id,status,gatewayRef){ return this._cdRpc('admin_set_refund_status',{p_id:id,p_status:status,p_gateway_ref:gatewayRef||null}); }
+  listFlags(){ return this._cdRpc('admin_list_flags'); }
+  setFlag(key,desc,enabled,rollout,target){ return this._cdRpc('admin_set_flag',{p_key:key,p_description:desc,p_enabled:enabled,p_rollout:rollout,p_target_plan:target}); }
+  healthAlerts(){ return this._cdRpc('admin_health_alerts'); }
+  metricsHistory(days=30){ return this._cdRpc('admin_metrics_history',{p_days:days}); }
+  snapshotMetrics(){ return this._cdRpc('admin_snapshot_metrics'); }
+  metricsCached(ttl=60){ return this._cdRpc('admin_metrics_cached',{p_ttl_seconds:ttl}); }
+  listActions({limit=25,offset=0,shopId=null}={}){ return this._cdRpc('admin_list_actions',{p_limit:limit,p_offset:offset,p_shop:shopId}); }
+  logAction(action,shopId,target,reason,status='done',detail={}){ return this._cdRpc('admin_log_action',{p_action:action,p_shop:shopId,p_target:target,p_reason:reason,p_status:status,p_detail:detail}); }
+  listAdminUsers(){ return this._cdRpc('admin_list_admin_users'); }
+  upsertAdminUser(userId,email,role,active=true){ return this._cdRpc('admin_upsert_admin_user',{p_user:userId,p_email:email,p_role:role,p_active:active}); }
+  pushStatus(){ return this._cdRpc('admin_push_status'); }
+  setVapidPublic(key){ return this._cdRpc('admin_set_vapid_public',{p_key:key}); }
+  savePushSubscription(endpoint,keys,ua){ return this._cdRpc('admin_save_push_subscription',{p_endpoint:endpoint,p_keys:keys,p_user_agent:ua}); }
 }
 
 window.AdminDB = AdminDB;

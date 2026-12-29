@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" translate="no" class="notranslate"><head>
+<meta charset="UTF-8"><meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="/admin-manifest.json">
+<meta name="theme-color" content="#07070d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SBP Admin">
+<link rel="apple-touch-icon" href="/icons/admin-icon-180x180.png">
+
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
+<title>Operations — Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="lib/admin-shell.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Outfit',sans-serif;background:#0A0A12;color:#F0EFF8}
+.dashboard{display:flex;min-height:100vh}.sidebar{width:280px;background:rgba(19,19,28,.85);border-right:1px solid rgba(124,58,237,.2);padding:24px;position:fixed;height:100vh;overflow-y:auto;left:0;top:0;z-index:50}
+.main-content{flex:1;margin-left:280px;padding:28px;min-width:0}
+.nav-item{padding:12px 14px;border-radius:8px;cursor:pointer;font-size:14px;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.nav-item:hover{background:rgba(124,58,237,.1);color:#F5A623}.nav-item.active{background:rgba(245,166,35,.15);color:#F5A623}
+h1{font-size:26px;margin-bottom:6px}.sub{opacity:.7;margin-bottom:18px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.filters button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:transparent;color:inherit;cursor:pointer}
+.filters button.active{background:#F5A623;color:#1a1205;font-weight:700}
+.inbox{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
+.card{background:rgba(19,19,28,.85);border:1px solid rgba(124,58,237,.2);border-radius:16px;padding:14px}
+.ticket{display:block;width:100%;text-align:left;padding:13px;margin-bottom:8px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:transparent;color:inherit;cursor:pointer;min-height:44px}
+.ticket.active{border-color:#F5A623}.ticket b{display:block}.ticket small{opacity:.7}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.12);font-size:11px;margin-right:5px}
+.pill.urgent,.pill.high{background:#5c1a1a}.unread{background:#c62828;color:#fff}
+.msgs{display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow:auto;padding:6px 2px}
+.msg{max-width:82%;padding:10px 13px;border-radius:14px;background:rgba(255,255,255,.08)}
+.msg.admin{align-self:flex-end;background:#F5A623;color:#1a1205}.msg p{white-space:pre-wrap;word-break:break-word}
+.msg small{display:block;opacity:.7;font-size:11px;margin-top:5px}
+form{display:grid;gap:8px;margin-top:12px}textarea,input,select{min-height:44px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#12121c;color:inherit;font:inherit;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+.send{min-height:46px;border:0;border-radius:10px;background:#F5A623;color:#1a1205;font-weight:750;cursor:pointer}
+.err{color:#ff8a80;min-height:18px}.empty{opacity:.7;line-height:1.6}
+@media(max-width:900px){.main-content{margin-left:0;padding:70px 14px 20px}.inbox{grid-template-columns:1fr}.msg{max-width:92%}}
+.logo{display:flex;align-items:center;gap:12px;margin-bottom:28px}.logo-icon{width:40px;height:40px;flex:0 0 40px;border-radius:10px;display:grid;place-items:center}.logo-icon svg{width:22px;height:22px}.logo-text{font-weight:800}</style></head><body>
+<div class="dashboard"><aside class="sidebar"><div class="logo"><div class="logo-icon"></div><div class="logo-text">Admin</div></div></aside>
+<main class="main-content">
+<h1>Operations</h1><p class="sub">Phase C power features + Phase D scale: shop 360, billing, flags, alerts, real metrics history.</p>
+<div id="cd-root">Loading operations…</div>
+</main></div>
+<script src="admin-auth.js"></script><script src="admin-db.js"></script><script src="lib/admin-shell.js"></script>
+</body></html>

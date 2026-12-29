@@ -5,7 +5,7 @@ const fs = require('fs'), assert = require('assert');
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 
 const pages = fs.readdirSync('.').filter(f => /^admin-.*\.html$/.test(f));
-ok(pages.length === 19, '19 admin pages incl login, got ' + pages.length);
+ok(pages.length === 20, '20 admin pages incl login, got ' + pages.length);
 const files = pages.concat(['admin-db.js', 'lib/admin-shell.js', 'lib/admin-shell.css']);
 const src = {};
 for (const f of files) src[f] = fs.readFileSync(f, 'utf8');
