@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" translate="no" class="notranslate"><head>
+<meta charset="UTF-8"><meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
+<title>Support Inbox — Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="lib/admin-shell.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Outfit',sans-serif;background:#0A0A12;color:#F0EFF8}
+.dashboard{display:flex;min-height:100vh}.sidebar{width:280px;background:rgba(19,19,28,.85);border-right:1px solid rgba(124,58,237,.2);padding:24px;position:fixed;height:100vh;overflow-y:auto;left:0;top:0;z-index:50}
+.main-content{flex:1;margin-left:280px;padding:28px;min-width:0}
+.nav-item{padding:12px 14px;border-radius:8px;cursor:pointer;font-size:14px;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.nav-item:hover{background:rgba(124,58,237,.1);color:#F5A623}.nav-item.active{background:rgba(245,166,35,.15);color:#F5A623}
+h1{font-size:26px;margin-bottom:6px}.sub{opacity:.7;margin-bottom:18px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.filters button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:transparent;color:inherit;cursor:pointer}
+.filters button.active{background:#F5A623;color:#1a1205;font-weight:700}
+.inbox{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
+.card{background:rgba(19,19,28,.85);border:1px solid rgba(124,58,237,.2);border-radius:16px;padding:14px}
+.ticket{display:block;width:100%;text-align:left;padding:13px;margin-bottom:8px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:transparent;color:inherit;cursor:pointer;min-height:44px}
+.ticket.active{border-color:#F5A623}.ticket b{display:block}.ticket small{opacity:.7}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.12);font-size:11px;margin-right:5px}
+.pill.urgent,.pill.high{background:#5c1a1a}.unread{background:#c62828;color:#fff}
+.msgs{display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow:auto;padding:6px 2px}
+.msg{max-width:82%;padding:10px 13px;border-radius:14px;background:rgba(255,255,255,.08)}
+.msg.admin{align-self:flex-end;background:#F5A623;color:#1a1205}.msg p{white-space:pre-wrap;word-break:break-word}
+.msg small{display:block;opacity:.7;font-size:11px;margin-top:5px}
+form{display:grid;gap:8px;margin-top:12px}textarea,input,select{min-height:44px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#12121c;color:inherit;font:inherit;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+.send{min-height:46px;border:0;border-radius:10px;background:#F5A623;color:#1a1205;font-weight:750;cursor:pointer}
+.err{color:#ff8a80;min-height:18px}.empty{opacity:.7;line-height:1.6}
+@media(max-width:900px){.main-content{margin-left:0;padding:70px 14px 20px}.inbox{grid-template-columns:1fr}.msg{max-width:92%}}
+</style></head><body>
+<div class="dashboard"><aside class="sidebar"><div class="logo"><div class="logo-icon"></div><div class="logo-text">Admin</div></div></aside>
+<main class="main-content">
+<h1>Support Inbox</h1><p class="sub">Direct chat with ShopBillPro users. New messages appear automatically.</p>
+<div class="filters" id="filters">
+<button data-status="" class="active">All</button><button data-status="open">Open</button>
+<button data-status="pending">Pending</button><button data-status="closed">Closed</button></div>
+<div class="inbox"><section class="card" id="ticketList"><p class="empty">Loading conversations…</p></section>
+<section class="card" id="thread"><p class="empty">Select a conversation to reply.</p></section></div>
+</main></div>
+<script src="admin-auth.js"></script><script src="admin-db.js"></script><script src="lib/admin-shell.js"></script>
+<script>
+(function(){
+'use strict';
+var SB_URL='https://jfqeirfrkjdkqqixivru.supabase.co';
+var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
+var demo=/[?&]demo=1/.test(location.search);
+var sb=(typeof supabase!=='undefined')?supabase.createClient(SB_URL,SB_KEY):null;
+var token=function(){return sessionStorage.getItem('sbp_admin_token')||'';};
+var state={tickets:[],active:null,messages:[],status:''};
+var DEMO=[{id:'d1',shop_name:'TEST Sharma Medical Store',subject:'GST bill total is not matching',status:'open',priority:'high',admin_unread:2,last_message_at:new Date().toISOString()},
+{id:'d2',shop_name:'Raja Restaurant',subject:'How to add a new staff member?',status:'pending',priority:'normal',admin_unread:0,last_message_at:new Date(Date.now()-864e5).toISOString()}];
+var DEMO_MSG=[{sender_type:'user',body:'My GST bill total is not matching the item total. Please help.',created_at:new Date(Date.now()-36e5).toISOString()}];
+function esc(s){return window.adminEsc?adminEsc(s):String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+async function rpc(name,args){var r=await sb.rpc(name,args);if(r.error)throw r.error;return r.data;}
+function renderList(){
+  var box=document.getElementById('ticketList');
+  if(!state.tickets.length){box.innerHTML='<p class="empty">No conversations in this view. New user messages will appear here.</p>';return;}
+  box.innerHTML=state.tickets.map(function(t){
+    return '<button class="ticket'+(state.active&&state.active.id===t.id?' active':'')+'" data-id="'+esc(t.id)+'"><b>'+esc(t.subject)+'</b>'+
+    '<small>'+esc(t.shop_name||'Shop')+' · '+new Date(t.last_message_at).toLocaleString()+'</small><br>'+
+    '<span class="pill">'+esc(t.status)+'</span><span class="pill '+esc(t.priority)+'">'+esc(t.priority)+'</span>'+
+    (+t.admin_unread?'<span class="pill unread">'+t.admin_unread+' new</span>':'')+'</button>';}).join('');
+  box.querySelectorAll('[data-id]').forEach(function(b){b.onclick=function(){openTicket(b.getAttribute('data-id'));};});
+}
+function renderThread(){
+  var box=document.getElementById('thread'),t=state.active;if(!t)return;
+  box.innerHTML='<h2>'+esc(t.subject)+'</h2><p class="sub">'+esc(t.shop_name||'Shop')+'</p><div class="msgs">'+
+    state.messages.map(function(m){return '<div class="msg '+(m.sender_type==='admin'?'admin':'user')+'"><p>'+esc(m.body)+'</p>'+
+      (m.attachment_url?'<a href="'+esc(m.attachment_url)+'" target="_blank" rel="noopener">View attachment</a>':'')+
+      '<small>'+(m.sender_type==='admin'?'You (Support)':'User')+' · '+new Date(m.created_at).toLocaleString()+'</small></div>';}).join('')+
+    '</div><form id="replyForm"><textarea name="body" rows="3" maxlength="4000" placeholder="Write your reply…" required></textarea>'+
+    '<input name="url" type="url" placeholder="Attachment link (optional) https://…">'+
+    '<div class="row"><label>Status<select name="status">'+['open','pending','closed'].map(function(s){return '<option'+(t.status===s?' selected':'')+'>'+s+'</option>';}).join('')+'</select></label>'+
+    '<label>Priority<select name="priority">'+['low','normal','high','urgent'].map(function(p){return '<option'+(t.priority===p?' selected':'')+'>'+p+'</option>';}).join('')+'</select></label></div>'+
+    '<p class="err" role="alert"></p><button class="send">Send Reply</button></form>';
+  var msgs=box.querySelector('.msgs');msgs.scrollTop=msgs.scrollHeight;
+  box.querySelector('form').onsubmit=async function(e){e.preventDefault();var f=e.target;
+    try{
+      if(demo){state.messages.push({sender_type:'admin',body:f.body.value,created_at:new Date().toISOString()});t.status=f.status.value;t.priority=f.priority.value;}
+      else{
+        await rpc('admin_support_reply',{p_token:token(),p_ticket:t.id,p_body:f.body.value.trim(),p_attachment_url:f.url.value.trim()||null});
+        await rpc('admin_support_set_status',{p_token:token(),p_ticket:t.id,p_status:f.status.value,p_priority:f.priority.value});
+        state.messages=await rpc('admin_support_messages',{p_token:token(),p_ticket:t.id});
+      }
+      renderThread();refresh(true);
+    }catch(err){f.querySelector('.err').textContent=err.message||'Could not send reply.';}
+  };
+}
+async function openTicket(id){
+  state.active=state.tickets.filter(function(t){return t.id===id;})[0];if(!state.active)return;
+  try{state.messages=demo?DEMO_MSG.slice():await rpc('admin_support_messages',{p_token:token(),p_ticket:id});
+    state.active.admin_unread=0;}catch(e){state.messages=[];if(window.adminError)adminError(document.getElementById('thread'),e);}
+  renderList();renderThread();
+}
+async function refresh(quiet){
+  try{
+    if(demo){state.tickets=DEMO.filter(function(t){return !state.status||t.status===state.status;});}
+    else state.tickets=await rpc('admin_support_list',{p_token:token(),p_status:state.status||null})||[];
+    renderList();
+    if(state.active&&!quiet)renderThread();
+  }catch(e){if(window.adminError)adminError(document.getElementById('ticketList'),e);}
+}
+document.getElementById('filters').addEventListener('click',function(e){
+  var b=e.target.closest('[data-status]');if(!b)return;
+  document.querySelectorAll('#filters button').forEach(function(x){x.classList.remove('active');});
+  b.classList.add('active');state.status=b.getAttribute('data-status');refresh();
+});
+refresh();setInterval(function(){refresh(true);},15000);
+})();
+</script></body></html>
