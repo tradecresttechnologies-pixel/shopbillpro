@@ -4,13 +4,20 @@
 <meta name="description" content="Drug licence, registered pharmacist and weekly medicine stock list.">
 <link rel="stylesheet" href="lib/pharmacy-public.css?v=5">
 <script src="lib/pharmacy-core.js?v=5" charset="utf-8"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL = 'https://jfqeirfrkjdkqqixivru.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
+try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}}); }catch(e){ window._sb=null; }
+</script>
+<script src="lib/pharmacy-data.js?v=1" charset="utf-8"></script>
 </head><body>
 <div id="app"><div class="pp-wrap" style="padding-top:90px"><div class="pp-skel" aria-label="Loading"><div></div><div></div><div></div></div></div></div>
 <script>
 'use strict';
 var P=window.SBPPharmacy, esc=P.esc;
 var state=null;
-try{ state=JSON.parse(localStorage.getItem('sbp_pharmacy_demo_v1')); }catch(e){}
+var D=window.SBPPharmacyData;
 var app=document.getElementById('app');
 var lang='en';
 try{ lang=localStorage.getItem('sbp_pharmacy_lang')||'en'; }catch(e){}
@@ -102,7 +109,8 @@ function t(k){ return (T[lang]&&T[lang][k])||T.en[k]||k; }
 function digits(s){ return String(s||'').replace(/\D/g,'').slice(-10); }
 function inr(n){ return '₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 
-if(!state || !state.profile || !state.profile.storeName){
+function start(){
+if(!state || !state.profile || !state.profile.storeName || !state.profile.publicPublished){
   app.innerHTML='<div class="pp-wrap"><div class="pp-unpublished"><div class="pp-logo" style="margin:0 auto 18px">'+ICON.cross+'</div>'
     +'<h1 style="font-size:24px;margin:0 0 8px">'+esc(t('unpubT'))+'</h1><p style="color:var(--muted);margin:0">'+esc(t('unpubP'))+'</p></div></div>';
 } else {
@@ -333,5 +341,20 @@ if(!state || !state.profile || !state.profile.storeName){
   /* Brief skeleton, then render (also lets fonts/layout settle). */
   setTimeout(render, snap?250:60);
 }
+}
+(async function boot(){
+  var params=D?D.parseParams(location.search):{};
+  if(params.demo==='1'){
+    try{ state=JSON.parse(localStorage.getItem('sbp_pharmacy_demo_v1')); }catch(e){}
+    if(state&&state.profile) state.profile.publicPublished=true;
+    start(); return;
+  }
+  try{
+    if(!window._sb||!D) throw new Error('Public page data service unavailable.');
+    var res=await D.create(window._sb).loadPublic(params);
+    state=res.ok?res.state:null;
+  }catch(e){ state=null; }
+  start();
+})();
 </script>
 </body></html>

@@ -1,96 +1,117 @@
-# ShopBillPro Pharmacy Vertical + AI Website Builder — Deploy Guide
+# ShopBillPro Pharmacy v5 — Real Data Wiring Deploy Guide
 
-Live was NOT touched by this build. Everything below is for Vinay to apply.
-This v3 patch replaces the earlier pharmacy patches (v1/v2) — apply only v3.
-If v2 was already extracted on the PC but not committed, extracting v3 over it
-is safe: same files plus the AI builder upgrade.
+Prerequisite state (already done by Vinay on 2026-12-29): commit `6876ddb`
+live on app.shopbillpro.in, migration `108_pharmacy_vertical.sql` run
+(11 `pharmacy_*` tables verified), edge functions `generate-ai-website`,
+`shop-page`, `shop-sitemap` deployed from the Supabase Dashboard.
 
-## What is in the patch (19 files)
-Pharmacy vertical:
-- `pharmacy.html` — premium pharmacy dashboard (Dashboard, Profile and Compliance,
-  Medicines and Batches, Purchase Entry, Pharmacy Billing, Registers, Public Website)
-- `pharmacy-public.html` — premium public website (sticky Call/WhatsApp/Directions bar,
-  Open Now status, trust badges, licence strip, services, pharmacist card, licence
-  details, searchable weekly stock with filter chips, store info, FAQ, Hindi/English toggle)
-- `lib/pharmacy-public.css` — premium public website design (mobile card stock list)
-- `lib/pharmacy-core.js` — compliance logic (validation, FEFO, MRP/schedule guards,
-  public snapshot, CSV import, weekly stale check)
-- `lib/pharmacy.css` — premium dashboard UI
-- `lib/shop-type-wizard.js` — Healthcare includes Medical Store / Pharmacy subtypes
-- `lib/sidebar-engine.js` — pharmacy types + menu links to pharmacy.html sections
-- `db/migrations/108_pharmacy_vertical.sql` — additive DB schema (separate step, below)
+This v5 patch wires the pharmacy screens to those real tables. Before v5,
+`pharmacy.html` was demo/localStorage only.
 
-AI Website Builder upgrade:
-- `website-builder.html` — when business type is Medical Store / Pharmacy
-  (retail / hospital / wholesale / retail+wholesale / Jan Aushadhi), a mandatory
-  "Pharmacy Licence & Pharmacist" section appears: licence Form 20/21
-  (+20B/21B wholesale, +20F Schedule X), holder, premises, pharmacist
-  name/registration/qualification/photo/consent, owner, hours, phone/WhatsApp,
-  maps link, home-delivery-enquiry toggle, theme colour (teal/navy/green/blue),
-  weekly stock source (billing snapshot / CSV / manual), compliance completeness
-  meter with missing-field list, and premium preview. Generate and Push Live are
-  blocked until mandatory licence/pharmacist fields are complete.
-- `lib/pharmacy-builder.js` — builder pharmacy logic: subtype mapping, validation,
-  completeness, AI prompt guardrails (AI never invents licence/pharmacist/claims,
-  no online medicine sale, no government/FSDA approval claim, retail hides
-  PTR/PTC, hospital shows), SEO Pharmacy schema, premium preview rendering.
-- `lib/sector-taxonomy.js` — Healthcare pharmacy subtypes (105 subtypes total),
-  hero CTA "Check Medicine Stock", licence/pharmacist/stock sections.
-- `lib/website-builder.js` — pharmacy vertical spec for AI generation.
-- `supabase/functions/generate-ai-website/index.ts` — server-side mandatory-field
-  check before AI spend, strict pharmacy spec appended to the prompt, generated
-  HTML guardrail (exact licence/registration must appear; forbidden claims and
-  retail PTR/PTC rejected). Deploy this edge function separately (Step 5).
-- `supabase/functions/_shared/shop-seo.ts` + `supabase/functions/shop-page/index.ts`
-  — Pharmacy schema JSON-LD with licence identifiers, pharmacist and hours;
-  pharmacy title/description templates. Deploy shop-page separately (Step 5).
+## What is in the patch (6 files)
+- `lib/pharmacy-data.js` — NEW data layer: session/shop detection, DB row
+  mapping, load/save profile+licences+pharmacist, medicines/batches, CSV
+  import, purchase+stock, POS sale (prescription + sales register + FEFO
+  batch deduction), publish snapshot+log, public snapshot load by
+  `?shop=<shop_id>` or `?slug=<slug>`, pharmacist photo upload.
+- `pharmacy.html` — live mode when logged in with a shop (badge shows
+  "Live mode"); demo only with `?demo=1` or no session/shop (badge shows
+  "Demo mode"). Database errors are shown, never replaced with fake data.
+  Pharmacist photo upload field added to Profile.
+- `pharmacy-public.html` — loads the published snapshot from Supabase
+  (anon, published only) via `?shop=<shop_id>` or `?slug=<slug>`;
+  "Store page not published yet" otherwise. Demo seed only with `?demo=1`.
+- `website-builder.html` — pharmacy form prefills from the database profile
+  and published snapshot; pharmacist photo upload added; old demo
+  localStorage fallback removed from the real flow.
+- `tests/pharmacy-data.test.js` — mapping/mode/publish/privacy tests plus
+  mocked-Supabase live flows (58 assertions).
+- `README-DEPLOY-PHARMACY.md` — this file.
 
-Tests and guide:
-- `tests/pharmacy.test.js`, `tests/pharmacy-builder.test.js`, `tests/builder-taxonomy.test.js`
-- `README-DEPLOY-PHARMACY.md` (this file, at repo root after applying)
-
-## Demo mode (works immediately, no database)
-- `pharmacy.html` — labelled demo data in the browser (localStorage).
-- `website-builder.html?demo=pharmacy` — seeded pharmacy builder form with
-  compliance meter and premium live preview, no login needed.
+Mapping notes: fields with no migration-108 column (licence holder, owner,
+maps link, theme, Schedule X flag, pharmacist photo/consent) are stored in
+`pharmacy_profiles.settings`. PTR is stored as batch `purchase_price`, PTC
+as medicine `selling_price`. Public snapshot payload contains only
+public-safe profile + stock rows — never patient/prescription data; retail
+rows carry no PTR/PTC.
 
 ## Step 1 — Apply patch (PowerShell, in C:\eth_bot\shopbillpro)
 Only the command inside the block is to be pasted:
 
 ```
-cd C:\eth_bot\shopbillpro; $zip = Get-ChildItem "$HOME\Downloads" -Filter "shopbillpro-pharmacy-v3-patch.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1; Expand-Archive $zip.FullName -DestinationPath . -Force; git status --short
+cd C:\eth_bot\shopbillpro; $zip = Get-ChildItem "$HOME\Downloads" -Filter "shopbillpro-pharmacy-v5-patch.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1; $zip.FullName; Expand-Archive $zip.FullName -DestinationPath . -Force; git status --short
 ```
 
-Expected: 19 changed/new files listed, no `.env` file.
+Expected: 6 changed/new files listed (`lib/pharmacy-data.js` is the key new
+file), no `.env` file.
 
 ## Step 2 — Run tests (PowerShell, same folder)
 ```
-node tests/pharmacy.test.js; node tests/pharmacy-builder.test.js; node tests/builder-taxonomy.test.js; node tests/builder-themes.test.js; node tests/builder-seo.test.js
+node tests/pharmacy-data.test.js; node tests/pharmacy.test.js; node tests/pharmacy-builder.test.js; node tests/builder-taxonomy.test.js; node tests/builder-themes.test.js; node tests/builder-seo.test.js
 ```
-Expected: pharmacy 48, pharmacy-builder 61, taxonomy 988 (105 subtypes),
-themes 273, seo 78 assertions passed.
+Expected: pharmacy-data 45 + async 58 total, pharmacy 48, pharmacy-builder
+61, taxonomy 988, themes 273, seo 78 assertions passed.
 
 ## Step 3 — Commit and push (PowerShell, same folder)
 ```
-git add pharmacy.html pharmacy-public.html website-builder.html lib/pharmacy-core.js lib/pharmacy-builder.js lib/pharmacy.css lib/pharmacy-public.css lib/shop-type-wizard.js lib/sector-taxonomy.js lib/sidebar-engine.js lib/website-builder.js supabase/functions/generate-ai-website/index.ts supabase/functions/_shared/shop-seo.ts supabase/functions/shop-page/index.ts db/migrations/108_pharmacy_vertical.sql tests/pharmacy.test.js tests/pharmacy-builder.test.js tests/builder-taxonomy.test.js README-DEPLOY-PHARMACY.md; git commit -m "Pharmacy vertical + AI website builder compliance"; git push
+git add lib/pharmacy-data.js pharmacy.html pharmacy-public.html website-builder.html tests/pharmacy-data.test.js README-DEPLOY-PHARMACY.md; git commit -m "Pharmacy v5: real Supabase data wiring"; git push
 ```
 
-## Step 4 — Database migration (SEPARATE step, Supabase SQL Editor)
-Do not run blindly. First review live `pg_policies` for `pharmacy_%` tables
-(query is at the top of the SQL file), then run
-`db/migrations/108_pharmacy_vertical.sql` in the Supabase SQL Editor.
-It is additive only (11 new tables + RLS). Confirm back after it runs.
+## Step 4 — Pharmacist photo storage bucket (SEPARATE step, Supabase SQL Editor)
+Photo upload first tries bucket `pharmacy-photos`, then the existing
+`shop-gallery` bucket, then falls back to pasting a photo URL with a clear
+message. To create the dedicated bucket, run in the Supabase SQL Editor
+(not PowerShell):
 
-## Step 5 — Edge functions (SEPARATE step, Supabase Dashboard)
-Deploy `generate-ai-website` and `shop-page` (with `_shared/shop-seo.ts`) from
-the Supabase Dashboard so the AI guardrails and Pharmacy SEO schema go live.
-Until then the builder still blocks incomplete pharmacy sites in the browser,
-but server-side AI checks are not active. The parked `shop-sitemap` deploy is
-still pending from earlier.
+```sql
+insert into storage.buckets (id, name, public)
+values ('pharmacy-photos', 'pharmacy-photos', true)
+on conflict (id) do nothing;
 
-## Still needed after deploy (not in this patch)
-- Wire pharmacy.html data layer to Supabase tables (currently demo localStorage)
-- Pharmacist photo upload storage (builder takes a photo URL for now)
-- Server module profile must return pharmacy menu codes as active for sidebar links
-- Confirm exact UP FSDA order wording with the Drug Inspector before marketing claims.
-  Never claim FSDA/government approval.
+create policy "pharmacy photos public read"
+on storage.objects for select
+using (bucket_id = 'pharmacy-photos');
+
+create policy "pharmacy photos owner write"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'pharmacy-photos'
+  and split_part(name, '/', 1) in (
+    select id::text from shops where owner_id = auth.uid()
+    union
+    select shop_id::text from shop_users
+    where user_id = auth.uid() and is_active = true
+  )
+);
+
+create policy "pharmacy photos owner update"
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'pharmacy-photos'
+  and split_part(name, '/', 1) in (
+    select id::text from shops where owner_id = auth.uid()
+    union
+    select shop_id::text from shop_users
+    where user_id = auth.uid() and is_active = true
+  )
+);
+```
+
+## Step 5 — Live test with a real shop login (Vinay)
+1. Login on app.shopbillpro.in, open `pharmacy.html` — badge must say
+   "Live mode". A new shop starts blank (shop name/phone prefilled), not demo.
+2. Save Profile with licence + pharmacist, reload — values must persist.
+3. Add one medicine with batch, do one purchase, bill one Schedule H1 item
+   with prescription details — check Registers and reduced stock after reload.
+4. Public Website → Publish Stock Now → open the public page link
+   (`pharmacy-public.html?shop=...`) in a private/incognito window — licence,
+   pharmacist and stock must show without login.
+5. Website Builder with a pharmacy shop — licence/pharmacist fields must
+   prefill from the database.
+
+## Still pending after v5
+- Confirm exact UP FSDA order wording with the Drug Inspector before
+  marketing claims. Never claim FSDA/government approval.
+- Slug-based public URL depends on anon read access to `sbp_shop_websites`;
+  `?shop=<shop_id>` always works. Verify slug route in the live test.
+- Pricing decision for the pharmacy pack (Vinay).

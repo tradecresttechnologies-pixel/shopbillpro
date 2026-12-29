@@ -3,6 +3,13 @@
 <title>Pharmacy — ShopBillPro</title>
 <link rel="stylesheet" href="lib/pharmacy.css">
 <script src="lib/pharmacy-core.js?v=5" charset="utf-8"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL = 'https://jfqeirfrkjdkqqixivru.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
+try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}}); }catch(e){ window._sb=null; }
+</script>
+<script src="lib/pharmacy-data.js?v=1" charset="utf-8"></script>
 <script src="lib/bill-calc.js"></script>
 </head><body>
 <header class="ph-top">
@@ -10,7 +17,7 @@
     <div class="ph-logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg></div>
     <div><h1 id="storeTitle">Medical Store / Pharmacy</h1><p>ShopBillPro Pharmacy Compliance and Billing</p></div>
   </div>
-  <span class="ph-badge" id="modeBadge">Demo mode — data saved in this browser</span>
+  <span class="ph-badge" id="modeBadge">Loading…</span>
 </header>
 <div class="ph-layout">
 <nav class="ph-nav" id="nav"></nav>
@@ -19,6 +26,8 @@
 <script>
 'use strict';
 var P = window.SBPPharmacy, esc = P.esc, num = P.num;
+var D = window.SBPPharmacyData;
+var MODE='demo', SHOP_ID=null, SHOP=null, USER=null, DATA=null;
 var LS_KEY = 'sbp_pharmacy_demo_v1';
 var ICONS = {
  dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
@@ -72,9 +81,14 @@ function seed(){
     purchases:[], sales:[], publishLog:[], snapshot:null, billSeq:1001
   };
 }
-var state;
-try { state = JSON.parse(localStorage.getItem(LS_KEY)) || seed(); } catch(e){ state = seed(); }
-function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+var state = seed();
+function save(){ if(MODE==='demo'){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} } }
+function isLive(){ return MODE==='live' && DATA && SHOP_ID; }
+function showErr(id,e){
+  var el=document.getElementById(id);
+  if(el) el.innerHTML='<div class="ph-alert a-bad"><strong>Could not save to database.</strong> '+esc(e&&e.message?e.message:String(e))+'</div>';
+}
+async function reloadLive(){ state = await DATA.loadAll(SHOP_ID, SHOP||{}); }
 function med(id){ return state.medicines.filter(function(m){return m.id===id;})[0]; }
 function batchesOf(id){ return state.batches.filter(function(b){return b.medicineId===id;}); }
 function inr(n){ return 'Rs ' + num(n).toLocaleString('en-IN',{maximumFractionDigits:2}); }
@@ -175,7 +189,8 @@ function viewProfile(){
     + field('Pharmacist Name','ph_name',ph.name,{required:true})
     + field('Registration Number','ph_reg',ph.registrationNumber,{required:true})
     + field('Qualification','ph_qual',ph.qualification,{placeholder:'B.Pharm / D.Pharm'})
-    + field('Photograph URL','ph_photo',ph.photoUrl,{placeholder:'Photo link, or upload in live version'})
+    + field('Photograph URL','ph_photo',ph.photoUrl,{placeholder:'Photo link, or upload below'})
+    + '<div class="ph-field"><label>Upload Photograph</label><input type="file" id="ph_photo_file" accept="image/*"></div>'
     + field('Consent for Public Display','ph_consent',ph.consent,{type:'checkbox',checkLabel:'Pharmacist has agreed to public display'})
     + '</div><div class="ph-actions"><button class="ph-btn" type="submit">Save Profile</button></div></form></div>';
   html+='<div class="ph-card" style="margin-top:16px"><div class="k">Compliance Checklist — '+c.score+'%</div>'
@@ -185,14 +200,33 @@ function viewProfile(){
 }
 function bindProfile(){
   var form=document.getElementById('profileForm'); if(!form) return;
-  form.onsubmit=function(e){
+  form.onsubmit=async function(e){
     e.preventDefault(); var d=formData(form), p=state.profile;
     ['subtype','storeName','licenceHolder','ownerName','premisesAddress','phone','whatsapp','email','gstin','openingHours','mapsUrl'].forEach(function(k){p[k]=d[k];});
     p.stocksScheduleX=!!d.stocksScheduleX; p.homeDelivery=!!d.homeDelivery;
     p.licences=['20','21','20B','21B','20F'].filter(function(f){return d['lic_'+f];})
       .map(function(f){return {form:f,number:d['lic_'+f],validUntil:d['licv_'+f]};});
-    p.pharmacists=[{name:d.ph_name,registrationNumber:d.ph_reg,qualification:d.ph_qual,photoUrl:d.ph_photo,consent:!!d.ph_consent}];
-    var errors=P.validateProfile(p); save();
+    p.pharmacists=[{id:(p.pharmacists[0]||{}).id,name:d.ph_name,registrationNumber:d.ph_reg,qualification:d.ph_qual,photoUrl:d.ph_photo,consent:!!d.ph_consent}];
+    var errors=P.validateProfile(p);
+    if(isLive()){
+      try{
+        var fileEl=document.getElementById('ph_photo_file');
+        if(fileEl && fileEl.files && fileEl.files[0]){
+          var up=await DATA.uploadPharmacistPhoto(SHOP_ID, fileEl.files[0]);
+          if(!up.ok){ showErr('profileMsg', new Error(up.error)); return; }
+          p.pharmacists[0].photoUrl=up.url;
+        }
+        await DATA.saveProfile(SHOP_ID, p);
+        await reloadLive();
+        p=state.profile; errors=P.validateProfile(p);
+        render();
+        document.getElementById('profileMsg').innerHTML = errors.length
+          ? '<div class="ph-alert a-bad"><strong>Saved to database as draft. Missing:</strong><br>'+errors.map(esc).join('<br>')+'</div>'
+          : '<div class="ph-alert a-ok">Profile saved to database. All mandatory fields are complete.</div>';
+        return;
+      }catch(err){ showErr('profileMsg', err); return; }
+    }
+    save();
     document.getElementById('profileMsg').innerHTML = errors.length
       ? '<div class="ph-alert a-bad"><strong>Saved as draft. Missing:</strong><br>'+errors.map(esc).join('<br>')+'</div>'
       : '<div class="ph-alert a-ok">Profile saved. All mandatory fields are complete.</div>';
@@ -235,9 +269,18 @@ function viewMedicines(){
 var csvPending=null;
 function bindMedicines(){
   var form=document.getElementById('medForm');
-  if(form) form.onsubmit=function(e){
+  if(form) form.onsubmit=async function(e){
     e.preventDefault(); var d=formData(form);
     if(!d.brand||!num(d.mrp)){ document.getElementById('medMsg').innerHTML='<div class="ph-alert a-bad">Brand name and MRP are required.</div>'; return; }
+    if(isLive()){
+      try{
+        await DATA.addMedicineWithBatch(SHOP_ID,
+          {brand:d.brand,generic:d.generic,strength:d.strength,manufacturer:d.manufacturer,pack:d.pack,
+           schedule:d.schedule,mrp:num(d.mrp),ptr:num(d.ptr),ptc:num(d.ptc),gstRate:num(d.gstRate),reorderLevel:10},
+          num(d.qty)>0?{batchNo:d.batchNo||'—',expiry:P.normalizeExpiry(d.expiry),qty:num(d.qty),cost:num(d.ptr)}:null);
+        await reloadLive(); render(); return;
+      }catch(err){ showErr('medMsg',err); return; }
+    }
     var id='m'+Date.now();
     state.medicines.push({id:id,brand:d.brand,generic:d.generic,strength:d.strength,manufacturer:d.manufacturer,pack:d.pack,
       schedule:d.schedule,mrp:num(d.mrp),ptr:num(d.ptr),ptc:num(d.ptc),gstRate:num(d.gstRate),reorderLevel:10});
@@ -253,7 +296,12 @@ function bindMedicines(){
         (res.errors.length?'<div class="ph-alert a-warn">'+res.errors.map(esc).join('<br>')+'</div>':'')
         + '<p><strong>'+res.items.length+' medicines found.</strong> '+res.items.slice(0,5).map(function(i){return esc(i.brand);}).join(', ')+(res.items.length>5?'…':'')+'</p>'
         + '<button class="ph-btn" id="csvImport">Import '+res.items.length+' Medicines</button>';
-      document.getElementById('csvImport').onclick=function(){
+      document.getElementById('csvImport').onclick=async function(){
+        if(isLive()){
+          try{ await DATA.importMedicines(SHOP_ID, csvPending); await reloadLive(); render(); }
+          catch(err){ showErr('medMsg',err); }
+          return;
+        }
         csvPending.forEach(function(i,idx){
           var id='m'+Date.now()+'_'+idx;
           state.medicines.push({id:id,brand:i.brand,generic:i.generic,strength:'',manufacturer:i.manufacturer,pack:i.pack,
@@ -286,12 +334,21 @@ function viewPurchase(){
 }
 function bindPurchase(){
   var form=document.getElementById('purForm'); if(!form) return;
-  form.onsubmit=function(e){
+  form.onsubmit=async function(e){
     e.preventDefault(); var d=formData(form);
     if(!d.supplier||!d.supplierLicence||!d.invoiceNo||!d.batchNo||!d.expiry||!num(d.qty)){
       document.getElementById('purMsg').innerHTML='<div class="ph-alert a-bad">Supplier, supplier licence, invoice, batch, expiry and quantity are required for the purchase register.</div>'; return;
     }
     var expiry=P.normalizeExpiry(d.expiry);
+    if(isLive()){
+      try{
+        await DATA.addPurchase(SHOP_ID,
+          {date:new Date().toISOString().slice(0,10),supplier:d.supplier,supplierLicence:d.supplierLicence,
+           invoiceNo:d.invoiceNo,medicineId:d.medicineId,batchNo:d.batchNo,expiry:expiry,qty:num(d.qty),cost:num(d.cost)},
+          med(d.medicineId));
+        await reloadLive(); render(); return;
+      }catch(err){ showErr('purMsg',err); return; }
+    }
     state.purchases.push({date:new Date().toISOString().slice(0,10),supplier:d.supplier,supplierLicence:d.supplierLicence,
       invoiceNo:d.invoiceNo,medicineId:d.medicineId,batchNo:d.batchNo,expiry:expiry,qty:num(d.qty),cost:num(d.cost)});
     state.batches.push({id:'b'+Date.now(),medicineId:d.medicineId,batchNo:d.batchNo,expiry:expiry,qty:num(d.qty),cost:num(d.cost)});
@@ -354,11 +411,25 @@ function bindCart(){
   var clear=document.getElementById('clearCart');
   if(clear) clear.onclick=function(){cart=[];render();};
   var co=document.getElementById('checkoutBtn');
-  if(co) co.onclick=function(){
+  if(co) co.onclick=async function(){
     // Re-check every line before saving: prescription + MRP guards are hard blocks.
     for(var i=0;i<cart.length;i++){
       var g=P.posLineGuard(med(cart[i].medicineId),{price:cart[i].price},cart[i].prescription);
       if(!g.ok){ document.getElementById('posMsg').innerHTML='<div class="ph-alert a-bad">'+g.errors.map(esc).join('<br>')+'</div>'; return; }
+    }
+    if(isLive()){
+      try{
+        var licLive=(state.profile.licences.filter(function(l){return l.form==='20';})[0]||{}).number||'';
+        var saleLive={billNo:'PH-'+(state.billSeq++),date:new Date().toISOString().slice(0,10),
+          licenceNo:licLive,items:cart,total:cart.reduce(function(s,i){return s+i.qty*i.price;},0)};
+        await DATA.recordSale(SHOP_ID, saleLive,
+          {pharmacistId:(state.profile.pharmacists[0]||{}).id});
+        cart=[]; await reloadLive(); render();
+        var saved=state.sales.filter(function(x){return x.billNo===saleLive.billNo;})[0];
+        if(saved) saved.licenceNo=licLive;
+        document.getElementById('posMsg').innerHTML='<div class="ph-alert a-ok"><strong>Bill '+esc(saleLive.billNo)+' saved to database.</strong> Drug licence '+esc(licLive)+' printed on bill. Stock and registers updated. <button class="ph-btn ghost" onclick="printBill(\''+saleLive.billNo+'\')">Print Bill</button></div>';
+        return;
+      }catch(err){ showErr('posMsg',err); return; }
     }
     cart.forEach(function(item){
       item.allocations.forEach(function(a){
@@ -438,7 +509,8 @@ function bindRegisters(){
 }
 
 function publicUrl(){
-  return location.href.replace(/pharmacy\.html.*$/,'pharmacy-public.html');
+  var base=location.href.replace(/pharmacy(\.html)?.*$/,'pharmacy-public.html');
+  return isLive() ? base+'?shop='+encodeURIComponent(SHOP_ID) : base+'?demo=1';
 }
 function viewPublic(){
   var weekly=P.weeklyStatus(state.snapshot);
@@ -450,7 +522,7 @@ function viewPublic(){
       ? 'Hospital pharmacy: manufacturer, generic, PTR and PTC are shown.'
       : 'Retail store: medicine, generic, manufacturer and MRP are shown. Purchase price is never shown.')+'</p>'
     +'<div class="ph-actions"><button class="ph-btn" id="publishBtn">Publish Stock Now</button>'
-    +'<a class="ph-btn secondary" href="pharmacy-public.html" target="_blank" rel="noopener">Open Public Page</a></div>'
+    +'<a class="ph-btn secondary" href="'+esc(publicUrl())+'" target="_blank" rel="noopener">Open Public Page</a></div>'
     +'<p class="ph-sub" style="margin-top:12px">Public page address:<br><strong>'+esc(publicUrl())+'</strong></p></div>';
   html+='<div class="ph-card" style="margin-top:16px"><div class="k">Counter QR Poster (A4)</div>'
     +'<p class="ph-sub">Print and display at the billing counter with the website address.</p>'
@@ -468,12 +540,18 @@ function viewPublic(){
 }
 function bindPublic(){
   var b=document.getElementById('publishBtn'); if(!b) return;
-  b.onclick=function(){
+  b.onclick=async function(){
     var errors=P.validateProfile(state.profile);
     if(errors.length){
       document.getElementById('pubMsg').innerHTML='<div class="ph-alert a-bad"><strong>Complete the profile first:</strong><br>'+errors.map(esc).join('<br>')+'</div>'; return;
     }
     state.snapshot=P.publicSnapshot(state.profile,state.medicines,state.batches);
+    if(isLive()){
+      try{
+        await DATA.publish(SHOP_ID, state.profile, state.snapshot, USER&&USER.id);
+        await reloadLive(); render(); return;
+      }catch(err){ showErr('pubMsg',err); return; }
+    }
     state.profile.publicPublished=true;
     state.publishLog.push({at:state.snapshot.publishedAt,count:state.snapshot.rows.length});
     save(); render();
@@ -493,6 +571,28 @@ window.addEventListener('hashchange',function(){
   var s=(location.hash||'#dashboard').slice(1);
   if(VIEWS[s]){section=s;render();}
 });
-save(); render();
+(async function boot(){
+  document.getElementById('main').innerHTML='<div class="ph-card"><p class="ph-sub">Loading pharmacy data…</p></div>';
+  try{
+DATA = (window._sb && D) ? D.create(window._sb) : null;
+var ctx = DATA ? await DATA.detectContext(location.search, localStorage)
+               : {mode:'demo',shopId:null,shop:{},user:null};
+MODE=ctx.mode; SHOP_ID=ctx.shopId; SHOP=ctx.shop; USER=ctx.user;
+if(MODE==='live'){
+  await reloadLive();
+  document.getElementById('modeBadge').textContent='Live mode — data saved in database'+(SHOP&&SHOP.name?' · '+SHOP.name:'');
+} else {
+  try { state = JSON.parse(localStorage.getItem(LS_KEY)) || seed(); } catch(e){ state = seed(); }
+  save();
+  document.getElementById('modeBadge').textContent='Demo mode — data saved in this browser (login to use real shop data)';
+}
+render();
+  }catch(err){
+document.getElementById('modeBadge').textContent='Database error';
+document.getElementById('main').innerHTML='<div class="ph-alert a-bad"><strong>Could not load pharmacy data from database.</strong> '
+  +esc(err&&err.message?err.message:String(err))
+  +'<br>No demo data has been shown in place of your real data. <a href="pharmacy.html?demo=1">Open demo mode</a> or reload after checking login.</div>';
+  }
+})();
 </script>
 </body></html>

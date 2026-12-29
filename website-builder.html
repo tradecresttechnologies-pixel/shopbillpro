@@ -998,7 +998,9 @@ body{
             <div><label class="lbl">Pharmacist qualification<span class="req">*</span></label>
               <input class="inp" id="ph-pharmacist-qual" maxlength="80" placeholder="e.g. B.Pharm / D.Pharm"></div>
             <div><label class="lbl">Pharmacist photo URL<span class="req">*</span></label>
-              <input class="inp" id="ph-pharmacist-photo" maxlength="500" placeholder="https://…/pharmacist.jpg"></div>
+              <input class="inp" id="ph-pharmacist-photo" maxlength="500" placeholder="https://…/pharmacist.jpg">
+              <input class="inp" type="file" id="ph-pharmacist-photo-file" accept="image/*" style="margin-top:6px">
+              <div id="ph-photo-msg" style="font-size:12px;color:var(--muted,#667)"></div></div>
           </div>
           <div class="form-row">
             <label class="ph-check"><input type="checkbox" id="ph-pharmacist-consent">
@@ -1433,6 +1435,7 @@ body{
 <script src="lib/sector-taxonomy.js"></script>
 <script src="lib/pharmacy-core.js"></script>
 <script src="lib/pharmacy-builder.js"></script>
+<script src="lib/pharmacy-data.js?v=1"></script>
 
 <script>
 const SB_URL = 'https://jfqeirfrkjdkqqixivru.supabase.co';
@@ -2431,10 +2434,6 @@ function collectPharmacySnapshot(profile){
     return snap.rows.length ? snap : _pharmacySnapshot;
   }
   if (_pharmacySnapshot) return api.normalizeSnapshot(profile, _pharmacySnapshot.rows, _pharmacySnapshot.publishedAt);
-  try {
-    const demo = JSON.parse(localStorage.getItem('sbp_pharmacy_demo_v1') || 'null');
-    if (demo && demo.snapshot) return api.normalizeSnapshot(profile, demo.snapshot.rows, demo.snapshot.publishedAt);
-  } catch(_){}
   return null;
 }
 function fillPharmacyForm(profile, snapshot){
@@ -3102,11 +3101,24 @@ async function init(){
   $('business-sector').addEventListener('change', onSectorChange);
   $('business-subtype').addEventListener('change', onSubtypeChange);
   bindPharmacyEvents();
-  if (isPharmacyBuilder() && !$('ph-store-name').value) {
+  const photoFile = $('ph-pharmacist-photo-file');
+  if (photoFile) photoFile.addEventListener('change', async () => {
+    const file = photoFile.files && photoFile.files[0];
+    if (!file || !_shopId) return;
+    const msg = $('ph-photo-msg');
     try {
-      const demo = JSON.parse(localStorage.getItem('sbp_pharmacy_demo_v1') || 'null');
-      if (demo && demo.profile) fillPharmacyForm(demo.profile, demo.snapshot || null);
-    } catch(_){}
+      const res = await window.SBPPharmacyData.create(_sb).uploadPharmacistPhoto(_shopId, file);
+      if (res.ok) { $('ph-pharmacist-photo').value = res.url; if (msg) msg.textContent = 'Photo uploaded.'; updatePharmacyMeter(); }
+      else if (msg) msg.textContent = res.error;
+    } catch(e) { if (msg) msg.textContent = 'Photo upload failed. Paste a photo URL instead.'; }
+  });
+  if (isPharmacyBuilder() && _shopId && window.SBPPharmacyData) {
+    try {
+      const dbPharmacy = await window.SBPPharmacyData.create(_sb).loadProfileForBuilder(_shopId);
+      if (dbPharmacy && dbPharmacy.profile) {
+        fillPharmacyForm(dbPharmacy.profile, dbPharmacy.snapshot || _pharmacySnapshot);
+      }
+    } catch(_){ /* saved website content already prefilled above */ }
   }
   applyPharmacyVisibility();
 
