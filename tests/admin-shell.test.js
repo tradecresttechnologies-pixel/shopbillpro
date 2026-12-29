@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('assert');let n=0;const ok=(c,m)=>{assert(c,m);n++};
-const pages=fs.readdirSync('.').filter(f=>/^admin-.*\.html$/.test(f)&&f!=='admin-login.html');
+const pages=fs.readdirSync('.').filter(f=>/^admin-.*\.html$/.test(f)&&f!=='admin-login.html'&&f!=='admin-offline.html');
 ok(pages.length===17,'17 admin pages '+pages.length);
 for(const p of pages){const s=fs.readFileSync(p,'utf8');
   ok(s.includes('lib/admin-shell.js'),p+' shell js');

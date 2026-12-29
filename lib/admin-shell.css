@@ -87,3 +87,25 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(245,166,35,.35)!i
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .admin-nav-badge{margin-left:auto;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#c62828;color:#fff;font-size:11px;font-weight:700;display:inline-grid;place-items:center}
+
+/* ── Admin PWA: bottom nav, install banner, safe areas ── */
+.admin-bottom-nav{display:none}
+.admin-install-banner{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:100001;display:flex;align-items:center;gap:12px;padding:12px 14px;background:rgba(23,23,38,.97);border:1px solid var(--adm-border-strong);border-radius:16px;box-shadow:var(--adm-shadow);color:var(--adm-text)}
+.admin-install-banner img{width:44px;height:44px;border-radius:11px}
+.admin-install-banner div{flex:1;min-width:0}
+.admin-install-banner strong{display:block;font-size:15px}
+.admin-install-banner span{display:block;color:var(--adm-muted);font-size:12.5px;margin-top:2px}
+.admin-install-banner button{min-height:44px;padding:10px 16px;border:0;border-radius:11px;background:linear-gradient(135deg,var(--adm-accent),var(--adm-accent-2));color:#1a1205;font:inherit;font-weight:800;cursor:pointer}
+.admin-install-banner [data-dismiss]{background:transparent;color:var(--adm-muted);font-size:22px;padding:6px 10px}
+@media (max-width:700px){
+  .admin-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:100000;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(13,13,22,.97);border-top:1px solid var(--adm-border);backdrop-filter:blur(14px);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .admin-bottom-nav a,.admin-bottom-nav button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border:0;background:transparent;color:var(--adm-muted);font:inherit;font-size:11px;font-weight:700;text-decoration:none;cursor:pointer;border-radius:12px}
+  .admin-bottom-nav svg{width:22px;height:22px}
+  .admin-bottom-nav a.active{color:var(--adm-accent)}
+  .admin-bottom-nav a.active:before{content:"";position:absolute;top:2px;width:26px;height:3px;border-radius:99px;background:var(--adm-accent)}
+  .admin-bottom-nav .admin-nav-badge{position:absolute;top:4px;right:calc(50% - 22px);margin:0}
+  body.admin-has-bottom-nav .main-content{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+  body.admin-has-bottom-nav .admin-install-banner{bottom:calc(82px + env(safe-area-inset-bottom))}
+  .admin-menu-btn{top:calc(14px + env(safe-area-inset-top))}
+}
+@media (display-mode:standalone){.admin-topbar{top:calc(8px + env(safe-area-inset-top))}}
