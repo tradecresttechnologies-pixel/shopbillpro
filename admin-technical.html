@@ -124,6 +124,17 @@
       background: rgba(239, 68, 68, 0.1);
     }
 
+    .health-status.unknown {
+      background: rgba(138, 138, 168, 0.12);
+      color: #8A8AA8;
+    }
+
+    .not-connected {
+      color: #8A8AA8;
+      font-weight: 500;
+      cursor: help;
+    }
+
     .health-info {
       flex: 1;
     }
@@ -321,37 +332,39 @@
     <div class="main-content">
       <div class="header">
         <h1>Technical Health</h1>
-        <p>System status, performance, and monitoring</p>
+        <p>System status, performance, and monitoring — every number below is a live count, or it says Not connected yet</p>
+        <p id="migrationNote" style="display:none;margin-top:8px;color:#FCD34D;font-size:13px">⚠️ Migration 111 (admin_health + error log) is not run yet — showing basic probes only. Run db/migrations/111_admin_health_error_log.sql in the Supabase SQL Editor for full real counts.</p>
       </div>
 
-      <!-- Health Status Grid -->
+      <!-- Health Status Grid: every status below comes from a real
+           probe in AdminDB.getTechnicalHealth(), or says so. -->
       <div class="health-grid">
         <div class="health-card">
-          <div class="health-status operational">✓</div>
+          <div class="health-status unknown" id="supabaseIcon">…</div>
           <div class="health-info">
             <div class="health-name">Supabase</div>
-            <div class="health-detail" id="supabaseStatus">Operational</div>
+            <div class="health-detail" id="supabaseStatus">Checking…</div>
           </div>
         </div>
         <div class="health-card">
-          <div class="health-status operational">✓</div>
+          <div class="health-status unknown" id="hostingIcon">—</div>
           <div class="health-info">
-            <div class="health-name">Netlify</div>
-            <div class="health-detail" id="netlifyStatus">All deployments active</div>
+            <div class="health-name">Hosting</div>
+            <div class="health-detail" id="hostingStatus" title="Not connected yet — no monitoring source is wired for this metric, so no number is shown instead of a made-up one.">Not connected yet — deploy status is not wired</div>
           </div>
         </div>
         <div class="health-card">
-          <div class="health-status operational">✓</div>
+          <div class="health-status unknown" id="apiIcon">…</div>
           <div class="health-info">
-            <div class="health-name">API</div>
-            <div class="health-detail" id="apiStatus">Responding normally</div>
+            <div class="health-name">Admin API</div>
+            <div class="health-detail" id="apiStatus">Checking…</div>
           </div>
         </div>
         <div class="health-card">
-          <div class="health-status operational">✓</div>
+          <div class="health-status unknown" id="dbIcon">…</div>
           <div class="health-info">
             <div class="health-name">Database</div>
-            <div class="health-detail" id="dbStatus">All tables operational</div>
+            <div class="health-detail" id="dbStatus">Checking…</div>
           </div>
         </div>
       </div>
@@ -361,70 +374,144 @@
         <div class="detail-title">⚡ Performance</div>
         <div class="detail-row">
           <span class="detail-label">API Latency</span>
-          <span class="detail-value"><span id="latency">—</span> ms</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">Uptime (24h)</span>
-          <span class="detail-value"><span id="uptime24h">—</span></span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">Uptime (30d)</span>
-          <span class="detail-value"><span id="uptime30d">—</span></span>
+          <span class="detail-value" title="Measured round-trip of the admin_metrics RPC from this browser"><span id="latency">—</span> ms</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">Database Size</span>
-          <span class="detail-value"><span id="dbSize">—</span></span>
+          <span class="detail-value" id="dbSize" title="pg_database_size() — real size from PostgreSQL">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Database Uptime</span>
+          <span class="detail-value" id="dbUptime" title="Time since PostgreSQL last started (pg_postmaster_start_time)">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">DB Cache Hit Rate</span>
+          <span class="detail-value" id="dbCacheHit" title="pg_stat_database blocks hit / (hit+read), since stats were last reset">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">DB Sessions (active / total)</span>
+          <span class="detail-value" id="dbSessions" title="pg_stat_activity connections to this database">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Website Uptime (24h)</span>
+          <span class="detail-value not-connected" title="Not connected yet — no monitoring source is wired for this metric, so no number is shown instead of a made-up one.">— Not connected yet</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Website Uptime (30d)</span>
+          <span class="detail-value not-connected" title="Not connected yet — no monitoring source is wired for this metric, so no number is shown instead of a made-up one.">— Not connected yet</span>
         </div>
       </div>
 
-      <!-- Error Monitoring -->
+      <!-- Error Monitoring: real counts from webhook_events /
+           admin_audit_log. Dash = read blocked, never a guess. -->
       <div class="detail-card">
-        <div class="detail-title">🚨 Error Logs</div>
+        <div class="detail-title">🚨 Errors &amp; Activity (real counts)</div>
         <div class="detail-row">
-          <span class="detail-label">Errors (24h)</span>
+          <span class="detail-label">Webhook errors (24h)</span>
           <span class="detail-value">
-            <span class="status-badge error" id="errors24h">12</span>
+            <span class="status-badge warning" id="errors24h" title="webhook_events rows in the last 24h with a process_error">—</span>
           </span>
         </div>
         <div class="detail-row">
-          <span class="detail-label">Warnings (24h)</span>
+          <span class="detail-label">Webhook events (24h)</span>
+          <span class="detail-value" id="webhookTotal24h" title="All webhook_events rows in the last 24h">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Failed webhooks (24h)</span>
           <span class="detail-value">
-            <span class="status-badge warning" id="warnings24h">45</span>
+            <span class="status-badge warning" id="failedWebhooks" title="Webhook errors divided by webhook events in the last 24h">—</span>
           </span>
         </div>
         <div class="detail-row">
-          <span class="detail-label">Failed API Calls</span>
+          <span class="detail-label">Unprocessed webhooks</span>
+          <span class="detail-value" id="webhookUnprocessed" title="webhook_events rows still marked processed = false">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Admin audit actions (24h)</span>
+          <span class="detail-value" id="auditActions24h" title="admin_audit_log rows in the last 24h">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Client JS Errors (24h)</span>
           <span class="detail-value">
-            <span class="status-badge ok" id="failedCalls">0.2%</span>
+            <span class="status-badge warning" id="clientErrors24h" title="Browser errors reported by lib/client-error-hook.js into client_error_log (de-duped occurrences, last 24h)">—</span>
           </span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Client JS Warnings (24h)</span>
+          <span class="detail-value" id="clientWarnings24h" title="Browser warnings reported into client_error_log (last 24h)">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Client JS Errors (7d)</span>
+          <span class="detail-value" id="clientErrors7d" title="Browser errors reported into client_error_log (last 7 days)">—</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">Failed DB Queries</span>
-          <span class="detail-value">
-            <span class="status-badge ok" id="failedQueries">0.1%</span>
-          </span>
+          <span class="detail-value not-connected" title="Not connected yet — no monitoring source is wired for this metric, so no number is shown instead of a made-up one.">— Not connected yet</span>
         </div>
       </div>
 
-      <!-- Service Status -->
+      <!-- Service Status: real counts from admin_metrics +
+           admin_support_unread; the rest honestly not connected. -->
       <div class="detail-card">
         <div class="detail-title">📊 Service Status</div>
         <div class="detail-row">
           <span class="detail-label">Last Health Check</span>
-          <span class="detail-value" id="lastCheck">Just now</span>
+          <span class="detail-value" id="lastCheck">Not checked yet</span>
         </div>
         <div class="detail-row">
-          <span class="detail-label">Active Sessions</span>
-          <span class="detail-value" id="activeSessions">847</span>
+          <span class="detail-label">Total Shops</span>
+          <span class="detail-value" id="totalShops" title="From the admin_metrics RPC">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Active Paid Shops</span>
+          <span class="detail-value" id="activePaid" title="From the admin_metrics RPC">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Signups Today</span>
+          <span class="detail-value" id="todaySignups" title="From the admin_metrics RPC">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Support Unread</span>
+          <span class="detail-value" id="supportUnread" title="From the admin_support_unread RPC">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Total Users</span>
+          <span class="detail-value" id="usersTotal" title="Registered users counted by the admin_health RPC">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Bills Today</span>
+          <span class="detail-value" id="billsToday" title="Non-voided bills created today (Asia/Kolkata), with total amount">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Revenue Today</span>
+          <span class="detail-value" id="revenueToday" title="Active subscriptions created today (Asia/Kolkata)">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Revenue This Month</span>
+          <span class="detail-value" id="revenueMonth" title="Active subscriptions created this calendar month (Asia/Kolkata)">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">MRR</span>
+          <span class="detail-value" id="mrr" title="Monthly recurring revenue from active subscriptions (yearly plans divided by 12)">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Pending Subscriptions</span>
+          <span class="detail-value" id="subsPending" title="Subscriptions waiting for verification">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Open Support Tickets</span>
+          <span class="detail-value" id="openTickets" title="support_tickets with status = open">—</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">Requests/min</span>
-          <span class="detail-value" id="requestsPerMin">2,340</span>
+          <span class="detail-value not-connected" title="Not connected yet — no monitoring source is wired for this metric, so no number is shown instead of a made-up one.">— Not connected yet</span>
         </div>
-        <div class="detail-row">
-          <span class="detail-label">Cache Hit Rate</span>
-          <span class="detail-value" id="cacheHitRate">87.4%</span>
-        </div>
+      </div>
+
+      <!-- Recent browser errors (client_error_log via admin_client_errors) -->
+      <div class="detail-card">
+        <div class="detail-title">🐞 Recent Client Errors</div>
+        <div id="recentErrors" style="font-size:13px;color:#8A8AA8;line-height:1.6">Loading…</div>
       </div>
     </div>
   </div>
@@ -457,15 +544,144 @@
       }
     });
 
-    // Load health data
+    // Load health data — real probes only (see AdminDB.getTechnicalHealth).
+    // Anything without a real source stays "— Not connected yet" in the HTML.
+    function setCard(iconId, statusId, state, text) {
+      const icon = document.getElementById(iconId);
+      icon.className = 'health-status ' + state;
+      icon.textContent = state === 'operational' ? '✓' : state === 'error' ? '✕' : '—';
+      document.getElementById(statusId).textContent = text;
+    }
+    function setCount(id, value) {
+      const el = document.getElementById(id);
+      if (value === null || value === undefined) {
+        el.textContent = '—';
+        el.title = 'Not connected yet — this table read was blocked (RLS) or the table is missing, so no number is shown instead of a made-up one.';
+        if (el.classList.contains('status-badge')) el.className = 'status-badge warning';
+      } else {
+        el.textContent = Number(value).toLocaleString('en-IN');
+      }
+    }
     async function loadHealth() {
-      const health = await db.getSystemHealth();
-      
-      document.getElementById('latency').textContent = health.apiLatency === 'N/A' ? 'N/A' : health.apiLatency;
-      document.getElementById('uptime24h').textContent = '99.95%';
-      document.getElementById('uptime30d').textContent = '99.87%';
-      document.getElementById('dbSize').textContent = '2.4 GB';
-      document.getElementById('lastCheck').textContent = new Date().toLocaleTimeString();
+      let h;
+      try { h = await db.getTechnicalHealth(); }
+      catch (e) { h = { reachable: false, responded: false, latencyMs: null, metrics: null, error: e && e.message }; }
+
+      document.getElementById('latency').textContent =
+        (h.latencyMs === null || h.latencyMs === undefined) ? '—' : h.latencyMs;
+
+      if (h.reachable) {
+        setCard('supabaseIcon', 'supabaseStatus', 'operational', 'Reachable — metrics RPC answered');
+        setCard('apiIcon', 'apiStatus', 'operational', 'admin_metrics responding');
+      } else if (h.responded) {
+        setCard('supabaseIcon', 'supabaseStatus', 'warning', 'Reachable, but admin request was rejected');
+        setCard('apiIcon', 'apiStatus', 'error', 'admin_metrics failed' + (h.error ? ' — ' + h.error : ''));
+      } else {
+        setCard('supabaseIcon', 'supabaseStatus', 'error', 'Unreachable from this browser');
+        setCard('apiIcon', 'apiStatus', 'error', 'No response' + (h.error ? ' — ' + h.error : ''));
+      }
+
+      const tablesReadable = h.webhookTotal24h !== null || h.auditActions24h !== null;
+      if (tablesReadable) {
+        setCard('dbIcon', 'dbStatus', 'operational', 'webhook_events / admin_audit_log readable');
+      } else {
+        setCard('dbIcon', 'dbStatus', 'unknown', 'Table reads blocked (RLS) — not verified');
+      }
+
+      setCount('errors24h', h.webhookErrors24h);
+      if (typeof h.webhookErrors24h === 'number') {
+        document.getElementById('errors24h').className =
+          'status-badge ' + (h.webhookErrors24h > 0 ? 'error' : 'ok');
+      }
+      setCount('webhookTotal24h', h.webhookTotal24h);
+      setCount('webhookUnprocessed', h.webhookUnprocessed);
+      setCount('auditActions24h', h.auditActions24h);
+
+      const fw = document.getElementById('failedWebhooks');
+      if (typeof h.webhookErrors24h === 'number' && typeof h.webhookTotal24h === 'number' && h.webhookTotal24h > 0) {
+        const pct = (h.webhookErrors24h / h.webhookTotal24h) * 100;
+        fw.textContent = pct.toFixed(1) + '%';
+        fw.className = 'status-badge ' + (pct > 0 ? 'error' : 'ok');
+      } else {
+        fw.textContent = '—';
+        fw.className = 'status-badge warning';
+        fw.title = (h.webhookTotal24h === 0)
+          ? 'No webhook events in the last 24h, so there is no failure rate to show.'
+          : 'Not connected yet — webhook_events read was blocked (RLS) or the table is missing.';
+      }
+
+      const m = h.metrics || {};
+      setCount('totalShops', h.metrics ? (m.total_shops ?? null) : null);
+      setCount('activePaid', h.metrics ? (m.active_paid ?? null) : null);
+      setCount('todaySignups', h.metrics ? (m.today_signups ?? null) : null);
+      setCount('supportUnread', h.supportUnread);
+
+      // Full real counts from admin_health (migration 111). When the RPC
+      // is missing these stay as honest dashes and the note explains why.
+      document.getElementById('migrationNote').style.display =
+        (h.reachable && !h.migration111) ? 'block' : 'none';
+      const H = h.health || {};
+      const inr = v => (v === null || v === undefined) ? null
+        : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+      const setText = (id, text) => { if (text !== null && text !== undefined)
+        document.getElementById(id).textContent = text; };
+      setText('dbSize', H.db_size_pretty);
+      if (H.db_started_at) {
+        const days = (Date.now() - new Date(H.db_started_at).getTime()) / 86400000;
+        setText('dbUptime', (days >= 1 ? days.toFixed(1) + ' days' : Math.max(0, days * 24).toFixed(1) + ' hours')
+          + ' (since ' + new Date(H.db_started_at).toLocaleString('en-IN', { hour12: true }) + ')');
+      }
+      if (H.db_cache_hit_pct !== null && H.db_cache_hit_pct !== undefined) {
+        setText('dbCacheHit', Number(H.db_cache_hit_pct).toFixed(2) + '%'
+          + (H.db_stats_reset_at ? ' (stats since ' + new Date(H.db_stats_reset_at).toLocaleDateString('en-IN') + ')' : ''));
+      }
+      if (H.db_sessions_active !== undefined && H.db_sessions_active !== null) {
+        setText('dbSessions', H.db_sessions_active + ' / ' + H.db_sessions_total);
+      }
+      setCount('clientErrors24h', H.client_errors_24h ?? null);
+      if (typeof H.client_errors_24h === 'number') {
+        document.getElementById('clientErrors24h').className =
+          'status-badge ' + (H.client_errors_24h > 0 ? 'error' : 'ok');
+      }
+      setCount('clientWarnings24h', H.client_warnings_24h ?? null);
+      setCount('clientErrors7d', H.client_errors_7d ?? null);
+      setCount('usersTotal', H.users_total ?? null);
+      if (H.users_source) document.getElementById('usersTotal').title =
+        'Counted from ' + H.users_source + ' by the admin_health RPC';
+      if (H.bills_today !== null && H.bills_today !== undefined) {
+        setText('billsToday', Number(H.bills_today).toLocaleString('en-IN')
+          + ' bills · ' + inr(H.bills_today_amount));
+      }
+      setText('revenueToday', inr(H.revenue_today));
+      setText('revenueMonth', inr(H.revenue_month));
+      setText('mrr', inr(H.mrr));
+      setCount('subsPending', H.subs_pending ?? null);
+      setCount('openTickets', (H.support && H.support.open_tickets) ?? null);
+
+      document.getElementById('lastCheck').textContent =
+        new Date().toLocaleString('en-IN', { hour12: true });
+      loadRecentErrors();
+    }
+
+    async function loadRecentErrors() {
+      const box = document.getElementById('recentErrors');
+      const rows = await db.getClientErrors(10);
+      if (rows === null) {
+        box.textContent = '— Not connected yet. Run migration 111 (client_error_log) to collect and see real browser errors here.';
+        return;
+      }
+      if (!rows.length) {
+        box.textContent = 'No client errors recorded yet. Browser errors from the app and admin pages will appear here.';
+        return;
+      }
+      box.innerHTML = rows.map(r =>
+        '<div style="padding:8px 0;border-bottom:1px solid rgba(124,58,237,.1)">'
+        + '<span class="status-badge ' + (r.level === 'warning' ? 'warning' : 'error') + '">'
+        + esc(r.level) + ' ×' + esc(r.occurrences) + '</span> '
+        + '<span style="color:#F0EFF8">' + esc(r.message) + '</span><br>'
+        + '<small>' + esc(r.page || '') + ' · ' + esc(r.source) + ' · last '
+        + esc(new Date(r.last_seen_at).toLocaleString('en-IN', { hour12: true })) + '</small></div>'
+      ).join('');
     }
 
     // Refresh health every 30 seconds

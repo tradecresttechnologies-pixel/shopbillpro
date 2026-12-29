@@ -207,6 +207,84 @@ class AdminDB {
     return Object.values(buckets).sort((a,b)=>a.date.localeCompare(b.date));
   }
 
+  // ─────────────────────────────────────────────────────────
+  // Technical health — REAL probes only, never invented numbers.
+  // latency = measured admin_metrics RPC round-trip.
+  // webhook/audit counts = head-count queries (null if RLS/table
+  // blocks the read -> page shows "Not connected yet", not a guess).
+  // supportUnread = admin_support_unread RPC (null on failure).
+  // No uptime / sessions / req-per-min / cache source exists, so
+  // this method deliberately does not return any.
+  // ─────────────────────────────────────────────────────────
+  async getTechnicalHealth() {
+    if (!this.sb) return { reachable: false, responded: false, latencyMs: null, metrics: null,
+      error: 'Supabase library failed to load on this page.',
+      webhookTotal24h: null, webhookErrors24h: null, webhookUnprocessed: null,
+      auditActions24h: null, supportUnread: null };
+    const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    let metrics = null, error = null, responded = false, health = null;
+    // Primary: admin_health RPC (migration 111) — all counts real, one call.
+    try {
+      const { data, error: e } = await this.sb.rpc('admin_health', { p_token: this._token() });
+      responded = true; // server answered, even if it rejected the token
+      if (!e && data) health = data;
+      else if (e && !/admin_health|schema cache|Could not find/i.test(e.message || '')) {
+        error = e.message || String(e);
+      }
+    } catch (e) { error = (e && e.message) ? e.message : String(e); }
+    if (health) {
+      const latencyMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+      const wh = health.webhook || {}, sup = health.support || {}, aud = health.audit || {};
+      return { reachable: true, responded: true, latencyMs, health, migration111: true,
+        metrics: { total_shops: health.shops_total, active_paid: health.active_paid,
+                   today_signups: health.shops_today },
+        error: null,
+        webhookTotal24h: wh.total_24h ?? null, webhookErrors24h: wh.errors_24h ?? null,
+        webhookUnprocessed: wh.unprocessed ?? null,
+        auditActions24h: aud.actions_24h ?? null,
+        supportUnread: sup.unread ?? null };
+    }
+    // Fallback (migration 111 not run yet): basic real probes only.
+    error = null; responded = false;
+    try {
+      const { data, error: e } = await this.sb.rpc('admin_metrics', { p_admin_token: this._token() });
+      responded = true;
+      if (e) error = e.message || String(e); else metrics = data;
+    } catch (e) { error = (e && e.message) ? e.message : String(e); }
+    const latencyMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+    const since = new Date(Date.now() - 86400000).toISOString();
+    const count = async (q) => {
+      try { const { count: c, error: e } = await q; return e ? null : c; }
+      catch (_) { return null; }
+    };
+    const [webhookTotal24h, webhookErrors24h, webhookUnprocessed, auditActions24h] = await Promise.all([
+      count(this.sb.from('webhook_events').select('id', { count: 'exact', head: true }).gte('created_at', since)),
+      count(this.sb.from('webhook_events').select('id', { count: 'exact', head: true }).gte('created_at', since).not('process_error', 'is', null)),
+      count(this.sb.from('webhook_events').select('id', { count: 'exact', head: true }).eq('processed', false)),
+      count(this.sb.from('admin_audit_log').select('id', { count: 'exact', head: true }).gte('created_at', since))
+    ]);
+    let supportUnread = null;
+    try {
+      const { data, error: e } = await this.sb.rpc('admin_support_unread', { p_token: this._token() });
+      if (!e && typeof data === 'number') supportUnread = data;
+    } catch (_) { /* stays null -> honest dash */ }
+    return { reachable: !!metrics, responded, latencyMs, metrics, error, health: null,
+      migration111: false,
+      webhookTotal24h, webhookErrors24h, webhookUnprocessed, auditActions24h, supportUnread };
+  }
+
+  // Recent browser errors from client_error_log (migration 111).
+  // Returns null when the RPC is missing/blocked -> page shows honest dash.
+  async getClientErrors(limit = 10) {
+    if (!this.sb) return null;
+    try {
+      const { data, error } = await this.sb.rpc('admin_client_errors',
+        { p_token: this._token(), p_limit: limit });
+      if (error) return null;
+      return Array.isArray(data) ? data : [];
+    } catch (_) { return null; }
+  }
+
   _mock() {
     return {
       total_shops: 0, pro_shops: 0, business_shops: 0, free_shops: 0,
