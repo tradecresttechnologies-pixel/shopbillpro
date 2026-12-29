@@ -176,7 +176,7 @@ const inserts = (sb, t) => sb.calls.filter(c => c.table === t && c.op === 'inser
   sb = mockSb({
     'pharmacy_prescriptions:insert': { data: { id: 'rx-1' }, error: null },
     'pharmacy_sales_register:insert': { data: null, error: null },
-    'pharmacy_batches:select': { data: { quantity_on_hand: 10 }, error: null },
+    'pharmacy_batches:select': { data: { quantity_on_hand: 10, expiry_date: '2099-12-01', batch_number: 'B1' }, error: null },
     'pharmacy_batches:update': { data: null, error: null },
     'bills:select': { data: null, error: null },
     'bills:insert': { data: null, error: { message: 'bills down' } }
@@ -190,7 +190,7 @@ const inserts = (sb, t) => sb.calls.filter(c => c.table === t && c.op === 'inser
   sb = mockSb({
     'pharmacy_prescriptions:insert': { data: { id: 'rx-1' }, error: null },
     'pharmacy_sales_register:insert': { data: null, error: null },
-    'pharmacy_batches:select': { data: { quantity_on_hand: 10 }, error: null },
+    'pharmacy_batches:select': { data: { quantity_on_hand: 10, expiry_date: '2099-12-01', batch_number: 'B1' }, error: null },
     'pharmacy_batches:update': { data: null, error: null },
     'bills:select': { data: null, error: null },
     'bills:insert': { data: { id: 'bill-4' }, error: null },

@@ -43,11 +43,11 @@ eq(P.sellableQty(batches, today), 60, 'sellable excludes expired');
 // POS guards: schedule + MRP
 const h1 = {brand:'Alprazolam',schedule:'H1',mrp:64};
 ok(!P.posLineGuard(h1,{price:60},{}).ok, 'H1 without prescription blocked');
-ok(P.posLineGuard(h1,{price:60},{prescriberName:'Dr A',patientName:'B',pharmacistName:'Anita'}).ok, 'H1 with prescription allowed');
+ok(P.posLineGuard(h1,{price:60},{prescriberName:'Dr A',prescriberAddress:'Clinic',patientName:'B',patientAddress:'Home',prescriptionDate:'2026-12-29',pharmacistName:'Anita'}).ok, 'H1 with prescription allowed');
 ok(!P.posLineGuard({schedule:'OTC',mrp:32},{price:40},{}).ok, 'price above MRP blocked');
 ok(P.posLineGuard({schedule:'OTC',mrp:32},{price:32},{}).ok, 'price at MRP allowed');
 ok(P.posLineGuard({schedule:'X',mrp:100},{price:90},{prescriberName:'Dr',patientName:'P',pharmacistName:'A'})
-  .warnings.some(w=>/duplicate/i.test(w)), 'Schedule X duplicate warning');
+  .errors.some(w=>/duplicate/i.test(w)), 'Schedule X duplicate hard block');
 
 // Public snapshot: retail hides PTR, hospital shows PTR/PTC, no patient data
 const meds=[{id:'m1',brand:'Para',generic:'Paracetamol',manufacturer:'Cipla',pack:'15',mrp:32,ptr:22,ptc:30}];

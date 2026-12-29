@@ -12,6 +12,6 @@ ok(!css.includes('--teal'),'old teal theme gone');
 ok(css.includes('@media(max-width:640px)')&&css.includes('attr(data-label)'),'phone table cards');
 ok(css.includes('min-height:44px')&&css.includes('min-height:46px'),'touch targets');
 ok(css.includes('overflow-x:hidden'),'no h overflow');
-for(const s of ['dashboard','medicines','purchase','profile','registers','public']) ok(eng.includes('pharmacy.html#'+s),'sidebar link '+s);
+for(const s of ['dashboard','medicines','purchase','profile','prescriptions','expiry','public']) ok(eng.includes('pharmacy.html#'+s),'sidebar link '+s);
 for(const f of ['dashboard.html','bills.html','billing.html','customers.html','reports.html','settings.html']) ok(fs.existsSync(f),'link target '+f);
 console.log('pharmacy-shell: '+n+' assertions passed');

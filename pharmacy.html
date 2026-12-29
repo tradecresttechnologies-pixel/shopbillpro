@@ -52,13 +52,16 @@ var ICONS = {
  purchase:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.5 12h11L21 8H6"/><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/></svg>',
  pos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h14v18l-2-1.5L15 21l-3-1.5L9 21l-2-1.5L5 21z"/><path d="M9 8h6M9 12h6"/></svg>',
  registers:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11"/></svg>',
+ expiry:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>',
+ prescriptions:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
  public:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18M12 3c-3 3.5-3 14 0 18"/></svg>',
  check:'<svg viewBox="0 0 24 24" fill="none" stroke="#087f5b" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 5-5.5"/></svg>',
  cross:'<svg viewBox="0 0 24 24" fill="none" stroke="#c92a2a" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>'
 };
 var SECTIONS = [
- ['dashboard','Dashboard'],['profile','Profile and Compliance'],['medicines','Medicines and Batches'],
- ['purchase','Purchase Entry'],['pos','Pharmacy Billing'],['registers','Registers'],['public','Public Website']
+ ['dashboard','Dashboard'],['pos','Pharmacy Billing'],['medicines','Drug Database'],['expiry','Expiry Alerts'],
+ ['prescriptions','Prescriptions'],['purchase','Purchase Entry'],['profile','Profile and Compliance'],
+ ['registers','Registers'],['public','Public Website']
 ];
 function seed(){
   var now = new Date(), y = now.getFullYear();
@@ -129,7 +132,8 @@ function viewDashboard(){
   var h1Today = state.sales.filter(function(s){return s.date===today && s.items.some(function(i){return i.schedule==='H1';});}).length;
   var salesToday = state.sales.filter(function(s){return s.date===today;}).reduce(function(a,s){return a+s.total;},0);
   var html = head('Pharmacy Dashboard','Compliance, stock risk and weekly public update at a glance.');
-  if(weekly.stale) html += '<div class="ph-alert a-warn"><strong>Weekly stock update due.</strong> '+esc(weekly.label)+'. Publish the public stock list from the Public Website section.</div>';
+  P.complianceAlerts(state.profile,state.snapshot,state.medicines,state.batches).forEach(function(a){ html += '<div class="ph-alert '+(a.level==='bad'?'a-bad':'a-warn')+'">'+esc(a.text)+'</div>'; });
+  if(false) html += '<div class="ph-alert a-warn"><strong>Weekly stock update due.</strong> '+esc(weekly.label)+'. Publish the public stock list from the Public Website section.</div>';
   if(alerts.expired.length) html += '<div class="ph-alert a-bad"><strong>'+alerts.expired.length+' expired batch(es)</strong> are blocked from sale. Move them to the Not for Sale area.</div>';
   html += '<div class="ph-grid">'
     + '<div class="ph-card" style="text-align:center"><div class="k">Compliance Score</div><div class="ph-ring" style="--p:'+c.score+'"><b>'+c.score+'%</b></div><div class="d">'+c.done+' of '+c.total+' checks complete</div></div>'
@@ -278,11 +282,12 @@ function viewMedicines(){
   html+='<div class="ph-card" style="margin-top:16px"><div class="k">Import Stock CSV (Marg / Busy / Vyapar)</div>'
     + '<p class="ph-sub">Columns are matched automatically: Item Name, Generic, Company, Batch, Expiry, Quantity, MRP, PTR. Review the preview before importing.</p>'
     + '<input type="file" id="csvFile" accept=".csv,text/csv"><div id="csvPreview"></div></div>';
-  html+='<div class="ph-card" style="margin-top:16px;overflow-x:auto"><table class="ph"><tr><th>Medicine</th><th>Schedule</th><th>MRP</th><th>Sellable Stock</th><th>Batches (FEFO)</th><th>Status</th></tr>'
+  html+='<div class="ph-card" style="margin-top:16px"><div class="k">Drug Database — Search Medicines</div><input id="drugSearch" type="search" placeholder="Search brand, generic, manufacturer, schedule..." style="width:100%;margin-top:10px;padding:11px 12px;border:1px solid var(--bord,#ddd);border-radius:10px;background:transparent;color:inherit"></div>';
+  html+='<div class="ph-card" style="margin-top:16px;overflow-x:auto"><table class="ph" id="drugTable"><tr><th>Medicine</th><th>Schedule</th><th>MRP</th><th>Sellable Stock</th><th>Batches (FEFO)</th><th>Status</th></tr>'
     + state.medicines.map(function(m){
         var bs=batchesOf(m.id).slice().sort(function(a,b){return new Date(a.expiry)-new Date(b.expiry);});
         var qty=P.sellableQty(bs);
-        return '<tr><td><strong>'+esc(m.brand)+'</strong><br><span style="color:var(--muted)">'+esc(m.generic)+' '+esc(m.strength)+' · '+esc(m.manufacturer)+'</span></td>'
+        return '<tr data-search="'+esc((m.brand+' '+m.generic+' '+m.manufacturer+' '+m.schedule).toLowerCase())+'"><td><strong>'+esc(m.brand)+'</strong><br><span style="color:var(--muted)">'+esc(m.generic)+' '+esc(m.strength)+' · '+esc(m.manufacturer)+'</span></td>'
           +'<td>'+scheduleTag(m.schedule)+'</td><td>'+inr(m.mrp)+'</td><td><strong>'+qty+'</strong></td>'
           +'<td>'+bs.map(function(b){return esc(b.batchNo)+' · exp '+esc(String(b.expiry).slice(0,7))+' · '+b.qty+(P.isExpired(b)?' <span class="ph-tag t-bad">Expired — Not for Sale</span>':'');}).join('<br>')+'</td>'
           +'<td>'+(qty<=num(m.reorderLevel||10)?'<span class="ph-tag t-warn">Low Stock</span>':'<span class="ph-tag t-ok">In Stock</span>')+'</td></tr>';
@@ -291,6 +296,8 @@ function viewMedicines(){
 }
 var csvPending=null;
 function bindMedicines(){
+  var search=document.getElementById('drugSearch');
+  if(search) search.oninput=function(){ var q=search.value.toLowerCase(); document.querySelectorAll('#drugTable tr[data-search]').forEach(function(tr){ tr.style.display=tr.dataset.search.indexOf(q)>-1?'':'none'; }); };
   var form=document.getElementById('medForm');
   if(form) form.onsubmit=async function(e){
     e.preventDefault(); var d=formData(form);
@@ -395,7 +402,10 @@ function viewPOS(){
     + field('Selling Price (Rs, incl. GST)','price','',{type:'number',step:'0.01',placeholder:'Blank = PTC / MRP'})
     + '</div><div class="ph-actions"><button class="ph-btn secondary" type="submit">Add to Bill</button></div></form>'
     + '<div class="k" style="margin-top:20px">Prescription Details (Schedule H / H1 / X)</div><div class="ph-form" style="margin-top:12px">'
-    + field('Prescriber Name','rx_prescriber','')+field('Patient Name','rx_patient','')
+    + field('Prescriber Name','rx_prescriber','')+field('Prescriber Address','rx_prescriber_addr','')
+    + field('Patient Name','rx_patient','')+field('Patient Address','rx_patient_addr','')
+    + field('Prescription Date','rx_date',new Date().toISOString().slice(0,10),{type:'date'})
+    + field('Repeat Dispensing Allowed','rx_repeat',false,{type:'checkbox',checkLabel:'Prescriber has allowed repeat'})
     + field('Dispensing Pharmacist','rx_pharmacist',(state.profile.pharmacists[0]||{}).name||'')
     + field('Schedule X Duplicate Retained','rx_dup',false,{type:'checkbox',checkLabel:'Duplicate copy retained'})
     + '</div></div>';
@@ -418,17 +428,22 @@ function bindPOS(){
     e.preventDefault(); var d=formData(form), m=med(d.medicineId);
     var price=num(d.price)||num(m.ptc)||num(m.mrp), qty=num(d.qty)||1;
     var rx={prescriberName:document.querySelector('[name=rx_prescriber]').value,
+            prescriberAddress:document.querySelector('[name=rx_prescriber_addr]').value,
             patientName:document.querySelector('[name=rx_patient]').value,
+            patientAddress:document.querySelector('[name=rx_patient_addr]').value,
+            prescriptionDate:document.querySelector('[name=rx_date]').value,
+            repeatAllowed:document.querySelector('[name=rx_repeat]').checked,
+            has20F:state.profile.licences.some(function(l){return l.form==='20F'&&l.number;}),
             pharmacistName:document.querySelector('[name=rx_pharmacist]').value,
             duplicateRetained:document.querySelector('[name=rx_dup]').checked};
     var guard=P.posLineGuard(m,{price:price},rx);
-    var alloc=P.fefoAllocate(batchesOf(m.id),qty);
+    var alloc=P.fefoAllocate(P.availableBatches(batchesOf(m.id),cart,m.id),qty);
     var errors=guard.errors.slice();
     if(alloc.shortfall>0) errors.push('Only '+alloc.fulfilled+' sellable units in stock (expired batches excluded).');
     if(errors.length){
       document.getElementById('posMsg').innerHTML='<div class="ph-alert a-bad"><strong>Cannot add:</strong><br>'+errors.map(esc).join('<br>')+'</div>'; return;
     }
-    cart.push({medicineId:m.id,brand:m.brand,schedule:m.schedule,qty:qty,price:price,mrp:m.mrp,
+    cart.push({medicineId:m.id,brand:m.brand,generic:m.generic,manufacturer:m.manufacturer,schedule:m.schedule,qty:qty,price:price,mrp:m.mrp,
       gstRate:m.gstRate,allocations:alloc.allocations,prescription:rx});
     document.getElementById('posMsg').innerHTML=guard.warnings.length
       ? '<div class="ph-alert a-warn">'+guard.warnings.map(esc).join('<br>')+'</div>' : '';
@@ -478,37 +493,37 @@ function bindCart(){
 function printBill(billNo){
   var s=state.sales.filter(function(x){return x.billNo===billNo;})[0]; if(!s) return;
   var w=window.open('','_blank');
-  w.document.write('<h2>'+esc(state.profile.storeName)+'</h2><p>'+esc(state.profile.premisesAddress)+'<br>Drug Licence No: '+esc(s.licenceNo)
-    +'<br>Bill '+esc(s.billNo)+' · '+esc(s.date)+'</p><table border="1" cellspacing="0" cellpadding="6"><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>Amount</th></tr>'
-    + s.items.map(function(i){return '<tr><td>'+esc(i.brand)+'</td><td>'+esc(i.allocations.map(function(a){return a.batchNo;}).join(', '))
-      +'</td><td>'+esc(i.allocations.map(function(a){return String(a.expiry).slice(0,7);}).join(', '))+'</td><td>'+i.qty+'</td><td>'+inr(i.qty*i.price)+'</td></tr>';}).join('')
-    + '</table><p><strong>Total (incl. GST): '+inr(s.total)+'</strong></p>');
-  w.document.close(); w.print();
+  if(!w){ alert('Popup blocked. Please allow popups to print the bill.'); return; }
+  w.document.write(P.formatBillHtml(state.profile,s));
+  w.document.close(); w.focus(); w.print();
 }
 
 function registerRows(kind){
-  var rows=[];
-  state.sales.forEach(function(s){
-    s.items.forEach(function(i){
-      var rx=i.prescription||{};
-      if(kind==='prescription' && P.RX_SCHEDULES.indexOf(i.schedule)>=0)
-        rows.push([s.date,s.billNo,rx.prescriberName,rx.patientName,i.brand,i.qty,i.allocations.map(function(a){return a.batchNo;}).join(', '),rx.pharmacistName]);
-      if(kind==='h1' && i.schedule==='H1')
-        rows.push([s.date,rx.prescriberName,rx.patientName,i.brand,i.qty]);
-      if(kind==='x' && i.schedule==='X')
-        rows.push([s.date,s.billNo,rx.prescriberName,rx.patientName,i.brand,i.qty,rx.duplicateRetained?'Yes':'No']);
+  var rows=[], serial=0;
+  state.sales.forEach(function(sale){
+    sale.items.forEach(function(i){
+      var rx=i.prescription||{}, batch=i.allocations.map(function(a){return a.batchNo;}).join(', '),
+          exp=i.allocations.map(function(a){return String(a.expiry).slice(0,7);}).join(', ');
+      var base=[++serial,sale.date,sale.billNo,rx.prescriberName||'',rx.prescriberAddress||'',rx.patientName||'',rx.patientAddress||'',i.brand,i.manufacturer||'',i.qty,batch,exp,rx.pharmacistName||'',P.retentionUntil(kind,sale.date)];
+      if(kind==='prescription' && P.RX_SCHEDULES.indexOf(i.schedule)>=0) rows.push(base);
+      if(kind==='h1' && i.schedule==='H1') rows.push(base);
+      if(kind==='x' && i.schedule==='X') rows.push(base.concat([rx.duplicateRetained?'Yes':'No']));
+      if(kind==='c' && i.schedule==='C') rows.push(base);
     });
   });
-  if(kind==='purchase') rows=state.purchases.map(function(x){
-    return [x.date,x.supplier,x.supplierLicence,x.invoiceNo,(med(x.medicineId)||{}).brand||'',x.batchNo,String(x.expiry).slice(0,7),x.qty];
-  });
+  if(kind==='purchase'){
+    state.purchases.forEach(function(p){ (p.items||[]).forEach(function(it){
+      rows.push([p.date,p.supplier,p.supplierLicence,p.invoice,it.brand||it.medicine||'',it.batchNo||'',String(it.expiry||'').slice(0,7),it.qty,P.retentionUntil('purchase',p.date)]);
+    });});
+  }
   return rows;
 }
 var REGISTERS={
-  prescription:{label:'Prescription Register',note:'Keep records at least 2 years.',cols:['Date','Bill','Prescriber','Patient','Medicine','Qty','Batch','Pharmacist']},
-  h1:{label:'Schedule H1 Register',note:'Separate register. Keep for 3 years, open for inspection.',cols:['Date','Prescriber','Patient','Medicine','Qty']},
-  x:{label:'Schedule X Register',note:'Duplicate prescription copy retained for 2 years.',cols:['Date','Bill','Prescriber','Patient','Medicine','Qty','Duplicate Retained']},
-  purchase:{label:'Purchase Register',note:'Supplier licence and batch traceability.',cols:['Date','Supplier','Supplier Licence','Invoice','Medicine','Batch','Expiry','Qty']}
+  prescription:{label:'Prescription Register',note:'Keep records at least 2 years.',cols:['Serial','Date','Bill','Prescriber','Prescriber Address','Patient','Patient Address','Medicine','Manufacturer','Qty','Batch','Expiry','Pharmacist','Keep Until']},
+  h1:{label:'Schedule H1 Register',note:'Separate register. Keep for 3 years, open for inspection.',cols:['Serial','Date','Bill','Prescriber','Prescriber Address','Patient','Patient Address','Medicine','Manufacturer','Qty','Batch','Expiry','Pharmacist','Keep Until']},
+  x:{label:'Schedule X Register',note:'Duplicate prescription copy retained for 2 years.',cols:['Serial','Date','Bill','Prescriber','Prescriber Address','Patient','Patient Address','Medicine','Manufacturer','Qty','Batch','Expiry','Pharmacist','Keep Until','Duplicate Retained']},
+  c:{label:'Schedule C Register',note:'Schedule C sales without prescription. Keep at least 2 years.',cols:['Serial','Date','Bill','Prescriber','Prescriber Address','Patient','Patient Address','Medicine','Manufacturer','Qty','Batch','Expiry','Pharmacist','Keep Until']},
+  purchase:{label:'Purchase Register',note:'Supplier licence and batch traceability. Keep at least 2 years.',cols:['Date','Supplier','Supplier Licence','Invoice','Medicine','Batch','Expiry','Qty','Keep Until']}
 };
 function viewRegisters(){
   var html=head('Registers','Auto-filled from billing and purchase entries. Print or export for inspection.');
@@ -557,7 +572,7 @@ function viewPublic(){
   html+='<div class="ph-card" style="margin-top:16px"><div class="k">Counter QR Poster (A4)</div>'
     +'<p class="ph-sub">Print and display at the billing counter with the website address.</p>'
     +'<div class="ph-poster" id="poster"><h2 style="margin:0 0 4px">'+esc(state.profile.storeName)+'</h2>'
-    +'<p style="margin:0;color:var(--muted)">Scan for drug licence, pharmacist and medicine stock</p>'
+    +'<p style="margin:0;color:var(--muted)">Scan for drug licence, pharmacist and medicine stock<br>लाइसेंस, फार्मासिस्ट और स्टॉक जानकारी के लिए स्कैन करें</p>'
     +'<img class="qr" alt="QR code for public page" src="https://api.qrserver.com/v1/create-qr-code/?size=520x520&data='+encodeURIComponent(publicUrl())+'">'
     +'<p><strong>'+esc(publicUrl())+'</strong></p>'
     +'<p style="color:var(--muted)">Drug Licence: '+esc(state.profile.licences.map(function(l){return 'Form '+l.form+' '+l.number;}).join(' · '))+'</p></div>'
@@ -571,7 +586,7 @@ function viewPublic(){
 function bindPublic(){
   var b=document.getElementById('publishBtn'); if(!b) return;
   b.onclick=async function(){
-    var errors=P.validateProfile(state.profile);
+    var errors=P.publishGuard(state.profile);
     if(errors.length){
       document.getElementById('pubMsg').innerHTML='<div class="ph-alert a-bad"><strong>Complete the profile first:</strong><br>'+errors.map(esc).join('<br>')+'</div>'; return;
     }
@@ -588,10 +603,37 @@ function bindPublic(){
   };
 }
 
-var VIEWS={dashboard:viewDashboard,profile:viewProfile,medicines:viewMedicines,purchase:viewPurchase,
+function viewExpiry(){
+  var alerts=P.stockAlerts(state.medicines,state.batches);
+  var rows=state.batches.map(function(b){ var m=med(b.medicineId)||{}; var days=Math.ceil((new Date(b.expiry)-new Date())/864e5); return {m:m,b:b,days:days}; })
+    .filter(function(x){return x.b.qty>0;}).sort(function(a,b){return a.days-b.days;});
+  var html=head('Expiry Alerts','Expired batches are blocked from sale. Batches expiring within 90 days need action first (FEFO).');
+  html+='<div class="ph-grid">'+card('Expired Batches',alerts.expired.length,'Blocked — move to Not for Sale')
+    +card('Expiring in 90 Days',alerts.expiring.length+' batches','Sell first or return to supplier')
+    +card('Low Stock',alerts.low.length+' medicines','At or below reorder level')+'</div>';
+  html+='<div class="ph-card" style="margin-top:16px;overflow-x:auto"><table class="ph"><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>Status</th></tr>'
+    +(rows.length?rows.map(function(x){ return '<tr><td><strong>'+esc(x.m.brand||'')+'</strong><br><span style="color:var(--muted)">'+esc(x.m.generic||'')+'</span></td><td>'+esc(x.b.batchNo)+'</td><td>'+esc(String(x.b.expiry).slice(0,7))+'</td><td>'+x.b.qty+'</td><td>'+(x.days<0?'<span class="ph-tag t-bad">Expired — Not for Sale</span>':x.days<=90?'<span class="ph-tag t-warn">Expires in '+x.days+' days</span>':'<span class="ph-tag t-ok">OK</span>')+'</td></tr>'; }).join('')
+      :'<tr><td colspan="5">No batches yet. Add medicines or purchase entry.</td></tr>')+'</table></div>';
+  return html;
+}
+function viewPrescriptions(){
+  var html=head('Prescriptions','Prescription, Schedule H1 and Schedule X registers — auto-filled from pharmacy billing.');
+  ['prescription','h1','x'].forEach(function(kind){
+    var r=REGISTERS[kind], rows=registerRows(kind);
+    html+='<div class="ph-card" style="margin-bottom:16px;overflow-x:auto"><div class="k">'+esc(r.label)+'</div>'
+      +'<p class="ph-sub">'+esc(r.note)+' '+rows.length+' entries.</p>'
+      +'<table class="ph"><tr>'+r.cols.map(function(c){return '<th>'+esc(c)+'</th>';}).join('')+'</tr>'
+      +(rows.length?rows.map(function(row){return '<tr>'+row.map(function(c){return '<td>'+esc(c)+'</td>';}).join('')+'</tr>';}).join('')
+                    :'<tr><td colspan="'+r.cols.length+'">No entries yet. Schedule H/H1/X billing will add entries here.</td></tr>')
+      +'</table><div class="ph-actions no-print"><button class="ph-btn secondary" data-export="'+kind+'">Export CSV</button>'
+      +'<button class="ph-btn ghost" onclick="window.print()">Print</button></div></div>';
+  });
+  return html;
+}
+var VIEWS={dashboard:viewDashboard,expiry:viewExpiry,prescriptions:viewPrescriptions,profile:viewProfile,medicines:viewMedicines,purchase:viewPurchase,
            pos:viewPOS,registers:viewRegisters,public:viewPublic};
 var BINDS={profile:bindProfile,medicines:bindMedicines,purchase:bindPurchase,pos:bindPOS,
-           registers:bindRegisters,public:bindPublic};
+           registers:bindRegisters,prescriptions:bindRegisters,public:bindPublic};
 function labelTables(){
   document.querySelectorAll('table.ph').forEach(function(t){
     var heads=[].map.call(t.querySelectorAll('thead th'),function(th){return th.textContent.trim();});

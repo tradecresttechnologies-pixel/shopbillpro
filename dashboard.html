@@ -1493,6 +1493,16 @@ init();
       { icon:'📊', bg:'rgba(6,182,212,.15)',   en:'Reports',    hi:'रिपोर्ट',          action:"goTo('reports.html')" },
       { icon:'📲', bg:'rgba(37,211,102,.15)',  en:'Remind All', hi:'सभी को याद दिलाएं', hi_short:'याद दिलाएं', action:"remindAll()" }
     ],
+    pharmacy: [
+      { icon:'🧾', bg:'rgba(16,185,129,.15)',  en:'Pharmacy POS', hi:'फार्मेसी बिलिंग', action:"goTo('pharmacy.html#pos')" },
+      { icon:'💊', bg:'rgba(6,182,212,.15)',   en:'Medicine Stock', hi:'दवा स्टॉक', action:"goTo('pharmacy.html#medicines')" },
+      { icon:'⏰', bg:'rgba(239,68,68,.15)',   en:'Expiry Alerts', hi:'समाप्ति अलर्ट', action:"goTo('pharmacy.html#expiry')" },
+      { icon:'📝', bg:'rgba(168,85,247,.15)',  en:'Prescriptions', hi:'पर्ची रजिस्टर', action:"goTo('pharmacy.html#prescriptions')" },
+      { icon:'🛒', bg:'rgba(245,166,35,.15)',  en:'Purchase Entry', hi:'खरीद एंट्री', action:"goTo('pharmacy.html#purchase')" },
+      { icon:'🌐', bg:'rgba(37,211,102,.15)',  en:'Publish Stock', hi:'स्टॉक प्रकाशित', action:"goTo('pharmacy.html#public')" },
+      { icon:'📊', bg:'rgba(245,158,11,.15)',  en:'Reports', hi:'रिपोर्ट', action:"goTo('reports.html')" },
+      { icon:'🏛️', bg:'rgba(255,138,0,.15)',   en:'GST Report', hi:'GST रिपोर्ट', action:"goTo('reports.html?tab=gst')" }
+    ],
     healthcare: [
       { icon:'📅', bg:'rgba(245,166,35,.15)',  en:'New Appointment', hi:'नया अपॉइंटमेंट', hi_short:'अपॉइंटमेंट', action:"goTo('appointments.html?action=new')" },
       { icon:'🧾', bg:'rgba(16,185,129,.15)',  en:'New Bill',   hi:'नया बिल',          action:"goTo('billing.html')" },
@@ -1599,6 +1609,33 @@ init();
     }).join('');
   }
 
+  function pharmacyDashboard() {
+    // Relabel KPI cards to pharmacy; fill from pharmacy tables when client available.
+    const cards = document.querySelectorAll('#stats-grid .scard');
+    const labels = [['Today\'s Pharmacy Sales','आज की फार्मेसी बिक्री'],['Medicine Stock Value','दवा स्टॉक मूल्य'],['Expiry Risk (90 Days)','समाप्ति जोखिम'],['Low Stock Medicines','कम स्टॉक दवाएं']];
+    cards.forEach((card,i)=>{ if(labels[i]){ const l=card.querySelector('.sc-lbl'); if(l) l.innerHTML='<span class="lang-en">'+labels[i][0]+'</span><span class="lang-hi">'+labels[i][1]+'</span>'; card.style.cursor='pointer'; card.onclick=()=>goTo(['pharmacy.html#pos','pharmacy.html#medicines','pharmacy.html#expiry','pharmacy.html#medicines'][i]); }});
+    const sub=document.getElementById('greet-s'); if(sub) sub.textContent='Medical store overview — sales, stock, expiry and compliance';
+    const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}'); const shopId=shop.id||localStorage.getItem('sbp_shop_id');
+    const defaults=[['s-today-sub','bills today'],['s-bills-sub','medicines in stock'],['s-out-sub','expired batches blocked']];
+    defaults.forEach(d=>{const e=document.getElementById(d[0]); if(e && !/medicine|expired/.test(e.textContent)) e.textContent=e.textContent.replace(/clients due|all time/,'').trim()+' '+d[1];});
+    const gstSub0=cards[3]&&cards[3].querySelector('.sc-sub'); if(gstSub0) gstSub0.textContent='At or below reorder level';
+    const sb=window._sb; if(!sb||!shopId) return;
+    Promise.all([
+      sb.from('pharmacy_medicines').select('id,brand,reorder_level').eq('shop_id',shopId),
+      sb.from('pharmacy_batches').select('medicine_id,quantity_on_hand,expiry_date,purchase_price').eq('shop_id',shopId)
+    ]).then(([m,b])=>{
+      if(m.error||b.error) return;
+      const meds=m.data||[], batches=b.data||[]; const now=new Date(); const in90=new Date(now.getTime()+90*864e5);
+      let value=0, expiring=0, expired=0; const qtyBy={};
+      batches.forEach(x=>{ const q=Number(x.quantity_on_hand)||0; const exp=new Date(x.expiry_date); if(exp<now){expired++;} else { value+=q*(Number(x.purchase_price)||0); qtyBy[x.medicine_id]=(qtyBy[x.medicine_id]||0)+q; if(exp<=in90) expiring++; }});
+      const low=meds.filter(x=>(qtyBy[x.id]||0)<=(Number(x.reorder_level)||10)).length;
+      const set=(id,v,s)=>{const e=document.getElementById(id); if(e)e.textContent=v; if(s){const se=document.getElementById(s[0]); if(se)se.textContent=s[1];}};
+      set('s-bills','₹'+Math.round(value).toLocaleString('en-IN'),['s-bills-sub',meds.length+' medicines']);
+      set('s-outstanding',expiring+' batches',['s-out-sub',expired+' expired, blocked']);
+      set('s-gst',low+' medicines',null);
+      const gstSub=cards[3]&&cards[3].querySelector('.sc-sub'); if(gstSub) gstSub.textContent='At or below reorder level';
+    }).catch(()=>{});
+  }
   function renderForViewport() {
     if (window.innerWidth >= 1024) {
       // Desktop: lib auto-mounts/reuses #dsb on body
@@ -1619,7 +1656,9 @@ init();
   // sub-second swap synchronously during init.
   try {
     const macro = window.SBPSidebar.macroFor();
-    if (macro && macro !== 'retail') {
+    const isPharm = window.SBPSidebar.isPharmacy && window.SBPSidebar.isPharmacy();
+    if (isPharm) { renderQuickActions('pharmacy'); pharmacyDashboard(); }
+    else if (macro && macro !== 'retail') {
       renderQuickActions(macro);
     }
   } catch (e) {
