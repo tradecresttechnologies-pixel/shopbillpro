@@ -40,7 +40,12 @@ export const BUSINESS_TYPE_LABELS = {
   dharamshala: "Dharamshala", day_room: "Day Room Stay", pg_hostel: "PG / Hostel",
   banquet: "Banquet Hall", camping: "Campsite",
   jewellery: "Jewellery Store", garments: "Clothing Store",
-  pharmacy: "Pharmacy", footwear: "Footwear Store",
+  pharmacy: "Medical Store / Pharmacy", pharmacy_retail: "Medical Store / Pharmacy",
+  hospital_pharmacy: "Hospital Pharmacy", pharmacy_hospital: "Hospital Pharmacy",
+  pharmacy_wholesale: "Pharmacy Wholesale",
+  pharmacy_retail_wholesale: "Pharmacy Retail and Wholesale",
+  jan_aushadhi: "Jan Aushadhi Store", pharmacy_jan_aushadhi: "Jan Aushadhi Store",
+  footwear: "Footwear Store",
   furniture: "Furniture Store", hardware: "Hardware Store",
   mobile_elec: "Mobile & Electronics Store", stationery: "Stationery Store",
   gift_shop: "Gift Shop", auto_parts: "Auto Parts Store",
@@ -154,6 +159,13 @@ export function buildShopDescription(opts) {
     return truncateDescription(d, 160);
   }
 
+  const isPharmacy = /pharmacy|medical store|jan aushadhi/i.test(label || "");
+  if (isPharmacy && !tagline) {
+    let pd = name + " is a licensed " + label.toLowerCase() + (loc ? " in " + loc : "") +
+      ". View drug licence, registered pharmacist, opening hours and weekly medicine stock list.";
+    if (phone) pd += " Call " + phone + ".";
+    return truncateDescription(pd, 160);
+  }
   let d = name;
   if (label && loc) d += " is a " + label + " in " + loc + ".";
   else if (label) d += " is a " + label + ".";
@@ -361,6 +373,7 @@ export function extractSeoFields(shop) {
     mapsUrl: validHttpUrl(pick(content.google_business_url, content.google_maps_url,
       content.maps_url, content.map_url)),
     sameAs: collectSameAs(content),
+    pharmacy: (content.pharmacy && typeof content.pharmacy === "object") ? content.pharmacy : null,
   };
   fields.label = businessTypeLabel(fields.shopType, fields.businessSubtype, fields.sector);
   return fields;
@@ -409,6 +422,29 @@ export function buildLocalBusinessJsonLd(fields, schemaType, url, description) {
   if (specs) ld.openingHoursSpecification = specs;
   else if (f.hours) ld.openingHours = f.hours;
 
+  if (f.pharmacy && typeof f.pharmacy === "object") {
+    const ph = f.pharmacy;
+    const licences = Array.isArray(ph.licences) ? ph.licences.filter(l => l && l.number) : [];
+    if (licences.length) {
+      ld.identifier = licences.map(l => ({
+        "@type": "PropertyValue",
+        name: "Drug Licence Form " + String(l.form || "").toUpperCase(),
+        value: String(l.number),
+      }));
+    }
+    const pharmacist = Array.isArray(ph.pharmacists) ? ph.pharmacists[0] : null;
+    if (pharmacist && pharmacist.name) {
+      ld.employee = {
+        "@type": "Person", name: String(pharmacist.name),
+        jobTitle: "Registered Pharmacist",
+      };
+      if (pharmacist.registrationNumber) ld.employee.identifier = String(pharmacist.registrationNumber);
+      if (pharmacist.qualification) ld.employee.hasCredential = String(pharmacist.qualification);
+    }
+    if (!ld.openingHours && !ld.openingHoursSpecification && ph.openingHours) {
+      ld.openingHours = String(ph.openingHours);
+    }
+  }
   if (f.whatsapp && f.whatsapp !== f.phone) {
     ld.contactPoint = {
       "@type": "ContactPoint",

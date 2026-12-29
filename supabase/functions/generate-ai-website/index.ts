@@ -85,7 +85,103 @@ function fillTemplate(tpl: string, p: Record<string, string>): string {
     .replaceAll("{PHONE}",             p.phone || "")
     .replaceAll("{ROOMS_DATA}",        p.rooms_data    || "(none provided — invent 3 plausible rooms)")
     .replaceAll("{AMENITIES_DATA}",    p.amenities_data || "(none provided — invent 6 relevant amenities)")
-    .replaceAll("{HIGHLIGHTS_DATA}",   p.highlights_data || "(none provided — invent 3-4 plausible items based on business type)");
+    .replaceAll("{HIGHLIGHTS_DATA}",   p.highlights_data || "(none provided — invent 3-4 plausible items based on business type)")
+    .replaceAll("{VERTICAL_SPEC}",     p.vertical_spec || "")
+    .replaceAll("{PHARMACY_DATA}",     p.pharmacy_data || "");
+}
+
+
+/* ── Pharmacy vertical guardrails ──────────────────────────────────
+ * Mirrors lib/pharmacy-builder.js. The client sends body.pharmacy +
+ * body.business_subtype + a strict vertical_spec; the server re-checks
+ * mandatory licence/pharmacist fields, appends the spec to the prompt
+ * (template token or not), and refuses to record generated HTML that
+ * drops the exact licence/registration numbers or adds forbidden
+ * online-sale / government-approval claims. */
+const PHARMACY_SUBTYPES: Record<string, string> = {
+  pharmacy: "pharmacy_retail", pharmacy_retail: "pharmacy_retail",
+  hospital_pharmacy: "pharmacy_hospital", pharmacy_hospital: "pharmacy_hospital",
+  pharmacy_wholesale: "pharmacy_wholesale",
+  pharmacy_retail_wholesale: "pharmacy_retail_wholesale",
+  jan_aushadhi: "pharmacy_jan_aushadhi", pharmacy_jan_aushadhi: "pharmacy_jan_aushadhi",
+};
+function pharmacySubtypeOf(body: any): string {
+  const raw = String(body?.business_subtype || body?.pharmacy?.subtype || "").toLowerCase();
+  return PHARMACY_SUBTYPES[raw] || "";
+}
+function pharmacyErrors(body: any): string[] {
+  const sub = pharmacySubtypeOf(body);
+  if (!sub) return [];
+  const p = body.pharmacy || {};
+  const errors: string[] = [];
+  const need = (v: any, label: string) => { if (!String(v || "").trim()) errors.push(label + " is required."); };
+  need(p.storeName, "Pharmacy name"); need(p.licenceHolder, "Licence holder name");
+  need(p.premisesAddress, "Licensed premises address"); need(p.ownerName, "Owner name");
+  need(p.openingHours, "Opening hours");
+  const forms = sub === "pharmacy_wholesale" ? ["20B", "21B"]
+    : sub === "pharmacy_retail_wholesale" ? ["20", "21", "20B", "21B"] : ["20", "21"];
+  if (p.stocksScheduleX) forms.push("20F");
+  for (const form of forms) {
+    const lic = (p.licences || []).find((l: any) => String(l.form).toUpperCase() === form);
+    if (!lic?.number) errors.push("Drug licence Form " + form + " number is required.");
+    else if (!lic.validUntil) errors.push("Drug licence Form " + form + " validity date is required.");
+  }
+  const ph = (p.pharmacists || [])[0] || {};
+  need(ph.name, "Registered pharmacist name");
+  need(ph.registrationNumber, "Pharmacist registration number");
+  need(ph.qualification, "Pharmacist qualification");
+  need(ph.photoUrl, "Pharmacist photograph");
+  if (ph.consent !== true) errors.push("Pharmacist consent for public display is required.");
+  if (!/^[6-9][0-9]{9}$/.test(String(p.phone || "").replace(/\D/g, "").slice(-10))) {
+    errors.push("Valid 10-digit store phone number is required.");
+  }
+  return errors;
+}
+function pharmacyPromptBlock(body: any): string {
+  const sub = pharmacySubtypeOf(body);
+  if (!sub) return "";
+  const clientSpec = String(body.vertical_spec || "");
+  if (clientSpec.includes("PHARMACY WEBSITE")) return "\n\n" + clientSpec;
+  const p = body.pharmacy || {};
+  const hospital = sub === "pharmacy_hospital";
+  return "\n\nPHARMACY WEBSITE — STRICT COMPLIANCE SPEC (overrides any generic instruction):\n" +
+    "Premium healthcare design. Sections: sticky top bar (Open Now, Call/WhatsApp/Directions, Hindi/English toggle), " +
+    "hero trust badges, licence strip, services, pharmacist card, licence details, weekly medicine stock search, store info/hours, FAQ, footer disclaimer.\n" +
+    "EXACT ENTERED DATA (copy character for character, never invent): " + JSON.stringify(p) + "\n" +
+    "Never invent licence numbers, pharmacist details, prices, medicines or claims; missing data stays a flagged [MISSING: ...] placeholder. " +
+    "Never claim government/FSDA approval. This is an information page, NOT an online medicine store: no order/buy online, cart or checkout. " +
+    "Schedule H, H1 and X medicines only against a valid doctor prescription, by or under the registered pharmacist; never suggest substitution. " +
+    (hospital ? "Hospital pharmacy: show manufacturer, generic, PTR and PTC." : "Retail: never show PTR/PTC or purchase prices.") +
+    " Pharmacy schema JSON-LD with exact licence identifiers, pharmacist, hours, address.";
+}
+function pharmacyHtmlErrors(html: string, body: any): string[] {
+  const sub = pharmacySubtypeOf(body);
+  if (!sub) return [];
+  const errors: string[] = [];
+  const cleaned = html.replace(/not an online medicine store/gi, "");
+  if (/fsda[\s-]*approved|government[\s-]*approved|approved by (the )?(fsda|government|drug)/i.test(cleaned)) {
+    errors.push("forbidden government/FSDA approval claim");
+  }
+  if (/order medicines online|buy medicines online|order online|online medicine store|add to cart|checkout/i.test(cleaned)) {
+    errors.push("forbidden online medicine sale claim");
+  }
+  if (/no prescription (needed|required)|without (a )?prescription/i.test(cleaned)) {
+    errors.push("forbidden prescription-free claim");
+  }
+  const p = body.pharmacy || {};
+  for (const lic of (p.licences || [])) {
+    if (lic.number && !html.includes(String(lic.number))) {
+      errors.push("missing Drug Licence Form " + lic.form + " number");
+    }
+  }
+  const ph = (p.pharmacists || [])[0] || {};
+  if (ph.registrationNumber && !html.includes(String(ph.registrationNumber))) {
+    errors.push("missing pharmacist registration number");
+  }
+  if (sub !== "pharmacy_hospital" && /\bPTR\b|\bPTC\b/.test(html)) {
+    errors.push("retail site must not show PTR/PTC");
+  }
+  return errors;
 }
 
 async function callClaude(prompt: string, apiKey: string): Promise<{ html: string; in_tokens: number; out_tokens: number }> {
@@ -207,6 +303,16 @@ Deno.serve(async (req) => {
       }
     }
     shopName = body.shop_name;
+
+    // Pharmacy: mandatory licence/pharmacist fields, checked server-side
+    // before any AI spend. Client validation alone is not trusted.
+    const phErrors = pharmacyErrors(body);
+    if (phErrors.length) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "pharmacy_fields_missing", errors: phErrors }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     // v3.8: which page to generate. Default 'home' for backward compat.
     const VALID_PAGES = new Set(["home","menu","about","gallery","contact",
@@ -362,7 +468,7 @@ Deno.serve(async (req) => {
       // v3.10: real values resolved from state, not from form body
       shop_slug:       shopSlugVal,
       phone:           shopPhoneNormalized,
-    });
+    }) + pharmacyPromptBlock(body);
 
     // 3. Fetch the right API key — handles 'claude' OR 'anthropic' OR 'groq'
     const apiKey = await getApiKey(providerUsed);
@@ -378,6 +484,12 @@ Deno.serve(async (req) => {
       result = await callGroq(filledPrompt, apiKey);
     } else {
       result = await callClaude(filledPrompt, apiKey);
+    }
+
+    // 4b. Pharmacy guardrail: never record non-compliant generated HTML.
+    const htmlErrors = pharmacyHtmlErrors(result.html, body);
+    if (htmlErrors.length) {
+      throw new Error("pharmacy_guardrail_failed: " + htmlErrors.join("; "));
     }
 
     // 5. Record successful generation

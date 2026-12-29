@@ -116,7 +116,9 @@ function schemaTypeForShopType(shopType: string | null): string {
   // Retail
   if (t === "jewellery") return "JewelryStore";
   if (t === "garments") return "ClothingStore";
-  if (t === "pharmacy") return "Pharmacy";
+  if (["pharmacy","pharmacy_retail","hospital_pharmacy","pharmacy_hospital",
+       "pharmacy_wholesale","pharmacy_retail_wholesale","jan_aushadhi",
+       "pharmacy_jan_aushadhi"].includes(t)) return "Pharmacy";
   if (t === "footwear") return "ShoeStore";
   if (t === "furniture") return "FurnitureStore";
   if (t === "hardware") return "HardwareStore";
@@ -161,7 +163,7 @@ function seoForShop(shop: any, url: string) {
   const description = buildShopDescription(fields);
   const jsonLdScripts =
     `<script type="application/ld+json">${safeJsonLdStringify(
-      buildLocalBusinessJsonLd(fields, schemaTypeForShopType(fields.shopType), url, description))}</script>\n` +
+      buildLocalBusinessJsonLd(fields, schemaTypeForShopType(fields.businessSubtype || fields.shopType), url, description))}</script>\n` +
     `<script type="application/ld+json">${safeJsonLdStringify(
       buildBreadcrumbJsonLd(fields, url, "https://shopbillpro.in/"))}</script>`;
   const meta = buildMetaBlock({

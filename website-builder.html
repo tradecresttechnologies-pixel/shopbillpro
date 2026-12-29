@@ -643,6 +643,21 @@ body{
   font-size:10px;color:var(--t3);text-align:center;
   padding:9px 0 2px;letter-spacing:.4px;opacity:.75;
 }
+
+/* Pharmacy builder section */
+#sec-pharmacy{border-color:#0a7c7266}
+#sec-pharmacy .sec-hd-ic{background:linear-gradient(140deg,#0ca678,#0a7c72 55%,#0a3d57);color:#fff}
+.ph-meter{height:12px;border-radius:999px;background:var(--surf2);overflow:hidden;border:1px solid var(--bord)}
+.ph-meter>div{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#0ca678,#0a7c72);transition:width .3s}
+.ph-missing{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.35);font-size:13px}
+.ph-missing ul{margin:6px 0 0 18px}
+.ph-ready{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:rgba(16,185,129,.10);border:1px solid rgba(16,185,129,.4);font-size:13px;font-weight:600}
+.ph-theme-row{display:flex;gap:10px;flex-wrap:wrap}
+.ph-theme{cursor:pointer;border:2px solid var(--bord);border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:9px;font-weight:700;font-size:13.5px;background:var(--surf2)}
+.ph-theme.on{border-color:#0a7c72;box-shadow:0 6px 18px rgba(10,124,114,.22)}
+.ph-theme i{width:26px;height:26px;border-radius:9px;display:block}
+.ph-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:10px 12px;border:1px solid var(--bord);border-radius:12px;background:var(--surf2)}
+.ph-check input{margin-top:3px;width:17px;height:17px;accent-color:#0a7c72}
 </style>
 </head>
 <body>
@@ -905,6 +920,140 @@ body{
             <span class="lang-en">No doctors added. Website will describe the clinic generally.</span>
             <span class="lang-hi">डॉक्टर नहीं जोड़े। वेबसाइट सामान्य विवरण देगी।</span>
           </p>
+        </div>
+      </div>
+
+
+      <!-- ── 4d. Pharmacy compliance (Medical Store / Pharmacy only) ── -->
+      <div class="sec" id="sec-pharmacy" style="display:none">
+        <div class="sec-hd">
+          <div class="sec-hd-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></div>
+          <div class="sec-hd-grow">
+            <h2><span class="lang-en">4. Pharmacy Licence &amp; Pharmacist</span><span class="lang-hi">4. फार्मेसी लाइसेंस और फार्मासिस्ट</span></h2>
+            <div class="sub"><span class="lang-en">Mandatory for your public medical store website — AI uses only these exact details, never invents licence or pharmacist data</span></div>
+          </div>
+          <span class="pill" id="ph-score-pill">0%</span>
+        </div>
+        <div class="sec-bd">
+          <div class="form-row">
+            <label class="lbl">Compliance completeness</label>
+            <div class="ph-meter"><div id="ph-meter-bar"></div></div>
+            <div id="ph-meter-note"></div>
+          </div>
+          <div class="form-row two">
+            <div><label class="lbl">Pharmacy name (as on licence)<span class="req">*</span></label>
+              <input class="inp" id="ph-store-name" maxlength="120" placeholder="e.g. Sharma Medical Store"></div>
+            <div><label class="lbl">Licence holder name<span class="req">*</span></label>
+              <input class="inp" id="ph-holder" maxlength="120" placeholder="Name on drug licence"></div>
+          </div>
+          <div class="form-row">
+            <label class="lbl">Licensed premises address<span class="req">*</span></label>
+            <textarea class="ta" id="ph-premises" rows="2" placeholder="Full address as printed on the drug licence"></textarea>
+          </div>
+          <div class="form-row two">
+            <div><label class="lbl" id="ph-lic20-lbl">Drug Licence Form 20 number<span class="req">*</span></label>
+              <input class="inp" id="ph-lic20" maxlength="60" placeholder="Form 20 licence number"></div>
+            <div><label class="lbl">Form 20 validity / retention date<span class="req">*</span></label>
+              <input class="inp" id="ph-lic20-valid" type="date"></div>
+          </div>
+          <div class="form-row two">
+            <div><label class="lbl" id="ph-lic21-lbl">Drug Licence Form 21 number<span class="req">*</span></label>
+              <input class="inp" id="ph-lic21" maxlength="60" placeholder="Form 21 licence number"></div>
+            <div><label class="lbl">Form 21 validity / retention date<span class="req">*</span></label>
+              <input class="inp" id="ph-lic21-valid" type="date"></div>
+          </div>
+          <div id="ph-wholesale-lic" style="display:none">
+            <div class="form-row two">
+              <div><label class="lbl">Drug Licence Form 20B (wholesale)<span class="req">*</span></label>
+                <input class="inp" id="ph-lic20b" maxlength="60" placeholder="Form 20B licence number"></div>
+              <div><label class="lbl">Form 20B validity / retention date<span class="req">*</span></label>
+                <input class="inp" id="ph-lic20b-valid" type="date"></div>
+            </div>
+            <div class="form-row two">
+              <div><label class="lbl">Drug Licence Form 21B (wholesale)<span class="req">*</span></label>
+                <input class="inp" id="ph-lic21b" maxlength="60" placeholder="Form 21B licence number"></div>
+              <div><label class="lbl">Form 21B validity / retention date<span class="req">*</span></label>
+                <input class="inp" id="ph-lic21b-valid" type="date"></div>
+            </div>
+          </div>
+          <div class="form-row">
+            <label class="ph-check"><input type="checkbox" id="ph-schedule-x">
+              <span>We stock Schedule X medicines (Form 20F licence required)</span></label>
+          </div>
+          <div id="ph-x-lic" style="display:none">
+            <div class="form-row two">
+              <div><label class="lbl">Drug Licence Form 20F (Schedule X)<span class="req">*</span></label>
+                <input class="inp" id="ph-lic20f" maxlength="60" placeholder="Form 20F licence number"></div>
+              <div><label class="lbl">Form 20F validity / retention date<span class="req">*</span></label>
+                <input class="inp" id="ph-lic20f-valid" type="date"></div>
+            </div>
+          </div>
+          <div class="form-row two">
+            <div><label class="lbl">Registered pharmacist name<span class="req">*</span></label>
+              <input class="inp" id="ph-pharmacist-name" maxlength="120" placeholder="Pharmacist full name"></div>
+            <div><label class="lbl">Pharmacist registration number<span class="req">*</span></label>
+              <input class="inp" id="ph-pharmacist-reg" maxlength="60" placeholder="State Pharmacy Council reg. no."></div>
+          </div>
+          <div class="form-row two">
+            <div><label class="lbl">Pharmacist qualification<span class="req">*</span></label>
+              <input class="inp" id="ph-pharmacist-qual" maxlength="80" placeholder="e.g. B.Pharm / D.Pharm"></div>
+            <div><label class="lbl">Pharmacist photo URL<span class="req">*</span></label>
+              <input class="inp" id="ph-pharmacist-photo" maxlength="500" placeholder="https://…/pharmacist.jpg"></div>
+          </div>
+          <div class="form-row">
+            <label class="ph-check"><input type="checkbox" id="ph-pharmacist-consent">
+              <span>Pharmacist has consented to public display of name, registration number and photograph<span class="req">*</span></span></label>
+          </div>
+          <div class="form-row two">
+            <div><label class="lbl">Owner name<span class="req">*</span></label>
+              <input class="inp" id="ph-owner" maxlength="120" placeholder="Store owner name"></div>
+            <div><label class="lbl">Opening hours<span class="req">*</span></label>
+              <input class="inp" id="ph-hours" maxlength="80" placeholder="e.g. 8:00 AM - 10:00 PM, all days"></div>
+          </div>
+          <div class="form-row two">
+            <div><label class="lbl">Store phone<span class="req">*</span></label>
+              <input class="inp" id="ph-phone" type="tel" maxlength="15" placeholder="9876543210"></div>
+            <div><label class="lbl">WhatsApp number</label>
+              <input class="inp" id="ph-whatsapp" type="tel" maxlength="15" placeholder="9876543210"></div>
+          </div>
+          <div class="form-row">
+            <label class="lbl">Google Maps link</label>
+            <input class="inp" id="ph-maps" maxlength="500" placeholder="https://maps.app.goo.gl/…">
+          </div>
+          <div class="form-row">
+            <label class="ph-check"><input type="checkbox" id="ph-home-delivery">
+              <span>Show Home Delivery Enquiry on website (enquiry only — medicines are supplied from the licensed store)</span></label>
+          </div>
+          <div class="form-row">
+            <label class="lbl">Website theme colour</label>
+            <div class="ph-theme-row" id="ph-theme-row">
+              <div class="ph-theme on" data-theme="teal"><i style="background:linear-gradient(140deg,#0ca678,#06283d)"></i>Teal</div>
+              <div class="ph-theme" data-theme="navy"><i style="background:linear-gradient(140deg,#38bdf8,#0a1f44)"></i>Navy</div>
+              <div class="ph-theme" data-theme="green"><i style="background:linear-gradient(140deg,#12b886,#06351f)"></i>Green</div>
+              <div class="ph-theme" data-theme="blue"><i style="background:linear-gradient(140deg,#06b6d4,#082f49)"></i>Blue</div>
+            </div>
+          </div>
+          <div class="form-row">
+            <label class="lbl">Weekly stock list source</label>
+            <select class="sel" id="ph-stock-source">
+              <option value="snapshot">Pharmacy billing stock (published snapshot)</option>
+              <option value="csv">Upload / paste CSV stock list</option>
+              <option value="manual">Manual stock list</option>
+            </select>
+            <div class="helper" id="ph-stock-status">Stock status will appear here.</div>
+          </div>
+          <div class="form-row" id="ph-csv-row" style="display:none">
+            <label class="lbl">CSV stock list (Marg / Busy / Vyapar columns supported)</label>
+            <textarea class="ta" id="ph-stock-csv" rows="5" placeholder="Item Name,Generic,Company,Pack,MRP,Schedule,Qty"></textarea>
+          </div>
+          <div class="form-row" id="ph-manual-row" style="display:none">
+            <label class="lbl">Manual stock — one medicine per line: Brand | Generic | Manufacturer | Pack | MRP | Schedule | In stock</label>
+            <textarea class="ta" id="ph-stock-manual" rows="5" placeholder="Paracetamol 650 | Paracetamol | Cipla | 15 tablets | 32 | OTC | In stock"></textarea>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+            <button type="button" class="btn btn-pri" onclick="pharmacyPreview()">Preview Pharmacy Website</button>
+            <span class="helper" style="align-self:center">Preview uses the premium pharmacy design. Generate / Push Live stay blocked until mandatory fields are complete.</span>
+          </div>
         </div>
       </div>
 
@@ -1282,6 +1431,8 @@ body{
 <script src="lib/shop-images.js"></script>
 <script src="lib/website-builder-fields.js"></script>
 <script src="lib/sector-taxonomy.js"></script>
+<script src="lib/pharmacy-core.js"></script>
+<script src="lib/pharmacy-builder.js"></script>
 
 <script>
 const SB_URL = 'https://jfqeirfrkjdkqqixivru.supabase.co';
@@ -1309,6 +1460,8 @@ let _doctors  = [];              // F4: healthcare macro repeating group
 let _amenities = [];             // v4.8c: selected amenity names
 let _editingSvcId = null;
 let _previewMode = 'desktop';
+let _pharmacyTheme = 'teal';
+let _pharmacySnapshot = null;
 
 // 18-color palette (matches website-builder.js legacy)
 const COLOR_PALETTE = [
@@ -2129,6 +2282,7 @@ function onSectorChange(){
     ? currentSubtype : '';
   applySectorSelection(sectorKey, keepSubtype);
   renderQuickAddTemplates();
+  applyPharmacyVisibility();
   updateCompletion();
 }
 
@@ -2140,6 +2294,7 @@ function onSubtypeChange(){
   if (sectorKey && sectorKey !== $('business-sector').value) {
     applySectorSelection(sectorKey, subtype);
   }
+  applyPharmacyVisibility();
   updateCompletion();
 }
 
@@ -2157,6 +2312,7 @@ function onBusinessTypeChange(){
     }
   }
   renderQuickAddTemplates();
+  applyPharmacyVisibility();
 }
 
 /* Initial sector/subtype from the shop's stored shop_type, which may be a
@@ -2231,6 +2387,163 @@ function validateBuilderBeforeSave(){
   return false;
 }
 
+
+// ── Pharmacy builder (Medical Store / Pharmacy) ───────────────────
+function pharmacyApi(){ return window.SBPPharmacyBuilder || null; }
+function pharmacySubtypeSlug(){
+  const api = pharmacyApi(); if (!api) return '';
+  return api.canonicalSubtype(builderFieldValue('business-subtype')) ||
+         api.canonicalSubtype(_shop && _shop.shop_type) || '';
+}
+function isPharmacyBuilder(){ return !!pharmacySubtypeSlug(); }
+function collectPharmacyProfile(){
+  const api = pharmacyApi(); if (!api) return null;
+  const v = id => { const el = $(id); return el ? el.value.trim() : ''; };
+  const c = id => { const el = $(id); return !!(el && el.checked); };
+  return api.normalizeProfile({
+    subtype: pharmacySubtypeSlug(),
+    storeName: v('ph-store-name') || v('shop-name'),
+    licenceHolder: v('ph-holder'), premisesAddress: v('ph-premises'),
+    ownerName: v('ph-owner'), phone: v('ph-phone') || v('c-phone'),
+    whatsapp: v('ph-whatsapp') || v('c-whatsapp'), openingHours: v('ph-hours') || v('c-hours'),
+    mapsUrl: v('ph-maps') || v('google-business-url'),
+    homeDelivery: c('ph-home-delivery'), stocksScheduleX: c('ph-schedule-x'),
+    theme: _pharmacyTheme, stockSource: v('ph-stock-source') || 'snapshot',
+    licence20: v('ph-lic20'), licence20Valid: v('ph-lic20-valid'),
+    licence21: v('ph-lic21'), licence21Valid: v('ph-lic21-valid'),
+    licence20B: v('ph-lic20b'), licence20BValid: v('ph-lic20b-valid'),
+    licence21B: v('ph-lic21b'), licence21BValid: v('ph-lic21b-valid'),
+    licence20F: v('ph-lic20f'), licence20FValid: v('ph-lic20f-valid'),
+    pharmacistName: v('ph-pharmacist-name'), pharmacistReg: v('ph-pharmacist-reg'),
+    pharmacistQual: v('ph-pharmacist-qual'), pharmacistPhoto: v('ph-pharmacist-photo'),
+    pharmacistConsent: c('ph-pharmacist-consent')
+  });
+}
+function collectPharmacySnapshot(profile){
+  const api = pharmacyApi(); if (!api || !profile) return null;
+  if (profile.stockSource === 'csv') {
+    const r = api.snapshotFromCSV(profile, $('ph-stock-csv').value);
+    if (r.errors.length) console.warn('pharmacy CSV:', r.errors);
+    return r.snapshot.rows.length ? r.snapshot : _pharmacySnapshot;
+  }
+  if (profile.stockSource === 'manual') {
+    const snap = api.snapshotFromManual(profile, $('ph-stock-manual').value);
+    return snap.rows.length ? snap : _pharmacySnapshot;
+  }
+  if (_pharmacySnapshot) return api.normalizeSnapshot(profile, _pharmacySnapshot.rows, _pharmacySnapshot.publishedAt);
+  try {
+    const demo = JSON.parse(localStorage.getItem('sbp_pharmacy_demo_v1') || 'null');
+    if (demo && demo.snapshot) return api.normalizeSnapshot(profile, demo.snapshot.rows, demo.snapshot.publishedAt);
+  } catch(_){}
+  return null;
+}
+function fillPharmacyForm(profile, snapshot){
+  const api = pharmacyApi(); if (!api || !profile) return;
+  const p = api.normalizeProfile(profile);
+  const set = (id, val) => { const el = $(id); if (el && val != null && val !== '') el.value = val; };
+  const chk = (id, val) => { const el = $(id); if (el) el.checked = val === true; };
+  set('ph-store-name', p.storeName); set('ph-holder', p.licenceHolder);
+  set('ph-premises', p.premisesAddress); set('ph-owner', p.ownerName);
+  set('ph-phone', p.phone); set('ph-whatsapp', p.whatsapp);
+  set('ph-hours', p.openingHours); set('ph-maps', p.mapsUrl);
+  chk('ph-home-delivery', p.homeDelivery); chk('ph-schedule-x', p.stocksScheduleX);
+  const lic = f => p.licences.find(l => l.form === f) || {};
+  set('ph-lic20', lic('20').number); set('ph-lic20-valid', lic('20').validUntil);
+  set('ph-lic21', lic('21').number); set('ph-lic21-valid', lic('21').validUntil);
+  set('ph-lic20b', lic('20B').number); set('ph-lic20b-valid', lic('20B').validUntil);
+  set('ph-lic21b', lic('21B').number); set('ph-lic21b-valid', lic('21B').validUntil);
+  set('ph-lic20f', lic('20F').number); set('ph-lic20f-valid', lic('20F').validUntil);
+  const ph = p.pharmacists[0] || {};
+  set('ph-pharmacist-name', ph.name); set('ph-pharmacist-reg', ph.registrationNumber);
+  set('ph-pharmacist-qual', ph.qualification); set('ph-pharmacist-photo', ph.photoUrl);
+  chk('ph-pharmacist-consent', ph.consent);
+  _pharmacyTheme = p.theme || 'teal';
+  document.querySelectorAll('#ph-theme-row .ph-theme').forEach(el =>
+    el.classList.toggle('on', el.dataset.theme === _pharmacyTheme));
+  if (p.stockSource) set('ph-stock-source', p.stockSource);
+  if (snapshot) _pharmacySnapshot = snapshot;
+  applyPharmacyVisibility();
+}
+function applyPharmacyVisibility(){
+  const sec = $('sec-pharmacy'); if (!sec) return;
+  const on = isPharmacyBuilder();
+  sec.style.display = on ? '' : 'none';
+  if (on) {
+    const rooms = $('sec-rooms'); if (rooms) rooms.style.display = 'none';
+    const doctors = $('sec-doctors'); if (doctors) doctors.style.display = 'none';
+  }
+  if (!on) return;
+  const sub = pharmacySubtypeSlug();
+  const wholesale = sub === 'pharmacy_wholesale' || sub === 'pharmacy_retail_wholesale';
+  $('ph-wholesale-lic').style.display = wholesale ? '' : 'none';
+  $('ph-x-lic').style.display = $('ph-schedule-x').checked ? '' : 'none';
+  const retailLic = sub !== 'pharmacy_wholesale';
+  $('ph-lic20-lbl').parentElement.parentElement.style.display = retailLic ? '' : 'none';
+  $('ph-lic21-lbl').parentElement.parentElement.style.display = retailLic ? '' : 'none';
+  const src = $('ph-stock-source').value;
+  $('ph-csv-row').style.display = src === 'csv' ? '' : 'none';
+  $('ph-manual-row').style.display = src === 'manual' ? '' : 'none';
+  updatePharmacyMeter();
+}
+function updatePharmacyMeter(){
+  const api = pharmacyApi(); if (!api || !isPharmacyBuilder()) return;
+  const profile = collectPharmacyProfile();
+  const snapshot = collectPharmacySnapshot(profile);
+  const comp = api.completeness(profile, snapshot);
+  const errors = api.validateForPublish(profile);
+  $('ph-meter-bar').style.width = comp.score + '%';
+  $('ph-score-pill').textContent = comp.score + '% complete';
+  $('ph-meter-note').innerHTML = errors.length
+    ? '<div class="ph-missing"><b>Cannot publish yet — mandatory fields missing:</b><ul>' +
+      errors.map(e => '<li>' + escHtml(e) + '</li>').join('') + '</ul></div>'
+    : '<div class="ph-ready">All mandatory licence and pharmacist fields are complete. Website can be generated and published.</div>';
+  const weekly = api.weeklyStatus(snapshot);
+  $('ph-stock-status').textContent = snapshot && snapshot.rows.length
+    ? snapshot.rows.length + ' medicines · ' + weekly.label + (weekly.stale ? ' — publish fresh stock from Pharmacy billing.' : '')
+    : 'No stock list yet. Publish from Pharmacy billing, or paste CSV / manual stock above.';
+}
+function pharmacyPublishErrors(){
+  const api = pharmacyApi();
+  if (!api || !isPharmacyBuilder()) return [];
+  return api.validateForPublish(collectPharmacyProfile());
+}
+function blockIfPharmacyIncomplete(action){
+  const errors = pharmacyPublishErrors();
+  if (!errors.length) return false;
+  updatePharmacyMeter();
+  toast('Cannot ' + action + ': ' + errors[0] + (errors.length > 1 ? ' (+' + (errors.length - 1) + ' more — see Pharmacy section)' : ''), 'e');
+  $('sec-pharmacy').scrollIntoView({ behavior:'smooth', block:'start' });
+  return true;
+}
+function pharmacyPreview(){
+  const api = pharmacyApi(); if (!api) return;
+  const profile = collectPharmacyProfile();
+  const snapshot = collectPharmacySnapshot(profile);
+  const html = api.renderPreviewHtml(profile, snapshot, {
+    cssHref: 'lib/pharmacy-public.css',
+    place: { area: builderFieldValue('c-area'), city: builderFieldValue('c-city') }
+  });
+  const iframe = $('preview-iframe'), empty = $('preview-empty'), foot = $('preview-foot');
+  iframe.srcdoc = html; iframe.style.display = 'block';
+  if (empty) empty.style.display = 'none';
+  if (foot) foot.style.display = 'flex';
+  $('preview-slug-display').textContent = 'Pharmacy website preview';
+  $('preview-pane').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function bindPharmacyEvents(){
+  const sec = $('sec-pharmacy'); if (!sec || sec.dataset.bound) return;
+  sec.dataset.bound = '1';
+  sec.addEventListener('input', () => { applyPharmacyVisibility(); updateCompletion(); });
+  sec.addEventListener('change', () => { applyPharmacyVisibility(); updateCompletion(); });
+  document.querySelectorAll('#ph-theme-row .ph-theme').forEach(el => {
+    el.addEventListener('click', () => {
+      _pharmacyTheme = el.dataset.theme;
+      document.querySelectorAll('#ph-theme-row .ph-theme').forEach(x =>
+        x.classList.toggle('on', x === el));
+    });
+  });
+}
+
 // ── Save All (shop info + content_json) ──────────────────────────
 async function handleSaveAll(){
   if (!validateBuilderBeforeSave()) return false;
@@ -2285,7 +2598,9 @@ async function handleSaveAll(){
       instagram_url:       builderFieldValue('instagram-url'),
       facebook_url:        builderFieldValue('facebook-url'),
       youtube_url:         builderFieldValue('youtube-url'),
-      offers_text:         builderFieldValue('current-offer')
+      offers_text:         builderFieldValue('current-offer'),
+      pharmacy:            isPharmacyBuilder() ? collectPharmacyProfile() : undefined,
+      pharmacy_snapshot:   isPharmacyBuilder() ? collectPharmacySnapshot(collectPharmacyProfile()) : undefined
     };
     const { data: cdata, error: cerr } = await _sb.rpc('sbp_update_website_content', {
       p_shop_id: _shopId,
@@ -2306,7 +2621,8 @@ async function handleSaveAll(){
       business_type:     $('business-type').value,
       sector:            builderFieldValue('business-sector'),
       business_subtype:  builderFieldValue('business-subtype'),
-      subtype:           builderFieldValue('business-subtype')
+      subtype:           builderFieldValue('business-subtype'),
+      pharmacy:          isPharmacyBuilder() ? collectPharmacyProfile() : undefined
     };
     const { data: ddata, error: derr } = await _sb.rpc('sbp_save_website_builder_draft', {
       p_payload: draftPayload
@@ -2333,6 +2649,7 @@ async function handleGenerate(){
   if (!$('headline').value.trim())   errs.push('Headline required');
   if (!$('description').value.trim())errs.push('Short description required');
   if (errs.length){ toast(errs[0], 'e'); return; }
+  if (blockIfPharmacyIncomplete('generate website')) return;
 
   // Save everything first (stops here if validation blocked the save)
   if (await handleSaveAll() === false) return;
@@ -2350,7 +2667,12 @@ async function handleGenerate(){
     color_primary_hex: _design.color_primary_hex,
     color_accent:      _design.color_accent.toLowerCase(),
     color_accent_hex:  _design.color_accent_hex,
-    vertical_spec:     (window.SBPVerticalSpec ? window.SBPVerticalSpec($('business-type').value) : '')
+    business_subtype:  builderFieldValue('business-subtype'),
+    vertical_spec:     isPharmacyBuilder()
+      ? pharmacyApi().buildAiPromptSpec(collectPharmacyProfile(), collectPharmacySnapshot(collectPharmacyProfile()))
+      : (window.SBPVerticalSpec ? window.SBPVerticalSpec($('business-type').value) : ''),
+    pharmacy:          isPharmacyBuilder() ? collectPharmacyProfile() : undefined,
+    pharmacy_snapshot: isPharmacyBuilder() ? collectPharmacySnapshot(collectPharmacyProfile()) : undefined
   };
 
   try {
@@ -2389,6 +2711,7 @@ async function handleGenerate(){
 
 // -- Publish / Live flow --
 async function handlePushLive(){
+  if (blockIfPharmacyIncomplete('publish website')) return;
   if (!_websiteState || !_websiteState.has_ai_draft){ toast('Generate your website first','w'); return; }
   loadingOn('Publishing...');
   try {
@@ -2642,6 +2965,7 @@ async function loadContentJson(){
     if (Array.isArray(c.amenities) && c.amenities.length > 0){
       setSelectedAmenities(c.amenities);
     }
+    if (c.pharmacy) fillPharmacyForm(c.pharmacy, c.pharmacy_snapshot || null);
     _gallery = Array.isArray(c.gallery) ? c.gallery.slice(0,6) : [];
     renderGallery();
   } catch(e){ console.warn('content load error:', e); }
@@ -2666,6 +2990,38 @@ async function init(){
   // Language
   const lang = localStorage.getItem('sbp_lang') || 'en';
   document.documentElement.setAttribute('data-lang', lang);
+
+  // Pharmacy demo mode (?demo=pharmacy): seeded form + preview, no auth.
+  if (new URLSearchParams(location.search).get('demo') === 'pharmacy') {
+    _shop = { name:'Sharma Medical Store', shop_type:'pharmacy_retail', plan:'business' };
+    $('builder-content').style.display = 'block';
+    $('plan-banner').innerHTML = '<div class="plan-banner-info"><div class="plan-banner-t">Pharmacy website builder demo</div></div>';
+    renderColors(); setupDesignChips(); galSetupDropZone(); bindPharmacyEvents();
+    $('shop-name').value = 'Sharma Medical Store';
+    $('business-type').value = 'healthcare';
+    $('headline').value = 'Licensed pharmacy with weekly medicine stock';
+    $('description').value = 'Drug licence, registered pharmacist and weekly stock list.';
+    $('c-phone').value = '9876543210'; $('c-whatsapp').value = '9876543210';
+    $('c-address').value = 'Shop 12, Station Road, Gorakhpur, Uttar Pradesh 273001';
+    $('c-area').value = 'Station Road'; $('c-city').value = 'Gorakhpur';
+    initSectorFromShopType('pharmacy');
+    fillPharmacyForm({
+      subtype:'pharmacy_retail', storeName:'Sharma Medical Store', licenceHolder:'Rajesh Sharma',
+      premisesAddress:'Shop 12, Station Road, Gorakhpur, Uttar Pradesh 273001', ownerName:'Rajesh Sharma',
+      phone:'9876543210', whatsapp:'9876543210', openingHours:'8:00 AM - 10:00 PM, all days',
+      homeDelivery:true, theme:'teal', stockSource:'snapshot',
+      licences:[{form:'20',number:'UP-GKP-20-12345',validUntil:'2029-03-31'},{form:'21',number:'UP-GKP-21-12346',validUntil:'2029-03-31'}],
+      pharmacists:[{name:'Anita Verma',registrationNumber:'UPPC-45678',qualification:'B.Pharm',photoUrl:'https://example.com/pharmacist.jpg',consent:true}]
+    }, { publishedAt:new Date().toISOString(), hospital:false, rows:[
+      {brand:'Paracetamol 650',generic:'Paracetamol',manufacturer:'Cipla',pack:'15 tablets',mrp:32,schedule:'OTC',inStock:true},
+      {brand:'Azithromycin 250',generic:'Azithromycin',manufacturer:'Sun Pharma',pack:'6 tablets',mrp:118,schedule:'H',inStock:true},
+      {brand:'Cetirizine 10',generic:'Cetirizine',manufacturer:'Dr Reddy',pack:'10 tablets',mrp:42,schedule:'OTC',inStock:true}
+    ]});
+    selectColor('Teal');
+    pharmacyPreview();
+    updateCompletion();
+    return;
+  }
 
   // Render color picker
   renderColors();
@@ -2745,6 +3101,14 @@ async function init(){
   $('business-type').addEventListener('change', onBusinessTypeChange);
   $('business-sector').addEventListener('change', onSectorChange);
   $('business-subtype').addEventListener('change', onSubtypeChange);
+  bindPharmacyEvents();
+  if (isPharmacyBuilder() && !$('ph-store-name').value) {
+    try {
+      const demo = JSON.parse(localStorage.getItem('sbp_pharmacy_demo_v1') || 'null');
+      if (demo && demo.profile) fillPharmacyForm(demo.profile, demo.snapshot || null);
+    } catch(_){}
+  }
+  applyPharmacyVisibility();
 
   // Trigger initial counts
   $('desc-count').textContent = $('description').value.length;

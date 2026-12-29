@@ -65,6 +65,14 @@ for (const slug of ['wholesale_kirana', 'wholesale_garments', 'exporter']) {
 eq(Tax.sectorForSubtype('kirana'), 'retail', 'kirana is retail');
 eq(Tax.sectorForSubtype('cafe'), 'food', 'cafe is food');
 eq(Tax.sectorForSubtype('dentist'), 'healthcare', 'dentist is healthcare');
+eq(Tax.sectorForSubtype('pharmacy'), 'healthcare', 'pharmacy is healthcare, not retail');
+eq(Tax.sectorForSubtype('hospital_pharmacy'), 'healthcare', 'hospital_pharmacy is healthcare');
+eq(Tax.subtypeFor('pharmacy').label, 'Medical Store / Pharmacy', 'pharmacy label');
+eq(Tax.subtypeFor('pharmacy').schemaType, 'Pharmacy', 'pharmacy schema type');
+eq(Tax.subtypeFor('hospital_pharmacy').schemaType, 'Pharmacy', 'hospital pharmacy schema type');
+eq(Tax.subtypesFor('retail').length, 17, 'retail subtype count after pharmacy move');
+eq(Tax.subtypesFor('healthcare').length, 13, 'healthcare subtype count after pharmacy move');
+eq(allSubtypes.length, 105, 'total subtype count after pharmacy subtypes');
 eq(Tax.sectorForSubtype('unknown_slug'), null, 'unknown subtype -> null');
 eq(Tax.subtypesFor('wholesale').length, Tax.SECTORS.find(s => s.key === 'wholesale').subtypes.length, 'subtypesFor(wholesale)');
 deepEq(Tax.subtypesFor('nope'), [], 'subtypesFor(unknown) -> []');

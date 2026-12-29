@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Medical Store — Licence, Pharmacist and Stock</title>
+<meta name="description" content="Drug licence, registered pharmacist and weekly medicine stock list.">
+<link rel="stylesheet" href="lib/pharmacy-public.css?v=5">
+<script src="lib/pharmacy-core.js?v=5" charset="utf-8"></script>
+</head><body>
+<div id="app"><div class="pp-wrap" style="padding-top:90px"><div class="pp-skel" aria-label="Loading"><div></div><div></div><div></div></div></div></div>
+<script>
+'use strict';
+var P=window.SBPPharmacy, esc=P.esc;
+var state=null;
+try{ state=JSON.parse(localStorage.getItem('sbp_pharmacy_demo_v1')); }catch(e){}
+var app=document.getElementById('app');
+var lang='en';
+try{ lang=localStorage.getItem('sbp_pharmacy_lang')||'en'; }catch(e){}
+
+var ICON={
+ cross:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>',
+ phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg>',
+ chat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg>',
+ pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+ shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+ user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg>',
+ clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+ rx:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v6h6M9 13h6M9 17h4"/></svg>',
+ leaf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 12 4 20 4c0 8-6 15-15 15z"/><path d="M5 19c3-6 7-9 11-11"/></svg>',
+ kit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2M12 11v5M9.5 13.5h5"/></svg>',
+ truck:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h12v11H2zM14 10h4l3 3v4h-7z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
+ search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+ check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+ refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.3M21 4v5h-5"/></svg>',
+ pill:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M8.8 8.8l6.4 6.4"/></svg>'
+};
+var T={
+ en:{call:'Call',whatsapp:'WhatsApp',directions:'Directions',openNow:'Open Now',closedNow:'Closed Now',
+  heroEyebrow:'Licensed Medical Store',heroSub:'Your neighbourhood pharmacy — verified licence, a registered pharmacist on duty, and a medicine stock list updated every week.',
+  b1:'Licensed Pharmacy',b2:'Registered Pharmacist',b3:'Weekly Stock Updated',checkStock:'Check Medicine Stock',
+  licenceForm:'Drug Licence',validity:'Valid / retention due',
+  servicesEyebrow:'What We Offer',servicesH:'Care for every need, under one roof',
+  servicesP:'Prescription medicines are dispensed only against a valid prescription, under the supervision of our registered pharmacist.',
+  s1t:'Prescription Medicines',s1p:'Schedule H, H1 and other prescription medicines, dispensed by or under our registered pharmacist against your doctor\u2019s prescription.',
+  s2t:'OTC and Wellness',s2p:'Everyday care without prescription — pain relief, ORS, vitamins, personal care and wellness essentials.',
+  s3t:'Surgical Items',s3p:'Dressings, BP monitors, glucometers, supports and home-care medical supplies.',
+  s4t:'Home Delivery Enquiry',s4p:'Call or WhatsApp us to ask about home delivery in your area. Medicines are supplied from our licensed store only.',
+  viewStock:'View stock list',askUs:'Ask on WhatsApp',
+  pharmEyebrow:'Registered Pharmacist',pharmH:'Meet your pharmacist',
+  pharmP:'Every prescription at our store is checked and dispensed under a registered pharmacist.',
+  regNo:'Registration No',licEyebrow:'Licence and Compliance',licH:'Licence details',
+  holder:'Licence Holder',owner:'Owner',premises:'Licensed Premises',
+  stockEyebrow:'Medicine Availability',stockH:'Weekly medicine stock list',
+  stockP:'Search the medicines available at our store. Stock changes daily, so please call to confirm before visiting.',
+  fresh:'Stock list updated',freshSub:'Published from our billing stock. Updated at least once a week.',
+  stale:'Stock update overdue',staleSub:'This list may be out of date. Please call the store to confirm availability.',
+  notPublished:'Stock list not published yet',searchPh:'Search medicine, generic name or manufacturer',
+  all:'All Medicines',inStock:'In Stock',outStock:'Out of Stock',rxOnly:'Prescription (H / H1 / X)',otcOnly:'OTC',
+  showing:'Showing',of:'of',medicines:'medicines',
+  thMed:'Medicine',thGen:'Generic',thMfr:'Manufacturer',thPack:'Pack',thMrp:'MRP',thAvail:'Availability',
+  rxTag:'Prescription required',emptyT:'No medicines match',emptyP:'Try a different name, or call us — we may still be able to arrange it for you.',
+  visitEyebrow:'Visit Us',visitH:'Store information',hours:'Opening Hours',phone:'Phone',address:'Address',
+  getDirections:'Get Directions',faqEyebrow:'Good to Know',faqH:'Frequently asked questions',
+  q1:'Do I need a prescription?',a1:'Yes, for Schedule H, H1 and X medicines a valid doctor\u2019s prescription is required by law. OTC medicines and wellness products do not need a prescription.',
+  q2:'Is the stock list live?',a2:'The list is published from our billing stock at least once a week and shows its last updated date. Stock changes daily, so please call or WhatsApp to confirm before visiting.',
+  q3:'Can I ask for a generic alternative?',a3:'You can ask our pharmacist about generic options. A prescribed Schedule H, H1 or X medicine is never substituted without the prescriber\u2019s direction.',
+  q4:'Can I order medicines online from this page?',a4:'This page shows licence, pharmacist and stock information only. Medicines are sold at our licensed store, against a valid prescription where required. Call or WhatsApp us for any enquiry.',
+  disclaimer:'This page displays licence, pharmacist and stock information for transparency. It is not an online medicine store. Prescription medicines are supplied only against a valid prescription, by or under the supervision of a registered pharmacist.',
+  poweredBy:'Powered by',unpubT:'Store page not published yet',unpubP:'This pharmacy has not published its public page yet. Please visit the store or call for information.'},
+ hi:{call:'कॉल करें',whatsapp:'WhatsApp',directions:'रास्ता देखें',openNow:'अभी खुला है',closedNow:'अभी बंद है',
+  heroEyebrow:'लाइसेंस प्राप्त मेडिकल स्टोर',heroSub:'आपके मोहल्ले की फार्मेसी — सत्यापित लाइसेंस, ड्यूटी पर पंजीकृत फार्मासिस्ट, और हर सप्ताह अपडेट होने वाली दवा स्टॉक सूची।',
+  b1:'लाइसेंस प्राप्त फार्मेसी',b2:'पंजीकृत फार्मासिस्ट',b3:'साप्ताहिक स्टॉक अपडेट',checkStock:'दवा स्टॉक देखें',
+  licenceForm:'ड्रग लाइसेंस',validity:'वैधता / रिटेंशन तिथि',
+  servicesEyebrow:'हमारी सेवाएं',servicesH:'हर जरूरत की देखभाल, एक ही जगह',
+  servicesP:'प्रिस्क्रिप्शन दवाएं केवल वैध डॉक्टर के पर्चे पर, हमारे पंजीकृत फार्मासिस्ट की देखरेख में दी जाती हैं।',
+  s1t:'प्रिस्क्रिप्शन दवाएं',s1p:'Schedule H, H1 और अन्य प्रिस्क्रिप्शन दवाएं, आपके डॉक्टर के पर्चे पर पंजीकृत फार्मासिस्ट द्वारा दी जाती हैं।',
+  s2t:'OTC और वेलनेस',s2p:'बिना पर्चे की रोज़मर्रा देखभाल — दर्द निवारक, ORS, विटामिन, पर्सनल केयर और वेलनेस उत्पाद।',
+  s3t:'सर्जिकल सामान',s3p:'ड्रेसिंग, BP मॉनिटर, ग्लूकोमीटर, सपोर्ट और होम-केयर मेडिकल सामान।',
+  s4t:'होम डिलीवरी पूछताछ',s4p:'अपने क्षेत्र में होम डिलीवरी के लिए कॉल या WhatsApp करें। दवाएं केवल हमारे लाइसेंस प्राप्त स्टोर से दी जाती हैं।',
+  viewStock:'स्टॉक सूची देखें',askUs:'WhatsApp पर पूछें',
+  pharmEyebrow:'पंजीकृत फार्मासिस्ट',pharmH:'अपने फार्मासिस्ट से मिलें',
+  pharmP:'हमारे स्टोर पर हर प्रिस्क्रिप्शन पंजीकृत फार्मासिस्ट द्वारा जांचकर दिया जाता है।',
+  regNo:'पंजीकरण संख्या',licEyebrow:'लाइसेंस और अनुपालन',licH:'लाइसेंस विवरण',
+  holder:'लाइसेंस धारक',owner:'मालिक',premises:'लाइसेंस प्राप्त परिसर',
+  stockEyebrow:'दवा उपलब्धता',stockH:'साप्ताहिक दवा स्टॉक सूची',
+  stockP:'हमारे स्टोर पर उपलब्ध दवाएं खोजें। स्टॉक रोज़ बदलता है, इसलिए आने से पहले कॉल करके पुष्टि करें।',
+  fresh:'स्टॉक सूची अपडेट हुई',freshSub:'हमारे बिलिंग स्टॉक से प्रकाशित। सप्ताह में कम से कम एक बार अपडेट।',
+  stale:'स्टॉक अपडेट बाकी है',staleSub:'यह सूची पुरानी हो सकती है। उपलब्धता के लिए स्टोर पर कॉल करें।',
+  notPublished:'स्टॉक सूची अभी प्रकाशित नहीं है',searchPh:'दवा, जेनेरिक नाम या कंपनी खोजें',
+  all:'सभी दवाएं',inStock:'स्टॉक में है',outStock:'स्टॉक में नहीं',rxOnly:'प्रिस्क्रिप्शन (H / H1 / X)',otcOnly:'OTC',
+  showing:'दिखा रहे हैं',of:'में से',medicines:'दवाएं',
+  thMed:'दवा',thGen:'जेनेरिक',thMfr:'कंपनी',thPack:'पैक',thMrp:'MRP',thAvail:'उपलब्धता',
+  rxTag:'पर्चा आवश्यक',emptyT:'कोई दवा नहीं मिली',emptyP:'दूसरा नाम आज़माएं, या हमें कॉल करें — हम आपके लिए व्यवस्था कर सकते हैं।',
+  visitEyebrow:'स्टोर पर आएं',visitH:'स्टोर जानकारी',hours:'खुलने का समय',phone:'फोन',address:'पता',
+  getDirections:'रास्ता देखें',faqEyebrow:'जानकारी',faqH:'अक्सर पूछे जाने वाले प्रश्न',
+  q1:'क्या मुझे पर्चा चाहिए?',a1:'हां, Schedule H, H1 और X दवाओं के लिए कानूनन वैध डॉक्टर का पर्चा आवश्यक है। OTC दवाओं और वेलनेस उत्पादों के लिए पर्चा नहीं चाहिए।',
+  q2:'क्या स्टॉक सूची लाइव है?',a2:'सूची हमारे बिलिंग स्टॉक से सप्ताह में कम से कम एक बार प्रकाशित होती है और अंतिम अपडेट तिथि दिखाती है। स्टॉक रोज़ बदलता है, इसलिए आने से पहले कॉल या WhatsApp करके पुष्टि करें।',
+  q3:'क्या मैं जेनेरिक विकल्प मांग सकता हूं?',a3:'आप हमारे फार्मासिस्ट से जेनेरिक विकल्पों के बारे में पूछ सकते हैं। निर्धारित Schedule H, H1 या X दवा डॉक्टर के निर्देश के बिना कभी नहीं बदली जाती।',
+  q4:'क्या मैं इस पेज से ऑनलाइन दवा मंगा सकता हूं?',a4:'यह पेज केवल लाइसेंस, फार्मासिस्ट और स्टॉक जानकारी दिखाता है। दवाएं हमारे लाइसेंस प्राप्त स्टोर पर, जहां आवश्यक हो वैध पर्चे पर, बेची जाती हैं। किसी भी पूछताछ के लिए कॉल या WhatsApp करें।',
+  disclaimer:'यह पेज पारदर्शिता के लिए लाइसेंस, फार्मासिस्ट और स्टॉक जानकारी दिखाता है। यह ऑनलाइन दवा स्टोर नहीं है। प्रिस्क्रिप्शन दवाएं केवल वैध पर्चे पर, पंजीकृत फार्मासिस्ट द्वारा या उनकी देखरेख में दी जाती हैं।',
+  poweredBy:'Powered by',unpubT:'स्टोर पेज अभी प्रकाशित नहीं है',unpubP:'इस फार्मेसी ने अभी अपना सार्वजनिक पेज प्रकाशित नहीं किया है। जानकारी के लिए स्टोर पर आएं या कॉल करें।'}
+};
+function t(k){ return (T[lang]&&T[lang][k])||T.en[k]||k; }
+function digits(s){ return String(s||'').replace(/\D/g,'').slice(-10); }
+function inr(n){ return '₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+if(!state || !state.profile || !state.profile.storeName){
+  app.innerHTML='<div class="pp-wrap"><div class="pp-unpublished"><div class="pp-logo" style="margin:0 auto 18px">'+ICON.cross+'</div>'
+    +'<h1 style="font-size:24px;margin:0 0 8px">'+esc(t('unpubT'))+'</h1><p style="color:var(--muted);margin:0">'+esc(t('unpubP'))+'</p></div></div>';
+} else {
+  var p=state.profile, ph=(p.pharmacists||[])[0]||{}, snap=state.snapshot;
+  var weekly=P.weeklyStatus(snap), openSt=P.openStatus(p.openingHours);
+  var phone=digits(p.phone), wa=digits(p.whatsapp||p.phone);
+  var maps=p.mapsUrl||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.storeName+' '+p.premisesAddress));
+  document.title=p.storeName+' — Licence, Pharmacist and Stock';
+  var schema={'@context':'https://schema.org','@type':'Pharmacy',name:p.storeName,
+    address:{'@type':'PostalAddress',streetAddress:p.premisesAddress},telephone:'+91'+phone,
+    openingHours:p.openingHours,
+    employee:ph.name?{'@type':'Person',name:ph.name,jobTitle:'Registered Pharmacist'}:undefined};
+  var s=document.createElement('script'); s.type='application/ld+json';
+  s.textContent=JSON.stringify(schema); document.head.appendChild(s);
+
+  var chip='all', query='';
+  function licStrip(){
+    return (p.licences||[]).map(function(l){
+      return '<div><b>'+esc(t('licenceForm'))+' '+esc(l.form)+'</b><span>'+esc(l.number)+'</span></div>';
+    }).join('')+'<div><b>'+esc(t('holder'))+'</b><span>'+esc(p.licenceHolder)+'</span></div>';
+  }
+  function service(icon,title,body,linkLabel,href){
+    return '<article class="pp-card"><div class="pp-ic">'+icon+'</div><h3>'+esc(title)+'</h3><p>'+esc(body)+'</p>'
+      +(linkLabel?'<a class="pp-link" href="'+esc(href)+'">'+esc(linkLabel)+' →</a>':'')+'</article>';
+  }
+  function render(){
+    document.documentElement.lang=lang;
+    var statusHtml=openSt.known
+      ? '<span class="pp-dot '+(openSt.open?'open':'closed')+'"></span>'+esc(openSt.open?t('openNow'):t('closedNow'))+'<em class="pp-hours-txt"> · '+esc(p.openingHours)+'</em>'
+      : '<span class="pp-dot"></span>'+esc(p.openingHours);
+    var html=''
+    /* Sticky top bar */
+    +'<header class="pp-top"><div class="pp-wrap pp-top-in">'
+    +'<div class="pp-logo">'+ICON.cross+'</div>'
+    +'<div class="pp-store"><b>'+esc(p.storeName)+'</b><span>'+statusHtml+'</span></div>'
+    +'<div class="pp-lang" role="group" aria-label="Language">'
+    +'<button data-lang="en" class="'+(lang==='en'?'on':'')+'">EN</button>'
+    +'<button data-lang="hi" class="'+(lang==='hi'?'on':'')+'">हिंदी</button></div>'
+    +'<nav class="pp-top-actions">'
+    +(wa?'<a class="pp-btn wa" href="https://wa.me/91'+wa+'" target="_blank" rel="noopener">'+ICON.chat+esc(t('whatsapp'))+'</a>':'')
+    +'<a class="pp-btn dir" href="'+esc(maps)+'" target="_blank" rel="noopener">'+ICON.pin+esc(t('directions'))+'</a>'
+    +(phone?'<a class="pp-btn call" href="tel:+91'+phone+'">'+ICON.phone+esc(t('call'))+'</a>':'')
+    +'</nav></div></header>'
+
+    /* Hero */
+    +'<section class="pp-hero"><svg class="pp-hero-art" viewBox="0 0 460 340" fill="none" aria-hidden="true">'
+    +'<circle cx="330" cy="120" r="150" stroke="rgba(255,255,255,.16)" stroke-width="1.5"/>'
+    +'<circle cx="330" cy="120" r="105" stroke="rgba(255,255,255,.22)" stroke-width="1.5"/>'
+    +'<g transform="rotate(-38 330 120)"><rect x="252" y="94" width="156" height="52" rx="26" fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.45)"/>'
+    +'<path d="M330 94v52" stroke="rgba(255,255,255,.45)"/><path d="M252 120h78" stroke="rgba(127,227,200,.8)" stroke-width="10"/></g>'
+    +'<path d="M120 250h34M137 233v34" stroke="rgba(127,227,200,.75)" stroke-width="9" stroke-linecap="round"/>'
+    +'<path d="M415 262h24M427 250v24" stroke="rgba(255,255,255,.5)" stroke-width="7" stroke-linecap="round"/>'
+    +'<circle cx="180" cy="90" r="5" fill="rgba(127,227,200,.8)"/><circle cx="90" cy="180" r="4" fill="rgba(255,255,255,.55)"/></svg>'
+    +'<div class="pp-wrap pp-hero-in pp-fade">'
+    +'<p class="pp-eyebrow">'+esc(t('heroEyebrow'))+'</p>'
+    +'<h1>'+esc(p.storeName)+'</h1>'
+    +'<p class="pp-hero-sub">'+esc(t('heroSub'))+'</p>'
+    +'<div class="pp-badges">'
+    +'<span class="pp-badge">'+ICON.shield+esc(t('b1'))+'</span>'
+    +'<span class="pp-badge">'+ICON.user+esc(t('b2'))+(ph.name?' · '+esc(ph.name):'')+'</span>'
+    +'<span class="pp-badge">'+ICON.refresh+esc(t('b3'))+'</span></div>'
+    +'<div class="pp-hero-cta">'
+    +'<a class="pp-btn call big" href="#stock">'+ICON.pill+esc(t('checkStock'))+'</a>'
+    +(phone?'<a class="pp-btn glass big" href="tel:+91'+phone+'">'+ICON.phone+esc(p.phone)+'</a>':'')
+    +'</div></div>'
+    +'<div class="pp-lic-strip"><div class="pp-wrap pp-lic-strip-in">'+licStrip()+'</div></div></section>'
+
+    /* Services */
+    +'<section class="pp-section"><div class="pp-wrap">'
+    +'<p class="pp-eyebrow">'+esc(t('servicesEyebrow'))+'</p><h2 class="pp-h2">'+esc(t('servicesH'))+'</h2>'
+    +'<p class="pp-lead">'+esc(t('servicesP'))+'</p><div class="pp-grid">'
+    +service(ICON.rx,t('s1t'),t('s1p'),t('viewStock'),'#stock')
+    +service(ICON.leaf,t('s2t'),t('s2p'),t('viewStock'),'#stock')
+    +service(ICON.kit,t('s3t'),t('s3p'),t('viewStock'),'#stock')
+    +(p.homeDelivery?service(ICON.truck,t('s4t'),t('s4p'),wa?t('askUs'):'',wa?'https://wa.me/91'+wa:''):'')
+    +'</div></div></section>'
+
+    /* Pharmacist + licence */
+    +'<section class="pp-section"><div class="pp-wrap"><div class="pp-cols">'
+    +'<article class="pp-card pp-pharm"><p class="pp-eyebrow">'+esc(t('pharmEyebrow'))+'</p>'
+    +'<div class="pp-pharm-in">'
+    +(ph.photoUrl&&ph.consent
+      ? '<img class="pp-photo" src="'+esc(ph.photoUrl)+'" alt="'+esc(ph.name)+'">'
+      : '<div class="pp-photo-fallback" aria-hidden="true">'+ICON.user+'</div>')
+    +'<div><h3>'+esc(ph.name||'—')+'</h3>'
+    +(ph.qualification?'<div class="qual">'+esc(ph.qualification)+'</div>':'')
+    +'<p style="color:var(--ink2);margin:10px 0 0;font-size:14.5px">'+esc(t('pharmP'))+'</p>'
+    +(ph.registrationNumber?'<span class="pp-reg">'+ICON.shield+esc(t('regNo'))+': '+esc(ph.registrationNumber)+'</span>':'')
+    +'</div></div></article>'
+    +'<article class="pp-card"><p class="pp-eyebrow">'+esc(t('licEyebrow'))+'</p><h3 style="font-size:21px;margin:0 0 8px">'+esc(t('licH'))+'</h3>'
+    +(p.licences||[]).map(function(l){
+      return '<div class="pp-lic-row"><span class="f">'+esc(t('licenceForm'))+' '+esc(l.form)+'</span>'
+        +'<span class="n">'+esc(l.number)
+        +(l.validUntil?'<span class="v">'+esc(t('validity'))+': '+esc(l.validUntil)+'</span>':'')+'</span></div>';
+    }).join('')
+    +'<dl class="pp-kv"><dt>'+esc(t('holder'))+'</dt><dd>'+esc(p.licenceHolder)+'</dd>'
+    +'<dt>'+esc(t('owner'))+'</dt><dd>'+esc(p.ownerName)+'</dd>'
+    +'<dt>'+esc(t('premises'))+'</dt><dd>'+esc(p.premisesAddress)+'</dd></dl></article>'
+    +'</div></div></section>'
+
+    /* Stock */
+    +'<section class="pp-section" id="stock"><div class="pp-wrap">'
+    +'<p class="pp-eyebrow">'+esc(t('stockEyebrow'))+'</p><h2 class="pp-h2">'+esc(t('stockH'))+'</h2>'
+    +'<p class="pp-lead">'+esc(t('stockP'))+'</p>'
+    +'<div class="pp-stock"><div class="pp-stock-head">'
+    +'<div class="pp-fresh'+(weekly.stale?' stale':'')+'"><div class="pp-ic">'+ICON.clock+'</div><div>'
+    +'<b>'+esc(snap?(weekly.stale?t('stale'):t('fresh')):t('notPublished'))
+    +(snap?' · '+esc(new Date(snap.publishedAt).toLocaleString(lang==='hi'?'hi-IN':'en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})):'')
+    +'</b><span>'+esc(weekly.stale&&snap?t('staleSub'):t('freshSub'))+'</span></div></div>'
+    +'<div class="pp-search">'+ICON.search+'<input id="stockSearch" type="search" value="'+esc(query)+'" placeholder="'+esc(t('searchPh'))+'" aria-label="'+esc(t('searchPh'))+'"></div>'
+    +'<div class="pp-chips" id="stockChips"></div></div>'
+    +'<div class="pp-count" id="stockCount"></div><div id="stockBody"></div>'
+    +'</div></div></section>'
+
+    /* Store info */
+    +'<section class="pp-section"><div class="pp-wrap">'
+    +'<p class="pp-eyebrow">'+esc(t('visitEyebrow'))+'</p><h2 class="pp-h2">'+esc(t('visitH'))+'</h2>'
+    +'<div class="pp-info" style="margin-top:22px">'
+    +'<article class="pp-card">'
+    +'<div class="pp-hours"><span>'+esc(t('address'))+'</span><b style="text-align:right;max-width:62%">'+esc(p.premisesAddress)+'</b></div>'
+    +'<div class="pp-hours"><span>'+esc(t('hours'))+'</span><b>'+esc(p.openingHours)+'</b></div>'
+    +(phone?'<div class="pp-hours"><span>'+esc(t('phone'))+'</span><b><a href="tel:+91'+phone+'" style="color:var(--teal)">'+esc(p.phone)+'</a></b></div>':'')
+    +'<div class="pp-hours"><span>'+esc(t('licenceForm'))+'</span><b>'+esc((p.licences||[]).map(function(l){return 'Form '+l.form+': '+l.number;}).join(' · '))+'</b></div>'
+    +'</article>'
+    +'<div class="pp-map"><div><div class="pp-pin">'+ICON.pin+'</div>'
+    +'<b style="color:#fff;font-size:18px;display:block;margin-bottom:6px">'+esc(p.storeName)+'</b>'
+    +'<span style="font-size:14px">'+esc(p.premisesAddress)+'</span><br>'
+    +'<a class="pp-btn call" style="margin-top:18px" href="'+esc(maps)+'" target="_blank" rel="noopener">'+ICON.pin+esc(t('getDirections'))+'</a>'
+    +'</div></div></div></div></section>'
+
+    /* FAQ */
+    +'<section class="pp-section"><div class="pp-wrap">'
+    +'<p class="pp-eyebrow">'+esc(t('faqEyebrow'))+'</p><h2 class="pp-h2">'+esc(t('faqH'))+'</h2>'
+    +'<div class="pp-faq" style="margin-top:22px">'
+    +[1,2,3,4].map(function(i){
+      return '<details'+(i===1?' open':'')+'><summary>'+esc(t('q'+i))+'</summary><div class="ans">'+esc(t('a'+i))+'</div></details>';
+    }).join('')
+    +'</div></div></section>'
+
+    /* Footer */
+    +'<footer class="pp-footer"><div class="pp-wrap pp-footer-in">'
+    +'<h3>'+esc(p.storeName)+'</h3>'
+    +'<p class="lic">'+esc((p.licences||[]).map(function(l){return t('licenceForm')+' '+l.form+': '+l.number;}).join(' · '))
+    +(ph.name?' · '+esc(t('b2'))+': '+esc(ph.name)+(ph.registrationNumber?' ('+esc(ph.registrationNumber)+')':''):'')+'</p>'
+    +'<p>'+esc(p.premisesAddress)+(phone?' · '+esc(p.phone):'')+'</p>'
+    +'<p>'+esc(t('disclaimer'))+'</p>'
+    +'<div class="pp-powered"><span>© '+new Date().getFullYear()+' '+esc(p.storeName)+'</span>'
+    +'<span>'+esc(t('poweredBy'))+' <b>ShopBillPro</b></span></div>'
+    +'</div></footer>';
+    app.innerHTML=html;
+    bind();
+    renderStock();
+  }
+
+  function chips(){
+    var cats=[], seen={};
+    (snap?snap.rows:[]).forEach(function(r){ if(r.category&&!seen[r.category]){seen[r.category]=1;cats.push(r.category);} });
+    var list=[['all',t('all')],['in',t('inStock')],['rx',t('rxOnly')],['otc',t('otcOnly')]];
+    cats.forEach(function(c){ if(c!=='Prescription Medicines'&&c!=='OTC and Wellness') list.push([c,c]); });
+    return list;
+  }
+  function medName(r){
+    var s=String(r.strength||'').trim();
+    if(!s) return r.brand;
+    var numPart=s.split(' ')[0];
+    return r.brand.indexOf(numPart)>=0 ? r.brand : r.brand+' '+s;
+  }
+  function availTag(r){
+    return r.inStock?'<span class="pp-tag t-in">'+esc(t('inStock'))+'</span>'
+                    :'<span class="pp-tag t-out">'+esc(t('outStock'))+'</span>';
+  }
+  function schedTag(r){
+    var s=String(r.schedule||'OTC').toUpperCase();
+    return s==='OTC'?'<span class="pp-tag t-otc">OTC</span>'
+      :'<span class="pp-tag t-rx">Schedule '+esc(s)+' · '+esc(t('rxTag'))+'</span>';
+  }
+  function renderStock(){
+    var chipsEl=document.getElementById('stockChips');
+    chipsEl.innerHTML=chips().map(function(c){
+      return '<button class="pp-chip'+(chip===c[0]?' on':'')+'" data-chip="'+esc(c[0])+'">'+esc(c[1])+'</button>';
+    }).join('');
+    Array.prototype.forEach.call(chipsEl.querySelectorAll('.pp-chip'),function(b){
+      b.onclick=function(){ chip=b.dataset.chip; renderStock(); };
+    });
+    var rows=P.filterStock(snap?snap.rows:[],{q:query,chip:chip});
+    var total=snap?snap.rows.length:0;
+    document.getElementById('stockCount').textContent=
+      t('showing')+' '+rows.length+' '+t('of')+' '+total+' '+t('medicines');
+    var body=document.getElementById('stockBody');
+    if(!rows.length){
+      body.innerHTML='<div class="pp-empty">'+ICON.search+'<b>'+esc(t('emptyT'))+'</b>'+esc(t('emptyP'))+'</div>';
+      return;
+    }
+    var hospital=!!(snap&&snap.hospital);
+    var table='<table class="pp"><thead><tr><th>'+esc(t('thMed'))+'</th><th>'+esc(t('thGen'))+'</th>'
+      +'<th>'+esc(t('thMfr'))+'</th><th>'+esc(t('thPack'))+'</th><th>'+esc(t('thMrp'))+'</th>'
+      +(hospital?'<th>PTR</th><th>PTC</th>':'')
+      +'<th>'+esc(t('thAvail'))+'</th></tr></thead><tbody>'
+      +rows.map(function(r){
+        return '<tr><td class="pp-med"><b>'+esc(medName(r))+'</b>'
+          +'<small>'+schedTag(r)+'</small></td>'
+          +'<td>'+esc(r.generic||'—')+'</td><td>'+esc(r.manufacturer||'—')+'</td><td>'+esc(r.pack||'—')+'</td>'
+          +'<td class="pp-price">'+inr(r.mrp)+'</td>'
+          +(hospital?'<td class="pp-price">'+inr(r.ptr)+'</td><td class="pp-price">'+inr(r.ptc)+'</td>':'')
+          +'<td>'+availTag(r)+'</td></tr>';
+      }).join('')+'</tbody></table>';
+    var cards='<div class="pp-cards">'+rows.map(function(r){
+      return '<article class="pp-med-card"><div class="top"><div><b>'+esc(medName(r))+'</b>'
+        +'<div class="gen">'+esc([r.generic,r.manufacturer,r.pack].filter(Boolean).join(' · '))+'</div></div>'
+        +availTag(r)+'</div><div class="meta">'+schedTag(r)
+        +'<span class="mrp"><span class="pp-price">'+inr(r.mrp)+'<small>MRP</small></span></span></div>'
+        +(hospital?'<div class="meta" style="font-size:13.5px;color:var(--ink2)"><span>PTR <b>'+inr(r.ptr)+'</b></span><span>PTC <b>'+inr(r.ptc)+'</b></span></div>':'')
+        +'</article>';
+    }).join('')+'</div>';
+    body.innerHTML=table+cards;
+  }
+  function bind(){
+    Array.prototype.forEach.call(document.querySelectorAll('.pp-lang button'),function(b){
+      b.onclick=function(){
+        lang=b.dataset.lang;
+        try{ localStorage.setItem('sbp_pharmacy_lang',lang); }catch(e){}
+        render();
+      };
+    });
+    var input=document.getElementById('stockSearch');
+    if(input) input.oninput=function(e){ query=e.target.value.trim(); renderStock(); };
+  }
+  /* Brief skeleton, then render (also lets fonts/layout settle). */
+  setTimeout(render, snap?250:60);
+}
+</script>
+</body></html>
