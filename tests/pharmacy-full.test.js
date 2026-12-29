@@ -13,7 +13,7 @@ const items=SBPSidebar._buildItems([
  {module_code:'services',status:'active'},{module_code:'patients',status:'active'},{module_code:'website',status:'active'}
 ],'dashboard');
 const codes=items.map(i=>i.code);
-['pharmacy_dashboard','drug_db','prescriptions','pharmacy_purchase','expiry_alerts','pharmacy_profile','pharmacy_public'].forEach(c=>ok(codes.includes(c),c+' present'));
+['drug_db','pharmacy_ai_stock','prescriptions','pharmacy_purchase','expiry_alerts','pharmacy_profile','pharmacy_public'].forEach(c=>ok(codes.includes(c),c+' present'));
 ['appointments','services','patients'].forEach(c=>ok(!codes.includes(c),c+' clinic removed'));
 ok(items.filter(i=>i.status==='soon').length===0,'no SOON items');
 ok(items.every(i=>i.badge!=='SOON'),'no SOON badge');
@@ -21,14 +21,15 @@ const by=c=>items.find(i=>i.code===c);
 ok(by('drug_db').href==='pharmacy.html#medicines','drug db href');
 ok(by('expiry_alerts').href==='pharmacy.html#expiry','expiry href');
 ok(by('prescriptions').href==='pharmacy.html#prescriptions','rx href');
-ok(by('billing').href==='pharmacy.html#pos'&&by('billing').label_en==='Pharmacy POS','billing is pharmacy POS');
-ok(by('stock').href==='pharmacy.html#medicines','stock medicines');
+ok(by('billing').href==='billing.html?mode=pos'&&by('billing').label_en==='Billing POS','billing is core POS (wiring)');
+ok(!codes.includes('pharmacy_dashboard'),'no duplicate pharmacy dashboard');
+ok(by('stock').href==='stock.html','stock is core stock (wiring)');
 ok(!by('pos-admin'),'pos-admin removed');
 const dash=fs.readFileSync(__dirname+'/../dashboard.html','utf8');
-ok(dash.includes("pharmacy: [")&&dash.includes("Pharmacy POS")&&dash.includes("Publish Stock"),'pharmacy QA');
+ok(dash.includes("pharmacy: [")&&dash.includes("Billing POS")&&dash.includes("Publish Stock"),'pharmacy QA');
 const qa=dash.slice(dash.indexOf('pharmacy: ['),dash.indexOf('healthcare: ['));
 ok(!qa.includes('Appointment')&&!qa.includes('Patients'),'QA no clinic');
-ok(dash.includes('Expiry Risk (90 Days)')&&dash.includes('pharmacy_batches'),'pharmacy KPI');
+ok(dash.includes('pharmacy-alerts-strip')&&dash.includes('pharmacy_batches'),'pharmacy alerts strip, core KPI untouched (wiring)');
 const ph=fs.readFileSync(__dirname+'/../pharmacy.html','utf8');
 ['viewExpiry','viewPrescriptions','drugSearch','Drug Database','Expiry Alerts'].forEach(s=>ok(ph.includes(s),s));
 const mig=fs.readFileSync(__dirname+'/../db/migrations/114_pharmacy_modules_active.sql','utf8');

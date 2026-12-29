@@ -59,7 +59,10 @@ var ICONS = {
  cross:'<svg viewBox="0 0 24 24" fill="none" stroke="#c92a2a" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>'
 };
 var SECTIONS = [
- ['dashboard','Dashboard'],['pos','Pharmacy Billing'],['medicines','Drug Database'],['expiry','Expiry Alerts'],
+ // Dashboard + Billing POS are CORE pages now (3rd item = external href);
+ // the rest are pharmacy compliance sections on this page.
+ ['dashboard','Dashboard','dashboard.html'],['pos','Billing POS','billing.html?mode=pos'],
+ ['medicines','Drug Database'],['expiry','Expiry Alerts'],
  ['prescriptions','Prescriptions'],['purchase','Purchase Entry'],['profile','Profile and Compliance'],
  ['registers','Registers'],['public','Public Website']
 ];
@@ -112,13 +115,19 @@ function med(id){ return state.medicines.filter(function(m){return m.id===id;})[
 function batchesOf(id){ return state.batches.filter(function(b){return b.medicineId===id;}); }
 function inr(n){ return 'Rs ' + num(n).toLocaleString('en-IN',{maximumFractionDigits:2}); }
 var section = (location.hash||'#dashboard').slice(1);
+// Old pharmacy POS entry point now goes to the core Billing POS.
+if(section==='pos') location.replace('billing.html?mode=pos');
 if(!SECTIONS.some(function(s){return s[0]===section;})) section='dashboard';
 function renderNav(){
   document.getElementById('nav').innerHTML = SECTIONS.map(function(s){
     return '<button data-s="'+s[0]+'" class="'+(s[0]===section?'active':'')+'">'+ICONS[s[0]]+esc(s[1])+'</button>';
   }).join('');
   Array.prototype.forEach.call(document.querySelectorAll('#nav button'),function(b){
-    b.onclick=function(){ section=b.dataset.s; location.hash=section; render(); };
+    b.onclick=function(){
+      var sec=SECTIONS.filter(function(s){return s[0]===b.dataset.s;})[0];
+      if(sec&&sec[2]){ location.href=sec[2]; return; }
+      section=b.dataset.s; location.hash=section; render();
+    };
   });
   document.getElementById('storeTitle').textContent = state.profile.storeName || 'Medical Store / Pharmacy';
 }
@@ -132,6 +141,9 @@ function viewDashboard(){
   var h1Today = state.sales.filter(function(s){return s.date===today && s.items.some(function(i){return i.schedule==='H1';});}).length;
   var salesToday = state.sales.filter(function(s){return s.date===today;}).reduce(function(a,s){return a+s.total;},0);
   var html = head('Pharmacy Dashboard','Compliance, stock risk and weekly public update at a glance.');
+  html += '<div class="ph-alert a-ok"><strong>Daily sales dashboard is now the main ShopBillPro dashboard</strong> — one Sales Today from your bills. This page keeps pharmacy compliance, expiry and stock risk.'
+    + '<div class="ph-actions"><a class="ph-btn" href="dashboard.html">Open Main Dashboard</a>'
+    + '<a class="ph-btn secondary" href="billing.html?mode=pos">Billing POS</a></div></div>';
   P.complianceAlerts(state.profile,state.snapshot,state.medicines,state.batches).forEach(function(a){ html += '<div class="ph-alert '+(a.level==='bad'?'a-bad':'a-warn')+'">'+esc(a.text)+'</div>'; });
   if(false) html += '<div class="ph-alert a-warn"><strong>Weekly stock update due.</strong> '+esc(weekly.label)+'. Publish the public stock list from the Public Website section.</div>';
   if(alerts.expired.length) html += '<div class="ph-alert a-bad"><strong>'+alerts.expired.length+' expired batch(es)</strong> are blocked from sale. Move them to the Not for Sale area.</div>';
@@ -141,7 +153,6 @@ function viewDashboard(){
     + card('Expiry Risk (90 days)', alerts.expiring.length+' batches', alerts.expired.length+' expired, blocked')
     + card('Low Stock', alerts.low.length+' medicines', 'At or below reorder level')
     + card('Schedule H1 Bills Today', h1Today, 'Entered in H1 register')
-    + card('Sales Today', inr(salesToday), state.sales.filter(function(s){return s.date===today;}).length+' bills')
     + card('Public Stock List', weekly.published ? (weekly.stale?'Overdue':'Up to date') : 'Not published', weekly.label)
     + '</div>';
   var rems = P.reminders(state.profile, state.snapshot, state.medicines, state.batches);
@@ -1232,6 +1243,7 @@ function render(){
 }
 window.addEventListener('hashchange',function(){
   var s=(location.hash||'#dashboard').slice(1);
+  if(s==='pos'){ location.replace('billing.html?mode=pos'); return; }
   if(VIEWS[s]){section=s;render();}
 });
 (async function boot(){

@@ -1494,8 +1494,8 @@ init();
       { icon:'📲', bg:'rgba(37,211,102,.15)',  en:'Remind All', hi:'सभी को याद दिलाएं', hi_short:'याद दिलाएं', action:"remindAll()" }
     ],
     pharmacy: [
-      { icon:'🧾', bg:'rgba(16,185,129,.15)',  en:'Pharmacy POS', hi:'फार्मेसी बिलिंग', action:"goTo('pharmacy.html#pos')" },
-      { icon:'💊', bg:'rgba(6,182,212,.15)',   en:'Medicine Stock', hi:'दवा स्टॉक', action:"goTo('pharmacy.html#medicines')" },
+      { icon:'🧾', bg:'rgba(16,185,129,.15)',  en:'Billing POS', hi:'बिलिंग POS', action:"goTo('billing.html?mode=pos')" },
+      { icon:'💊', bg:'rgba(6,182,212,.15)',   en:'Stock', hi:'स्टॉक', action:"goTo('stock.html')" },
       { icon:'⏰', bg:'rgba(239,68,68,.15)',   en:'Expiry Alerts', hi:'समाप्ति अलर्ट', action:"goTo('pharmacy.html#expiry')" },
       { icon:'📝', bg:'rgba(168,85,247,.15)',  en:'Prescriptions', hi:'पर्ची रजिस्टर', action:"goTo('pharmacy.html#prescriptions')" },
       { icon:'🛒', bg:'rgba(245,166,35,.15)',  en:'Purchase Entry', hi:'खरीद एंट्री', action:"goTo('pharmacy.html#purchase')" },
@@ -1610,30 +1610,49 @@ init();
   }
 
   function pharmacyDashboard() {
-    // Relabel KPI cards to pharmacy; fill from pharmacy tables when client available.
-    const cards = document.querySelectorAll('#stats-grid .scard');
-    const labels = [['Today\'s Pharmacy Sales','आज की फार्मेसी बिक्री'],['Medicine Stock Value','दवा स्टॉक मूल्य'],['Expiry Risk (90 Days)','समाप्ति जोखिम'],['Low Stock Medicines','कम स्टॉक दवाएं']];
-    cards.forEach((card,i)=>{ if(labels[i]){ const l=card.querySelector('.sc-lbl'); if(l) l.innerHTML='<span class="lang-en">'+labels[i][0]+'</span><span class="lang-hi">'+labels[i][1]+'</span>'; card.style.cursor='pointer'; card.onclick=()=>goTo(['pharmacy.html#pos','pharmacy.html#medicines','pharmacy.html#expiry','pharmacy.html#medicines'][i]); }});
+    // Pharmacy is wired into the CORE dashboard: KPI cards stay exactly as
+    // core fills them from bills (one Sales Today, no relabelling). We only
+    // append a small pharmacy alerts strip below the stats grid.
+    if (!(window.SBPSidebar && window.SBPSidebar.isPharmacy && window.SBPSidebar.isPharmacy())) return;
     const sub=document.getElementById('greet-s'); if(sub) sub.textContent='Medical store overview — sales, stock, expiry and compliance';
+    const grid=document.getElementById('stats-grid'); if(!grid) return;
+    let strip=document.getElementById('pharmacy-alerts-strip');
+    if(!strip){
+      strip=document.createElement('div');
+      strip.id='pharmacy-alerts-strip';
+      strip.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0 4px';
+      const cell=(id,icon,label,href)=>'<div onclick="goTo(\''+href+'\')" style="cursor:pointer;background:var(--surf);border:1px solid var(--bord);border-radius:14px;padding:12px;text-align:center">'
+        +'<div style="font-size:18px">'+icon+'</div>'
+        +'<div id="'+id+'" style="font-size:17px;font-weight:800;margin-top:2px">…</div>'
+        +'<div style="font-size:11px;color:var(--t2)">'+label+'</div></div>';
+      strip.innerHTML=cell('ph-alert-expiring','⏰','Expiry risk (90 days)','pharmacy.html#expiry')
+        +cell('ph-alert-expired','⛔','Expired, blocked','pharmacy.html#expiry')
+        +cell('ph-alert-low','💊','Low stock medicines','pharmacy.html#medicines');
+      grid.insertAdjacentElement('afterend',strip);
+    }
     const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}'); const shopId=shop.id||localStorage.getItem('sbp_shop_id');
-    const defaults=[['s-today-sub','bills today'],['s-bills-sub','medicines in stock'],['s-out-sub','expired batches blocked']];
-    defaults.forEach(d=>{const e=document.getElementById(d[0]); if(e && !/medicine|expired/.test(e.textContent)) e.textContent=e.textContent.replace(/clients due|all time/,'').trim()+' '+d[1];});
-    const gstSub0=cards[3]&&cards[3].querySelector('.sc-sub'); if(gstSub0) gstSub0.textContent='At or below reorder level';
     const sb=window._sb; if(!sb||!shopId) return;
     Promise.all([
       sb.from('pharmacy_medicines').select('id,brand,reorder_level').eq('shop_id',shopId),
-      sb.from('pharmacy_batches').select('medicine_id,quantity_on_hand,expiry_date,purchase_price').eq('shop_id',shopId)
+      sb.from('pharmacy_batches').select('medicine_id,quantity_on_hand,expiry_date').eq('shop_id',shopId)
     ]).then(([m,b])=>{
       if(m.error||b.error) return;
       const meds=m.data||[], batches=b.data||[]; const now=new Date(); const in90=new Date(now.getTime()+90*864e5);
-      let value=0, expiring=0, expired=0; const qtyBy={};
-      batches.forEach(x=>{ const q=Number(x.quantity_on_hand)||0; const exp=new Date(x.expiry_date); if(exp<now){expired++;} else { value+=q*(Number(x.purchase_price)||0); qtyBy[x.medicine_id]=(qtyBy[x.medicine_id]||0)+q; if(exp<=in90) expiring++; }});
-      const low=meds.filter(x=>(qtyBy[x.id]||0)<=(Number(x.reorder_level)||10)).length;
-      const set=(id,v,s)=>{const e=document.getElementById(id); if(e)e.textContent=v; if(s){const se=document.getElementById(s[0]); if(se)se.textContent=s[1];}};
-      set('s-bills','₹'+Math.round(value).toLocaleString('en-IN'),['s-bills-sub',meds.length+' medicines']);
-      set('s-outstanding',expiring+' batches',['s-out-sub',expired+' expired, blocked']);
-      set('s-gst',low+' medicines',null);
-      const gstSub=cards[3]&&cards[3].querySelector('.sc-sub'); if(gstSub) gstSub.textContent='At or below reorder level';
+      let expiring=0, expired=0; const sellableBy={};
+      batches.forEach(x=>{
+        const q=Number(x.quantity_on_hand)||0; if(q<=0) return;
+        const exp=new Date(String(x.expiry_date||'').slice(0,10)); if(isNaN(exp)) return;
+        // A batch is sellable through the end of its expiry month.
+        const endOfMonth=new Date(exp.getFullYear(),exp.getMonth()+1,0,23,59,59);
+        if(endOfMonth<now){ expired++; return; }
+        sellableBy[x.medicine_id]=(sellableBy[x.medicine_id]||0)+q;
+        if(exp<=in90) expiring++;
+      });
+      const low=meds.filter(x=>(sellableBy[x.id]||0)<=(Number(x.reorder_level)||10)).length;
+      const set=(id,v)=>{const e=document.getElementById(id); if(e)e.textContent=v;};
+      set('ph-alert-expiring',expiring+' batches');
+      set('ph-alert-expired',expired+' batches');
+      set('ph-alert-low',low+' medicines');
     }).catch(()=>{});
   }
   function renderForViewport() {

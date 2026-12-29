@@ -62,6 +62,10 @@ function sbpY(){return sbpToday().slice(0,4);}
      at ~3480. Result: prefill toast'd "Hospitality module not loaded"
      and bailed without filling items. Now it loads here. -->
 <script src="lib/hospitality.js"></script>
+<!-- Pharmacy wiring into core POS (guarded by shop type; retail unaffected) -->
+<script src="lib/pharmacy-core.js"></script>
+<script src="lib/pharmacy-data.js"></script>
+<script src="lib/pharmacy-wire.js"></script>
 <script src="conversion.js"></script>
 
 
@@ -1002,6 +1006,116 @@ let _pcoPayMethod='Cash';
 let _pcoDiscType='flat';
 let _pcoSend={wa:false,pdf:false,print:false};
 
+// ── Pharmacy wiring into existing POS (pharmacy shops only) ──
+// Medicines merge into _posItems as 'pharm:<id>' items; core products and
+// retail shops are untouched. Batch stock is the truth (recordSale deducts
+// FEFO batches); pharm items are never persisted into sbp_products cache.
+function _pharmShop(){
+  try{
+    if(!window.PharmacyWire) return false;
+    const shop=(_shop&&Object.keys(_shop).length)?_shop:JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+    return PharmacyWire.isPharmacyShop(shop);
+  }catch(e){ return false; }
+}
+function _pharmIsItem(id){ return !!(window.PharmacyWire&&PharmacyWire.isPharmItemId(id)); }
+function _pharmBillProductId(id){ return _pharmIsItem(id)?null:(id||null); }
+function _pharmPersistProducts(){
+  // Persist core products only — merged medicine items must not enter cache.
+  const core=_posItems.filter(p=>!_pharmIsItem(p.id));
+  localStorage.setItem('sbp_products',JSON.stringify(core));
+  try{ var _sid2=localStorage.getItem('sbp_shop_id'); if(_sid2) localStorage.setItem('sbp_products_'+_sid2,JSON.stringify(core)); }catch(e){}
+}
+function _pharmMergeLoaded(){
+  if(!window.PharmacyWire||!window._pharmMedicines) return;
+  _posItems=PharmacyWire.mergePosItems(_posItems,
+    PharmacyWire.medicinesToPosItems(window._pharmMedicines,window._pharmBatches||[]));
+}
+async function _pharmLoadIntoPOS(){
+  if(!_pharmShop()||!_sb||!_shopId) return;
+  try{
+    if(!window._pharmMedicines){
+      if(!window._pharmLoadPromise){
+        window._pharmLoadPromise=(async()=>{
+          const PD=window.PharmacyData||window.SBPPharmacyData;
+          if(!PD) throw new Error('Pharmacy module not loaded');
+          const data=await PD.create(_sb).loadAll(_shopId,_shop);
+          window._pharmMedicines=data.medicines||[];
+          window._pharmBatches=data.batches||[];
+          window._pharmProfile=data.profile||null;
+          const phs=(window._pharmProfile&&window._pharmProfile.pharmacists)||[];
+          const prim=phs.find(x=>x.isPrimary)||phs[0]||null;
+          window._pharmPharmacistId=prim?prim.id:null;
+        })();
+      }
+      await window._pharmLoadPromise;
+    }
+    _pharmMergeLoaded();
+    if(document.getElementById('pos-grid')) renderPOS(document.getElementById('pos-search-inp')?.value||'');
+  }catch(e){
+    window._pharmLoadPromise=null;
+    console.warn('Pharmacy medicines load failed:',e);
+    if(!window._pharmLoadWarned){
+      window._pharmLoadWarned=true;
+      toast('Warning: medicines could not be loaded — POS shows regular products only. '+(e.message||e),'e',6000);
+    }
+  }
+}
+function _pharmRxContainer(){
+  let box=document.getElementById('pco-rx-fields');
+  if(box) return box;
+  const modal=document.getElementById('pos-checkout-modal');
+  if(!modal) return null;
+  box=document.createElement('div');
+  box.id='pco-rx-fields';
+  box.style.display='none';
+  box.innerHTML=
+    '<div class="co-sec">Prescription Details (Schedule H / H1 / X)</div>'+
+    '<div class="row2" style="margin-bottom:12px">'+
+      '<div class="ff" style="margin-bottom:0"><label>Patient Name *</label>'+
+        '<input type="text" id="pco-rx-patient-name" placeholder="Patient name" autocomplete="off"></div>'+
+      '<div class="ff" style="margin-bottom:0"><label>Patient Address (required for Schedule X)</label>'+
+        '<input type="text" id="pco-rx-patient-address" placeholder="Patient address" autocomplete="off"></div>'+
+    '</div>'+
+    '<div class="row2" style="margin-bottom:12px">'+
+      '<div class="ff" style="margin-bottom:0"><label>Prescriber (Doctor) Name *</label>'+
+        '<input type="text" id="pco-rx-prescriber-name" placeholder="Doctor name" autocomplete="off"></div>'+
+      '<div class="ff" style="margin-bottom:0"><label>Prescription Date</label>'+
+        '<input type="date" id="pco-rx-date"></div>'+
+    '</div>';
+  const confirmBtn=document.getElementById('pco-confirm-btn');
+  if(confirmBtn&&confirmBtn.parentElement) confirmBtn.parentElement.insertBefore(box,confirmBtn);
+  else modal.appendChild(box);
+  return box;
+}
+function _pharmRenderRxFields(){
+  const box=_pharmRxContainer();
+  if(!box) return;
+  const need=!!(_pharmShop()&&PharmacyWire.cartScheduleItems(cart,_posItems).length);
+  box.style.display=need?'block':'none';
+  // Fresh prescription details for every checkout — never carry a previous
+  // patient's details into the next bill.
+  ['pco-rx-patient-name','pco-rx-patient-address','pco-rx-prescriber-name'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.value='';
+  });
+  const d=document.getElementById('pco-rx-date');
+  if(d) d.value=need?todayISO():'';
+  if(need){
+    const pn=document.getElementById('pco-rx-patient-name');
+    const cn=document.getElementById('pco-cust-name');
+    if(pn&&cn&&cn.value.trim()) pn.value=cn.value.trim();
+  }
+}
+function _pharmRxFromFields(custName){
+  const v=id=>{const el=document.getElementById(id);return el?el.value.trim():'';};
+  return {
+    patientName:v('pco-rx-patient-name')||((custName&&custName!=='Walk-in Customer')?custName:''),
+    patientAddress:v('pco-rx-patient-address'),
+    prescriberName:v('pco-rx-prescriber-name'),
+    prescriptionDate:v('pco-rx-date')||null
+  };
+}
+
+
 // ── Session ──
 let _sessionTimeout=parseInt(localStorage.getItem('sbp_session_timeout')||'30');
 let _actTimer,_warnTimer;
@@ -1060,6 +1174,7 @@ function switchMode(mode){
     // Always reload products from localStorage when entering POS mode
     // Picks up any products added in POS Admin after page loaded
     _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
+    if(window._pharmMedicines) _pharmMergeLoaded(); else _pharmLoadIntoPOS();
     renderPOS();
   }
 }
@@ -1175,7 +1290,7 @@ function showItemSuggestions(input){
   if(!sugg)return;
   // Show all products if empty, filter if typing
   const results=val.length>0
-    ?_posItems.filter(p=>(p.name||'').toLowerCase().includes(val)||(p.code||'').toLowerCase().includes(val))
+    ?_posItems.filter(p=>(p.name||'').toLowerCase().includes(val)||(p.code||'').toLowerCase().includes(val)||(p.searchText||'').includes(val)||(p.barcode||'').toLowerCase().includes(val))
     :_posItems.slice(0,8);
   if(!results.length){sugg.classList.remove('show');return;}
   sugg.innerHTML=results.map(p=>`
@@ -1899,7 +2014,7 @@ async function confirmSettle(){
                 gst_rate:it.rate,discount:it.disc||0,
                 line_total:parseFloat(it.tot),gst_amount:parseFloat(it.lineGST||0),
                 kind:           it.kind || 'product',
-                product_id:     it.productId   || null,
+                product_id:     _pharmBillProductId(it.productId),
                 service_id:     it.serviceId   || null,
                 room_type_id:   it.roomTypeId  || null,
                 unit:           it.unit        || null,
@@ -1963,7 +2078,7 @@ async function confirmSettle(){
                 gst_rate:it.rate,discount:it.disc||0,
                 line_total:parseFloat(it.tot),gst_amount:parseFloat(it.lineGST||0),
                 kind:           it.kind || 'product',
-                product_id:     it.productId   || null,
+                product_id:     _pharmBillProductId(it.productId),
                 service_id:     it.serviceId   || null,
                 room_type_id:   it.roomTypeId  || null,
                 booking_id:     it.bookingId   || null,
@@ -2926,7 +3041,7 @@ function renderPOS(filter=''){
   const grid=document.getElementById('pos-grid');
   let items=_posItems;
   if(_posCat!=='all')items=items.filter(p=>p.category===_posCat);
-  if(filter)items=items.filter(p=>p.name?.toLowerCase().includes(filter.toLowerCase())||(p.code||'').toLowerCase().includes(filter.toLowerCase()));
+  if(filter)items=items.filter(p=>p.name?.toLowerCase().includes(filter.toLowerCase())||(p.code||'').toLowerCase().includes(filter.toLowerCase())||(p.searchText||'').includes(filter.toLowerCase())||(p.barcode||'').toLowerCase().includes(filter.toLowerCase()));
   if(!items.length){
     grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">📦</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">No products yet</div><div style="font-size:12px;color:var(--t2)">Add products from<br><strong>Settings → POS Admin</strong></div></div>`;
     return;
@@ -2974,11 +3089,19 @@ function addToCart(itemId){
   const item=_posItems.find(p=>String(p.id)===String(itemId));
   if(!item)return;
   if((item.stock_qty||0)<=0){toast('Out of stock','e');return}
+  if(_pharmIsItem(itemId)&&(cart[itemId]||0)+1>(parseFloat(item.stock_qty)||0)){
+    toast('Only '+(parseFloat(item.stock_qty)||0)+' in stock','e');return;
+  }
   cart[itemId]=(cart[itemId]||0)+1;
   renderCart();renderPOS(document.getElementById('pos-search-inp')?.value||'');
 }
 
 function changeQty(id,delta){
+  if(delta>0&&_pharmIsItem(id)){
+    const item=_posItems.find(p=>String(p.id)===String(id));
+    const cap=item?(parseFloat(item.stock_qty)||0):0;
+    if((cart[id]||0)+delta>cap){toast('Only '+cap+' in stock','e');return;}
+  }
   cart[id]=(cart[id]||0)+delta;
   if(cart[id]<=0)delete cart[id];
   renderCart();
@@ -3113,6 +3236,7 @@ function posCheckout(){
   });
   pcoRenderCheckoutEmojis();
   pcoRenderSummary();pcoCalcTotal();
+  _pharmRenderRxFields();
   closeModal('pos-cart-sheet');
   openModal('pos-checkout-modal');
 }
@@ -3244,6 +3368,16 @@ async function confirmPOSCheckout(){
     return{nm:item.name,q:cart[id],r:item.price,rate:item.gst_rate||0,disc:0,billDiscShare:_l.billDiscount,lineAmt,lineNet:_l.taxable,lineGST:_l.gst,tot:_l.lineTotal.toFixed(2),productId:item.id,hsn:item.hsn_code||''};
   }).filter(Boolean);
 
+  // Pharmacy: validate FEFO stock / MRP / DPCO / prescription before any bill is written.
+  let _pharmBuilt=null;
+  if(_pharmShop()&&keys.some(id=>_pharmIsItem(id))){
+    _pharmBuilt=PharmacyWire.buildSaleItems(cart,_posItems,window._pharmBatches||[],_pharmRxFromFields(custName));
+    if(!_pharmBuilt.ok){toast(_pharmBuilt.errors[0]||'Medicine check failed — bill not saved.','e',6000);return;}
+    if(_pharmBuilt.saleItems.some(i=>i.schedule==='H1'||i.schedule==='X')&&!window._pharmPharmacistId){
+      toast('Schedule H1/X sale needs a saved registered pharmacist profile first (Pharmacy → Profile and Compliance). Bill not saved.','e',8000);return;
+    }
+  }
+
   if(_pcoPayMethod==='Folio' && !document.getElementById('pco-folio-select')?.value){toast('Select a checked-in room folio first','e');return;}
   const isEditMode=!!window._editBillId;
   const editBillId=window._editBillId||null;
@@ -3293,7 +3427,7 @@ async function confirmPOSCheckout(){
           const{error:uerr}=await SbpCache.updateBill(_sb,editBillId,updatePayload);
           if(!uerr){
             await _sb.from('bill_items').delete().eq('bill_id',editBillId);
-            await _sb.from('bill_items').insert(items.map(it=>({bill_id:editBillId,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:it.disc||0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:it.productId||null,unit:it.unit||'piece'})));
+            await _sb.from('bill_items').insert(items.map(it=>({bill_id:editBillId,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:it.disc||0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:_pharmBillProductId(it.productId),unit:it.unit||'piece'})));
             savedBill={...updatePayload,id:editBillId};
           }
         }catch(e){console.warn('POS edit save error:',e);}
@@ -3318,17 +3452,20 @@ async function confirmPOSCheckout(){
         const{data,error}=await SbpCache.insertBill(_sb,billData);
         if(!error&&data){
           savedBill=data;
-          await _sb.from('bill_items').insert(items.map(it=>({bill_id:data.id,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:it.disc||0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:it.productId||null,unit:it.unit||'piece'})));
+          await _sb.from('bill_items').insert(items.map(it=>({bill_id:data.id,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:it.disc||0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:_pharmBillProductId(it.productId),unit:it.unit||'piece'})));
           // Deduct stock
           for(const it of items){
             const idx=_posItems.findIndex(p=>String(p.id)===String(it.productId));
             if(idx>=0){
               const ns=Math.max(0,(parseFloat(_posItems[idx].stock_qty)||0)-it.q);
               _posItems[idx].stock_qty=ns;
-              await _sb.from('products').update({stock_qty:ns}).eq('id',it.productId);
+              // Pharmacy: batch deduction happens in recordSale — never touch core products.
+              if(!_pharmIsItem(it.productId)){
+                await _sb.from('products').update({stock_qty:ns}).eq('id',it.productId);
+              }
             }
           }
-          localStorage.setItem('sbp_products',JSON.stringify(_posItems)); try{ var _sid2=localStorage.getItem('sbp_shop_id'); if(_sid2) localStorage.setItem('sbp_products_'+_sid2,JSON.stringify(_posItems)); }catch(e){}
+          _pharmPersistProducts();
           // Increment counter
           const counter=shop.invoice_counter||1;
           shop.invoice_counter=counter+1;
@@ -3357,6 +3494,36 @@ async function confirmPOSCheckout(){
         if(typeof _loyaltyHookAfterBillSave === 'function') _loyaltyHookAfterBillSave(savedBill);
       }
       SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
+    }
+
+    // Pharmacy: core bill is saved — now write sales register + deduct FEFO
+    // batches. skipBridge: core billing already wrote this bill, so
+    // recordSale must not create a second one. A register failure must
+    // never lose the saved bill.
+    if(_pharmBuilt&&_pharmBuilt.saleItems.length){
+      if(savedBill&&savedBill.id&&!String(savedBill.id).startsWith('local_')&&!isEditMode){
+        try{
+          const PD=window.PharmacyData||window.SBPPharmacyData;
+          const _pharmRes=await PD.create(_sb).recordSale(_shopId,
+            PharmacyWire.saleFromCoreBill({invoiceNo:invNo,date:todayISO(),customerName:custName,customerWa:custWA,paymentMode:_pcoPayMethod,paidAmount:paid,discount:billDisc},_pharmBuilt.saleItems),
+            {pharmacistId:window._pharmPharmacistId||null,skipBridge:true});
+          // Reflect batch deduction locally so the next bill sees true stock.
+          (_pharmBuilt.saleItems||[]).forEach(si=>{
+            (si.allocations||[]).forEach(a=>{
+              const b=(window._pharmBatches||[]).find(x=>String(x.id)===String(a.batchId));
+              if(b) b.qty=Math.max(0,(parseFloat(b.qty)||0)-(parseFloat(a.qty)||0));
+            });
+          });
+          _pharmMergeLoaded();
+          if(_pharmRes&&_pharmRes.warning) toast('Warning: '+_pharmRes.warning,'e',6000);
+        }catch(e){
+          toast('Bill saved, pharmacy register failed: '+(e.message||e),'e',8000);
+        }
+      }else if(isEditMode){
+        toast('Warning: edited bill — pharmacy register and batch stock were not adjusted.','e',8000);
+      }else{
+        toast('Warning: bill saved locally — pharmacy register and batch stock were not updated.','e',8000);
+      }
     }
 
     // Send bill — detect GST dynamically from items
@@ -3431,6 +3598,8 @@ async function init(){
   // Load customers and products from cache
   _custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
   _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
+  // Pharmacy shops: load medicines into POS (async, guarded, never blocks retail).
+  _pharmLoadIntoPOS();
 
   // Set invoice number — FIX #23 use atomic RPC online to avoid duplicates across devices
   const prefix=_shop.invoice_prefix||'INV';
@@ -3494,7 +3663,7 @@ async function init(){
       const localOnly=_posItems.filter(p=>String(p.id).startsWith('local_'));
       const merged=[...prodRes.data,...localOnly.filter(l=>!prodRes.data.find(s=>s.name===l.name))];
       _posItems=merged;
-      localStorage.setItem('sbp_products',JSON.stringify(_posItems)); try{ var _sid2=localStorage.getItem('sbp_shop_id'); if(_sid2) localStorage.setItem('sbp_products_'+_sid2,JSON.stringify(_posItems)); }catch(e){}
+      _pharmPersistProducts();
       const posView=document.getElementById('view-pos');
       if(posView && posView.style.display==='flex'){
         renderPOS(document.getElementById('pos-search-inp')?.value||'');
@@ -3507,6 +3676,9 @@ async function init(){
       _shop=shops;localStorage.setItem('sbp_shop',JSON.stringify(shops));
       document.getElementById('inv-no').value=(shops.invoice_prefix||'INV')+'-'+String(shops.invoice_counter||1).padStart(4,'0');
     }
+    // Fresh products replaced _posItems above — re-merge medicines (or load
+    // now if the pharmacy shop type only became known from the shop refresh).
+    await _pharmLoadIntoPOS();
   }
 
   // ── Run AFTER init is fully done (items-wrap ready, data loaded) ──
@@ -4462,7 +4634,7 @@ function onScanResult(code){
   closeScanner();code=code.trim();
   var c=code.toLowerCase();
   // Reload products in case they were added after page loaded
-  if(!_posItems.length)_posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
+  if(!_posItems.length){_posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');_pharmMergeLoaded();}
   var match=_posItems.find(function(p){return (p.code||'').toLowerCase()===c||(p.barcode||'').toLowerCase()===c||(p.hsn_code||'').toLowerCase()===c||(p.name||'').toLowerCase()===c;});
   if(match){
     if(document.getElementById('view-pos').style.display==='none')switchMode('pos');

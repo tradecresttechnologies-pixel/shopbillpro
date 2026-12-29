@@ -48,6 +48,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
+<script src="lib/pharmacy-wire.js"></script>
 <script src="conversion.js"></script>
 <script src="scanner.js"></script>
 
@@ -555,6 +556,12 @@ html,body{height:100%;overflow:hidden}
     <div class="sum-card"><div class="sv" style="color:var(--acc3)" id="s-value" onclick="showStockSummary()" style="cursor:pointer">₹0</div><div class="sl"><span class="lang-en">Stock Value</span><span class="lang-hi">स्टॉक मूल्य</span></div></div>
   </div>
 
+  <!-- Pharmacy banner (pharmacy shops only, shown by loadPharmacyStock) -->
+  <div id="pharmacy-stock-banner" style="display:none;margin:0 14px 8px;padding:11px 14px;border-radius:var(--rs);background:rgba(6,182,212,.1);border:1px solid rgba(6,182,212,.35);font-size:12.5px;line-height:1.5">
+    💊 Medicines stock = sellable batches (FEFO). Batch/expiry manage in Drug Database.
+    <a href="pharmacy.html#medicines" style="color:var(--cyan,#06b6d4);font-weight:700">Open Drug Database →</a>
+  </div>
+
   <!-- Search -->
   <div class="search-wrap">
     <input class="search-inp" id="stock-search" placeholder="Search by product name or code..." oninput="filterStock(this.value)">
@@ -687,7 +694,26 @@ let _products=[],_filtered=[];
    Legacy sbp_products is written with current-outlet rows only.
    See window.SbpProductsCache in lib/sidebar-engine.js. */
 function _readProductsCache(){return window.SbpProductsCache?window.SbpProductsCache.read(_shopId):JSON.parse(localStorage.getItem('sbp_products')||'[]');}
-function _writeProductsCache(){return window.SbpProductsCache?window.SbpProductsCache.write(_products,_shopId):(_products=_writeProductsCache(),_products);}
+function _writeProductsCache(){
+  // Medicine rows (pharm: ids) live in pharmacy tables, never in the core
+  // products cache. Retail lists have no pharm: rows — path unchanged.
+  const core=_products.filter(p=>!String(p.id).startsWith('pharm:'));
+  if(core.length===_products.length)
+    return window.SbpProductsCache?window.SbpProductsCache.write(_products,_shopId):(_products=_writeProductsCache(),_products);
+  if(window.SbpProductsCache)window.SbpProductsCache.write(core,_shopId);
+  return _products;
+}
+function _isPharmacyStock(){
+  return !!((window.PharmacyWire&&_shop&&window.PharmacyWire.isPharmacyShop(_shop))||
+    (window.SBPSidebar&&window.SBPSidebar.isPharmacy&&window.SBPSidebar.isPharmacy()));
+}
+function _isPharmRow(id){return String(id).startsWith('pharm:');}
+function _pharmStockGuard(id){
+  if(!_isPharmRow(id))return false;
+  toast('Manage batches in Drug Database','i',2500);
+  setTimeout(()=>goTo('pharmacy.html#medicines'),900);
+  return true;
+}
 
 let _statusFilter='all',_searchVal='';
 let _curItem=null,_entryType='in';
@@ -742,7 +768,7 @@ function renderStock(list){
         <div class="sc-emoji">${p.photo||p.photo_url?`<img src="${p.photo||p.photo_url}" style="width:46px;height:46px;object-fit:cover;border-radius:12px;border:1px solid var(--bord)">`:p.emoji||'📦'}</div>
         <div style="flex:1;min-width:0">
           <div class="sc-nm">${p.name}</div>
-          <div class="sc-meta">${p.category||'General'} · ${p.unit||'Piece'} · GST ${p.gst_rate||0}%</div>
+          <div class="sc-meta">${p.category||'General'} · ${p.unit||'Piece'} · GST ${p.gst_rate||0}%${p._pharmacy&&p._medicine?` · MRP ${fINR(p._medicine.mrp)} · Schedule ${p._medicine.schedule||'OTC'}`:''}</div>
           ${p.code?`<div style="font-size:10px;color:var(--t3);margin-top:1px">Code: ${p.code}</div>`:''}
         </div>
         <div class="sc-right">
@@ -756,10 +782,11 @@ function renderStock(list){
         <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-top:3px"><span>0</span><span>Alert: ${low}</span><span>${Math.round(max)}</span></div>
       </div>
       <div class="sc-actions">
+        ${p._pharmacy?`<button class="sa-btn info" onclick="goTo('pharmacy.html#medicines')">💊 Manage batches in Drug Database</button>`:`
         <button class="sa-btn in" onclick="openStockEntry('${p.id}','in')">📥 Stock IN</button>
         <button class="sa-btn out" onclick="openStockEntry('${p.id}','out')">📤 Stock OUT</button>
         <button class="sa-btn set" onclick="openSetStock('${p.id}')">🔧 Set</button>
-        <button class="sa-btn info" onclick="openHistory('${p.id}')">📋 History</button>
+        <button class="sa-btn info" onclick="openHistory('${p.id}')">📋 History</button>`}
       </div>
       <div class="sc-price-row">
         <span>Selling: <strong>${fINR(p.price)}</strong></span>
@@ -785,7 +812,7 @@ function applyFilter(){
   else if(_statusFilter==='out')list=list.filter(p=>parseFloat(p.stock_qty||0)<=0);
   else if(_statusFilter==='ok')list=list.filter(p=>{const s=parseFloat(p.stock_qty||0),l=parseFloat(p.low_stock_alert||10);return s>l});
   if(_catFilter!=='all')list=list.filter(p=>(p.category||'General').trim()===_catFilter);
-  if(_searchVal){const s=_searchVal.toLowerCase();list=list.filter(p=>p.name?.toLowerCase().includes(s)||(p.code||'').toLowerCase().includes(s))}
+  if(_searchVal){const s=_searchVal.toLowerCase();list=list.filter(p=>p.name?.toLowerCase().includes(s)||(p.code||'').toLowerCase().includes(s)||(p.barcode||'').toLowerCase().includes(s)||(p.searchText||'').includes(s))}
   _filtered=list;
   renderStock(list);
 }
@@ -814,6 +841,7 @@ function buildCatChips(){
 
 // ── Stock Entry ──
 function openStockEntry(id,type){
+  if(_pharmStockGuard(id))return;
   _curItem=_products.find(p=>String(p.id)===String(id));if(!_curItem)return;
   _entryType=type;
   const stock=parseFloat(_curItem.stock_qty||0);
@@ -859,7 +887,7 @@ function updateEntryPreview(){
 }
 
 async function confirmStockEntry(){
-  if(!_curItem)return;
+  if(!_curItem||_pharmStockGuard(_curItem.id))return;
   const qty=parseInt(document.getElementById('entry-qty').value)||0;
   if(!qty||qty<=0){toast('Enter a valid quantity','e');return}
   const cur=parseFloat(_curItem.stock_qty||0);
@@ -893,6 +921,7 @@ async function confirmStockEntry(){
 
 // ── Set Stock ──
 function openSetStock(id){
+  if(_pharmStockGuard(id))return;
   _curItem=_products.find(p=>String(p.id)===String(id));if(!_curItem)return;
   document.getElementById('set-stock-item-info').innerHTML=`
     <div style="font-family:var(--font-h);font-size:14px;font-weight:800">${_curItem.emoji||'📦'} ${_curItem.name}</div>
@@ -902,7 +931,7 @@ function openSetStock(id){
 }
 
 async function confirmSetStock(){
-  if(!_curItem)return;
+  if(!_curItem||_pharmStockGuard(_curItem.id))return;
   const newStock=parseFloat(document.getElementById('set-stock-qty').value)||0;
   const reason=document.getElementById('set-stock-reason').value;
   const cur=parseFloat(_curItem.stock_qty||0);
@@ -924,6 +953,7 @@ async function confirmSetStock(){
 
 // ── History ──
 function openHistory(id){
+  if(_pharmStockGuard(id))return;
   const p=_products.find(x=>String(x.id)===String(id));if(!p)return;
   const moves=_moves.filter(m=>String(m.productId)===String(id)).slice(0,20);
   document.getElementById('hist-header').innerHTML=`
@@ -961,6 +991,32 @@ function exportStock(){
   toast('📤 Stock exported!','s');
 }
 
+// ── Pharmacy medicines in core stock (pharmacy shops only) ──
+async function loadPharmacyStock(){
+  if(!_isPharmacyStock()||!window.PharmacyWire||!_sb||!_shopId)return;
+  const banner=document.getElementById('pharmacy-stock-banner');
+  if(banner)banner.style.display='block';
+  const si=document.getElementById('stock-search');
+  if(si)si.placeholder='Search medicine brand, generic, barcode or product...';
+  try{
+    const [m,b]=await Promise.all([
+      _sb.from('pharmacy_medicines').select('id,brand,strength,generic,manufacturer,barcode,schedule,mrp,selling_price,gst_rate,reorder_level').eq('shop_id',_shopId),
+      _sb.from('pharmacy_batches').select('id,medicine_id,batch_number,expiry_date,quantity_on_hand').eq('shop_id',_shopId)
+    ]);
+    if(m.error||b.error){console.warn(m.error||b.error);return;}
+    const medicines=(m.data||[]).map(r=>({id:r.id,brand:r.brand,strength:r.strength,generic:r.generic,
+      manufacturer:r.manufacturer,barcode:r.barcode,schedule:r.schedule,mrp:r.mrp,
+      ptc:r.selling_price,gstRate:r.gst_rate,reorderLevel:r.reorder_level}));
+    const batches=(b.data||[]).map(r=>({id:r.id,medicineId:r.medicine_id,batchNo:r.batch_number,
+      expiry:r.expiry_date,qty:r.quantity_on_hand}));
+    const items=window.PharmacyWire.medicinesToPosItems(medicines,batches);
+    items.forEach(it=>{it.low_stock_alert=(it._medicine&&Number(it._medicine.reorderLevel))||10;});
+    _products=window.PharmacyWire.mergePosItems(_products,items);
+    _filtered=[..._products];
+    buildCatChips();applyFilter();
+  }catch(e){console.warn(e)}
+}
+
 // ── Init ──
 async function init(){
   if(_theme==='light'){document.documentElement.setAttribute('data-theme','light');document.getElementById('theme-btn').textContent='🌙'}
@@ -972,7 +1028,7 @@ async function init(){
   _shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
   _resetTimer();
 
-  _products=_readProductsCache();
+  _products=_readProductsCache().filter(p=>!_isPharmRow(p.id));
   _filtered=[..._products];
   buildCatChips();
   renderStock(_products);
@@ -991,6 +1047,9 @@ async function init(){
       }
     }catch(e){console.warn(e)}
   }
+
+  // Pharmacy shops: medicines join the same stock list (sellable FEFO qty).
+  await loadPharmacyStock();
 
   // Low stock alert
   const lowCount=_products.filter(p=>{const s=parseFloat(p.stock_qty||0),l=parseFloat(p.low_stock_alert||10);return s<=l}).length;
