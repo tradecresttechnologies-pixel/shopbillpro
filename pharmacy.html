@@ -1,7 +1,16 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en" translate="no" class="notranslate"><head>
+<script>(function(){try{if(localStorage.getItem('sbp_theme')==='light')document.documentElement.setAttribute('data-theme','light');document.documentElement.lang=localStorage.getItem('sbp_lang')||'en';}catch(e){}})();</script>
+<meta charset="utf-8"><meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#F5A623">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
+<link rel="manifest" href="manifest.json">
 <title>Pharmacy — ShopBillPro</title>
-<link rel="stylesheet" href="lib/pharmacy.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="lib/pharmacy.css?v=7">
+<script src="lang.js"></script>
+<script src="lib/sidebar-engine.js"></script>
 <script src="lib/pharmacy-core.js?v=5" charset="utf-8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
@@ -12,16 +21,23 @@ try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:
 <script src="lib/pharmacy-data.js?v=1" charset="utf-8"></script>
 <script src="lib/bill-calc.js"></script>
 </head><body>
-<header class="ph-top">
-  <div class="ph-brand">
-    <div class="ph-logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg></div>
-    <div><h1 id="storeTitle">Medical Store / Pharmacy</h1><p>ShopBillPro Pharmacy Compliance and Billing</p></div>
+<div id="app">
+  <div class="topbar">
+    <div class="tb-l">
+      <div class="back-btn" onclick="window.location.href='dashboard.html'" title="Home">←</div>
+      <div><div class="tb-title" id="storeTitle">Medical Store / Pharmacy</div>
+      <div class="tb-sub">Pharmacy Compliance and Billing</div></div>
+    </div>
+    <div class="tb-r">
+      <span class="ph-badge" id="modeBadge">Loading…</span>
+      <div class="ic-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle Theme">☀️</div>
+    </div>
   </div>
-  <span class="ph-badge" id="modeBadge">Loading…</span>
-</header>
-<div class="ph-layout">
-<nav class="ph-nav" id="nav"></nav>
-<main class="ph-main" id="main"></main>
+  <nav class="ph-nav tab-row" id="nav" aria-label="Pharmacy sections"></nav>
+  <div class="sb" id="main-scroll"><main class="ph-main" id="main"></main><div class="spacer"></div></div>
+  <div class="bnav"></div>
+  <div class="bnav-overlay" onclick="if(window.SBPSidebar)SBPSidebar._closeDrawer()"></div>
+  <div class="bnav-drawer"></div>
 </div>
 <script>
 'use strict';
@@ -576,16 +592,39 @@ var VIEWS={dashboard:viewDashboard,profile:viewProfile,medicines:viewMedicines,p
            pos:viewPOS,registers:viewRegisters,public:viewPublic};
 var BINDS={profile:bindProfile,medicines:bindMedicines,purchase:bindPurchase,pos:bindPOS,
            registers:bindRegisters,public:bindPublic};
+function labelTables(){
+  document.querySelectorAll('table.ph').forEach(function(t){
+    var heads=[].map.call(t.querySelectorAll('thead th'),function(th){return th.textContent.trim();});
+    t.querySelectorAll('tbody tr').forEach(function(tr){
+      [].forEach.call(tr.children,function(td,i){ if(heads[i]) td.setAttribute('data-label',heads[i]); });
+    });
+  });
+}
+function toggleTheme(){
+  var next=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light';
+  if(next==='light')document.documentElement.setAttribute('data-theme','light');
+  else document.documentElement.removeAttribute('data-theme');
+  try{localStorage.setItem('sbp_theme',next);}catch(e){}
+  document.getElementById('theme-btn').textContent=next==='light'?'🌙':'☀️';
+}
 function render(){
   renderNav();
   document.getElementById('main').innerHTML=VIEWS[section]();
   if(BINDS[section]) BINDS[section]();
+  labelTables();
+  var sc=document.getElementById('main-scroll'); if(sc) sc.scrollTop=0;
 }
 window.addEventListener('hashchange',function(){
   var s=(location.hash||'#dashboard').slice(1);
   if(VIEWS[s]){section=s;render();}
 });
 (async function boot(){
+  if(window.SBPSidebar){
+    SBPSidebar.render({currentPage:'pharmacy_dashboard',layout:'desktop'});
+    SBPSidebar.render({currentPage:'pharmacy_dashboard',layout:'mobile-bottom',container:'.bnav'});
+    SBPSidebar.render({currentPage:'pharmacy_dashboard',layout:'mobile-drawer',container:'.bnav-drawer'});
+  }
+  if(localStorage.getItem('sbp_theme')==='light')document.getElementById('theme-btn').textContent='🌙';
   document.getElementById('main').innerHTML='<div class="ph-card"><p class="ph-sub">Loading pharmacy data…</p></div>';
   try{
 DATA = (window._sb && D) ? D.create(window._sb) : null;

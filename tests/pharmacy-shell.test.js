@@ -1,0 +1,17 @@
+const fs=require('fs'),assert=require('assert');let n=0;const ok=(c,m)=>{assert(c,m);n++};
+const h=fs.readFileSync('pharmacy.html','utf8'),css=fs.readFileSync('lib/pharmacy.css','utf8'),eng=fs.readFileSync('lib/sidebar-engine.js','utf8');
+ok(h.includes('styles.css'),'shared design system');
+ok(h.includes('lib/sidebar-engine.js'),'sidebar engine');
+ok(h.includes('id="app"')&&h.includes('class="topbar"')&&h.includes('class="bnav"')&&h.includes('bnav-drawer'),'app shell');
+ok((h.match(/SBPSidebar\.render/g)||[]).length===3,'desktop+mobile+drawer renders');
+ok(h.includes("currentPage:'pharmacy_dashboard'"),'active page');
+ok(!h.includes('ph-top')&&!h.includes('ph-layout'),'standalone shell removed');
+ok(h.includes('labelTables'),'table card labels');
+ok(css.includes('var(--surf)')&&css.includes('var(--acc)'),'app tokens');
+ok(!css.includes('--teal'),'old teal theme gone');
+ok(css.includes('@media(max-width:640px)')&&css.includes('attr(data-label)'),'phone table cards');
+ok(css.includes('min-height:44px')&&css.includes('min-height:46px'),'touch targets');
+ok(css.includes('overflow-x:hidden'),'no h overflow');
+for(const s of ['dashboard','medicines','purchase','profile','registers','public']) ok(eng.includes('pharmacy.html#'+s),'sidebar link '+s);
+for(const f of ['dashboard.html','bills.html','billing.html','customers.html','reports.html','settings.html']) ok(fs.existsSync(f),'link target '+f);
+console.log('pharmacy-shell: '+n+' assertions passed');

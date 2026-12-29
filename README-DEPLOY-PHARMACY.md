@@ -122,3 +122,11 @@ Step 1 SQL (Supabase SQL Editor): copy db/migrations/109_pharmacy_taxonomy_build
 Step 2 PowerShell in C:\eth_bot\shopbillpro: extract v6 zip over folder, git status (expect 8 files), run tests: node tests/pharmacy-seams.test.js; node tests/pharmacy-bridge.test.js; node tests/pharmacy-save.test.js; node tests/pharmacy-data.test.js
 Step 3: git add -A; git commit -m "Pharmacy seam fixes v6: taxonomy, bills bridge, builder, verified save"; git push
 Step 4 live test dummy account: new pharmacy bill, check main dashboard sales + bills list; builder no Doctors/Clinic sections; profile save verified message.
+
+## v7 — Pharmacy inside app shell (same as other categories)
+Files: pharmacy.html, lib/pharmacy.css, tests/pharmacy-shell.test.js, this readme.
+No SQL. Deploy: extract zip over C:\eth_bot\shopbillpro, run
+`node tests/pharmacy-shell.test.js; node tests/pharmacy.test.js; node tests/pharmacy-data.test.js`,
+commit "Pharmacy v7 app shell + responsive", push. Verify live at
+app.shopbillpro.in/pharmacy on phone/tablet/laptop: sidebar (laptop),
+bottom nav + More drawer (phone/tablet), section tabs, tables as cards on phone.
