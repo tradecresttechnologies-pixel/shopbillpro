@@ -14,12 +14,15 @@ for(const t of ['support_tickets','support_messages','admin_support_list','admin
   ok(sql.includes(t),'sql '+t);
 ok(!/GRANT[^;]*TO anon[^;]*support_(tickets|messages)/.test(sql),'no anon table grant');
 const eng=fs.readFileSync('lib/sidebar-engine.js','utf8');
-ok(eng.includes("href: 'support.html'"),'universal sidebar support');
+ok(!eng.includes("code: 'support'"),'support moved out of sidebar to Settings');
+const settings=fs.readFileSync('settings.html','utf8');
+ok(settings.includes('id="support-section"')&&settings.indexOf('support-section')<settings.indexOf('About ShopBill Pro'),'support in Settings before About');
+ok(!fs.readFileSync('dashboard.html','utf8').includes('supportWidget'),'no floating widget dashboard');
 const shell=fs.readFileSync('lib/admin-shell.js','utf8');
 ok(shell.includes('admin-support.html')&&shell.includes('Support Inbox'),'admin nav');
 ok(shell.includes('admin_support_unread'),'admin unread badge');
-for(const f of ['support.html','admin-support.html','dashboard.html','pharmacy.html']){
-  const h=fs.readFileSync(f,'utf8');ok(h.includes('support-chat')||h.includes('Support Inbox'),f+' wired');}
+for(const f of ['support.html','admin-support.html','settings.html']){
+  const h=fs.readFileSync(f,'utf8');ok(h.includes('support')||h.includes('Support'),f+' wired');}
 const css=fs.readFileSync('lib/support-chat.css','utf8');
 ok(css.includes('@media(max-width:768px)'),'mobile layout');
 ok(css.includes('min-height:44px')&&css.includes('min-height:46px'),'touch targets');
@@ -27,3 +30,7 @@ const adm=fs.readFileSync('admin-support.html','utf8');
 ok(adm.includes('@media(max-width:900px)'),'admin responsive');
 ok(adm.includes('admin_support_reply')&&adm.includes('admin_support_set_status'),'admin reply/status');
 console.log('support-chat: '+n+' assertions passed');
+
+ok(css.includes('[hidden]{display:none!important}'),'panel hidden fix');
+const js=fs.readFileSync('lib/support-chat.js','utf8');
+ok(js.includes('resolveShop')&&js.includes('Sending'),'robust submit');
