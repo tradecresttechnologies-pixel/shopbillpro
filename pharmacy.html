@@ -97,7 +97,7 @@ function seed(){
       {id:'b9',medicineId:'m9',batchNo:'GAU118',expiry:(y+2)+'-08-01',qty:90,cost:120},
       {id:'b10',medicineId:'m10',batchNo:'INS552',expiry:(y+1)+'-04-01',qty:14,cost:540}
     ],
-    purchases:[], sales:[], publishLog:[], snapshot:null, billSeq:1001, prescriptions:[], inspections:[]
+    purchases:[], sales:[], publishLog:[], snapshot:null, billSeq:1001, prescriptions:[], inspections:[], aiImports:[]
   };
 }
 var state = seed();
@@ -345,6 +345,7 @@ function viewMedicines(){
     + field('Batch Number','batchNo','')+field('Expiry (YYYY-MM)','expiry','',{placeholder:'2027-06'})
     + field('Quantity','qty','',{type:'number'})
     + '</div><div class="ph-actions"><button class="ph-btn" type="submit">Add Medicine</button></div></form></div>';
+  html+=aiStockCardHtml();
   html+='<div class="ph-card" style="margin-top:16px"><div class="k">Import Stock CSV (Marg / Busy / Vyapar)</div>'
     + '<p class="ph-sub">Columns are matched automatically: Item Name, Generic, Company, Batch, Expiry, Quantity, MRP, PTR. Review the preview before importing.</p>'
     + '<input type="file" id="csvFile" accept=".csv,text/csv"><div id="csvPreview"></div></div>';
@@ -366,6 +367,7 @@ function viewMedicines(){
 }
 var csvPending=null;
 function bindMedicines(){
+  bindAiStock();
   var search=document.getElementById('drugSearch');
   function filterDrugs(){
     var q=search?search.value.toLowerCase():'';
@@ -434,6 +436,382 @@ function bindMedicines(){
     });
   };
 }
+
+/* ---------- AI Stock Update (photo / barcode scan) ----------
+ * Photo -> AI extraction -> owner review -> Apply. AI never writes
+ * stock directly. Included in Rs 499 Business plan, no extra charge.
+ * Demo mode shows a labelled sample extraction, no AI call. */
+var aiPhotos=[];        // {name, dataUrl}
+var aiRows=null;        // reviewed rows
+var aiDocument=null;
+var aiModel=null;
+var aiScanMode='purchase_bill';
+var aiBarcodeStream=null;
+function aiPlanGate(){
+  if(!isLive()) return {allowed:true,plan:'demo',message:'Demo mode: sample extraction only, no AI call and no real stock.'};
+  return P.aiStockPlanGate(SHOP||{});
+}
+function aiStockCardHtml(){
+  var gate=aiPlanGate();
+  var expAlerts=P.stockAlerts(state.medicines,state.batches);
+  var html='<div class="ph-card ai-stock" style="margin-top:16px"><div class="k">AI Stock Update — Click Photo or Scan</div>'
+    +'<p class="ph-sub">Take a photo of a purchase bill, medicine box/strip, or shelf/stock list. AI reads it, you review every row, and stock updates only when you tap <strong>Apply Stock Update</strong>. Included in the <strong>Rs 499 Business plan</strong> — no extra charge. Photos are processed and discarded, never stored or shown publicly.</p>'
+    +'<p class="ph-sub"><strong>'+expAlerts.expiring.length+' batch(es) expiring in 90 days</strong>'
+    +(expAlerts.expired.length?' · '+expAlerts.expired.length+' expired':'')
+    +' — <a href="#expiry" id="aiExpiryLink">open Expiry Alerts</a>. '
+    +'Quantity-only photos are safe: if the batch already exists in your stock, expiry is taken from that batch automatically. New medicine / new batch always needs batch + expiry.</p>'
+    +'<div id="aiMsg"></div>';
+  if(!gate.allowed){
+    html+='<div class="ph-alert a-warn"><strong>Business plan feature.</strong> '+esc(gate.message)+'</div>'
+      +'<div class="ph-actions"><a class="ph-btn" href="dashboard.html">Upgrade to Business (Rs 499)</a></div></div>';
+    return html;
+  }
+  html+='<div class="ph-form" style="margin-top:12px">'
+    +field('What does the photo show?','ai_mode','purchase_bill',{type:'select',options:[
+      ['purchase_bill','Purchase Bill Photo'],['medicine_box','Medicine Box or Strip'],
+      ['shelf_list','Shelf or Stock List Photo'],
+      ['expiry_check','Expiry Check Photo (correct expiry only)']]})
+    +field('How should stock update?','ai_apply_mode','add',{type:'select',options:[
+      ['add','Add to Stock (Purchase)'],['set','Set Quantity (Stock Count — this batch)']]})
+    +'<div class="ph-field"><label>Take Photo (camera)</label>'
+    +'<input type="file" id="aiCamera" accept="image/jpeg,image/png,image/webp" capture="environment"></div>'
+    +'<div class="ph-field"><label>Upload Photos (up to 5)</label>'
+    +'<input type="file" id="aiGallery" accept="image/jpeg,image/png,image/webp" multiple></div>'
+    +'</div>'
+    +'<div id="aiThumbs" class="ai-thumbs"></div>'
+    +'<div class="ph-actions"><button class="ph-btn" id="aiScanBtn" type="button">Scan with AI</button>'
+    +'<button class="ph-btn ghost" id="aiUndoBtn" type="button">Undo Last AI Import</button></div>'
+    +'<div class="ph-form" style="margin-top:14px">'
+    +'<div class="ph-field"><label>Barcode (scan or type)</label>'
+    +'<input id="aiBarcode" inputmode="numeric" placeholder="e.g. 8901234567890"></div>'
+    +'<div class="ph-field"><label>&nbsp;</label><div class="ph-actions" style="margin:0">'
+    +'<button class="ph-btn secondary" id="aiBarcodeScan" type="button">Scan Barcode</button>'
+    +'<button class="ph-btn ghost" id="aiBarcodeFind" type="button">Find Medicine</button></div></div>'
+    +'</div><div id="aiBarcodeView"></div><div id="aiReview"></div></div>';
+  return html;
+}
+function aiMsg(html){ var el=document.getElementById('aiMsg'); if(el) el.innerHTML=html; }
+function aiRenderThumbs(){
+  var el=document.getElementById('aiThumbs'); if(!el) return;
+  el.innerHTML=aiPhotos.map(function(p,i){
+    return '<figure class="ai-thumb"><img src="'+p.dataUrl+'" alt="Stock photo '+(i+1)+'">'
+      +'<button type="button" class="ai-thumb-x" data-ai-remove="'+i+'" aria-label="Remove photo">×</button>'
+      +'<figcaption>'+esc(p.name)+'</figcaption></figure>';
+  }).join('')+(aiPhotos.length?'<p class="ph-sub">'+aiPhotos.length+' photo(s) ready. Daily scan limit applies per shop.</p>':'');
+  el.querySelectorAll('[data-ai-remove]').forEach(function(b){
+    b.onclick=function(){ aiPhotos.splice(parseInt(b.dataset.aiRemove,10),1); aiRenderThumbs(); };
+  });
+}
+function aiCompressImage(file){
+  return new Promise(function(resolve,reject){
+    if(!/^image\/(jpeg|png|webp)$/.test(file.type||'')){
+      reject(new Error(file.name+': only JPG, PNG or WebP photos are supported.')); return;
+    }
+    if(file.size>15*1024*1024){ reject(new Error(file.name+': photo is over 15 MB. Retake it closer.')); return; }
+    var url=URL.createObjectURL(file), img=new Image();
+    img.onload=function(){
+      try{
+        var scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+        var c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round(img.naturalWidth*scale));
+        c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        URL.revokeObjectURL(url);
+        resolve({name:file.name,dataUrl:c.toDataURL('image/jpeg',0.82)});
+      }catch(e){ URL.revokeObjectURL(url); reject(e); }
+    };
+    img.onerror=function(){ URL.revokeObjectURL(url); reject(new Error(file.name+': could not read this photo.')); };
+    img.src=url;
+  });
+}
+async function aiAddFiles(fileList){
+  var files=Array.prototype.slice.call(fileList||[]);
+  for(var i=0;i<files.length;i++){
+    if(aiPhotos.length>=5){ aiMsg('<div class="ph-alert a-warn">Maximum 5 photos per scan. Remove one to add another.</div>'); break; }
+    try{ aiPhotos.push(await aiCompressImage(files[i])); }
+    catch(e){ aiMsg('<div class="ph-alert a-bad">'+esc(e.message||String(e))+'</div>'); }
+  }
+  aiRenderThumbs();
+}
+function aiCollectRows(){
+  if(!aiRows) return;
+  document.querySelectorAll('[data-ai-row]').forEach(function(tr){
+    var i=parseInt(tr.dataset.aiRow,10), r=aiRows[i]; if(!r) return;
+    var get=function(f){ var el=tr.querySelector('[data-ai-field="'+f+'"]'); return el?el.value:''; };
+    r.selected=tr.querySelector('[data-ai-field="selected"]').checked;
+    r.brand=get('brand'); r.strength=get('strength'); r.batch=get('batch')||r.batch||'';
+    r.expiry=get('expiry')?P.normalizeExpiry(get('expiry')):null;
+    r.qty=get('qty')===''?null:num(get('qty'));
+    r.mrp=get('mrp')===''?null:num(get('mrp'));
+    r.ptr=get('ptr')===''?null:num(get('ptr'));
+    r.schedule=get('schedule')||null;
+    var pick=tr.querySelector('[data-ai-field="batchPick"]');
+    r.pickedBatchId=pick&&pick.value?pick.value:null;
+    if(r.pickedBatchId){ r.batch=''; r.expiry=null; r.expiryInherited=false; }
+  });
+  // Re-match after edits so duplicate/new status stays truthful.
+  aiRows=P.matchAiStockItems(aiRows,state.medicines,state.batches,{scanMode:aiScanMode});
+}
+function aiReviewHtml(){
+  if(!aiRows) return '';
+  var applyMode=aiScanMode==='expiry_check'?'expiry'
+    :((document.querySelector('[name=ai_apply_mode]')||{}).value||'add');
+  var review=P.reviewAiStockRows(aiRows,applyMode);
+  aiRows=review.rows;
+  var s=review.summary;
+  var doc=aiDocument||{};
+  var html='<div class="k" style="margin-top:18px">Review Before Applying</div>'
+    +(doc.supplier||doc.invoiceNo?'<p class="ph-sub">Bill: '+esc(doc.supplier||'')+(doc.invoiceNo?' · Invoice '+esc(doc.invoiceNo):'')+(doc.invoiceDate?' · '+esc(doc.invoiceDate):'')+(doc.total?' · Total '+inr(doc.total):'')+'</p>':'')
+    +'<p class="ph-sub"><strong>'+s.selected+' selected</strong> · '+s.newCount+' new · '+s.updateCount+' update existing · '
+    +s.duplicateCount+' duplicate batch · <strong>'+s.blockedCount+' blocked</strong> · '+s.lowConfidenceCount+' low confidence. '
+    +'Blocked rows are not applied. Edit any field, then apply.</p>'
+    +(s.nearExpiryCount?'<p class="ph-sub"><strong>'+s.nearExpiryCount+' near-expiry row(s)</strong> — sell first / return to supplier.</p>':'')
+    +(s.inheritedCount?'<p class="ph-sub">'+s.inheritedCount+' row(s): expiry taken from existing batch in your stock.</p>':'')
+    +(aiScanMode==='expiry_check'?'<p class="ph-sub"><strong>Expiry Check:</strong> applying updates expiry dates only. Quantity will not change.</p>':'')
+    +'<div style="overflow-x:auto"><table class="ph ai-review"><tr><th>Use</th><th>Medicine</th><th>Batch / Expiry</th><th>Qty</th><th>MRP / PTR</th><th>Schedule</th><th>Status</th></tr>';
+  html+=aiRows.map(function(r,i){
+    var conf=r.confidence==null?'—':Math.round(r.confidence*100)+'%';
+    var confCls=r.confidence!=null&&r.confidence<0.6?'t-bad':(r.confidence!=null&&r.confidence<0.85?'t-warn':'t-ok');
+    var status=r.blocked?'<span class="ph-tag t-bad">Blocked</span>'
+      :(r.matchedMedicineId?'<span class="ph-tag t-info">'+(r.duplicateBatch?'Duplicate batch':'Update')+'</span>'
+                           :'<span class="ph-tag t-ok">New</span>');
+    var notes=(r.errors||[]).map(function(e){return '<div class="ai-err">'+esc(e)+'</div>';}).join('')
+      +(r.reviewWarnings||[]).map(function(w){return '<div class="ai-warn">'+esc(w)+'</div>';}).join('');
+    return '<tr data-ai-row="'+i+'" class="'+(r.blocked?'ai-blocked':'')+'">'
+      +'<td><input type="checkbox" data-ai-field="selected" '+(r.selected!==false?'checked':'')+' style="width:auto"></td>'
+      +'<td><input data-ai-field="brand" value="'+esc(r.brand||'')+'" placeholder="Medicine name">'
+      +'<input data-ai-field="strength" value="'+esc(r.strength||'')+'" placeholder="Strength">'
+      +'<div class="ph-sub">'+esc([r.generic,r.manufacturer,r.pack].filter(Boolean).join(' · '))+'</div>'
+      +'<span class="ph-tag '+confCls+'">AI '+conf+'</span></td>'
+      +'<td>'
+      +(r.needsBatchPick&&r.batchOptions&&r.batchOptions.length
+        ? '<select data-ai-field="batchPick"><option value="">Pick existing batch…</option>'
+          +r.batchOptions.map(function(o){return '<option value="'+esc(o.batchId)+'">'+esc(o.batchNo)+' · exp '+esc(String(o.expiry||'').slice(0,7))+' · qty '+o.qty+'</option>';}).join('')
+          +'</select>'
+        : '<input data-ai-field="batch" value="'+esc(r.batch||'')+'" placeholder="Batch"'+(!r.batch?' class="ai-missing"':'')+'>')
+      +'<input data-ai-field="expiry" value="'+esc(r.expiry?String(r.expiry).slice(0,7):'')+'" placeholder="YYYY-MM"'+(!r.expiry?' class="ai-missing"':'')+'>'
+      +(r.expiryInherited?'<div class="ph-sub">Expiry from existing batch</div>':'')
+      +(r.nearExpiryDays!=null?'<div class="ai-warn">Near expiry: '+r.nearExpiryDays+' day(s) left</div>':'')
+      +'</td>'
+      +'<td><input data-ai-field="qty" type="number" min="0" step="any" value="'+(r.qty==null?'':r.qty)+'">'
+      +(r.duplicateBatch?'<div class="ph-sub">Existing: '+r.existingBatchQty+'</div>':'')+'</td>'
+      +'<td><input data-ai-field="mrp" type="number" min="0" step="0.01" value="'+(r.mrp==null?'':r.mrp)+'" placeholder="MRP">'
+      +'<input data-ai-field="ptr" type="number" min="0" step="0.01" value="'+(r.ptr==null?'':r.ptr)+'" placeholder="PTR"></td>'
+      +'<td><select data-ai-field="schedule"><option value="">Not read</option>'
+      +P.SCHEDULES.map(function(x){return '<option value="'+x+'"'+(r.schedule===x?' selected':'')+'>'+x+'</option>';}).join('')
+      +'</select></td><td>'+status+notes+'</td></tr>';
+  }).join('');
+  html+='</table></div><div class="ph-actions">'
+    +'<button class="ph-btn" id="aiApplyBtn" type="button" '+(review.canApply?'':'disabled')+'>Apply Stock Update</button>'
+    +'<button class="ph-btn ghost" id="aiRecheckBtn" type="button">Recheck Rows</button></div>'
+    +'<p class="ph-sub">Nothing has changed in stock yet. Applying adds/sets batch quantities and writes an import log with Undo.</p>';
+  return html;
+}
+function aiRenderReview(){
+  var el=document.getElementById('aiReview'); if(!el) return;
+  el.innerHTML=aiReviewHtml();
+  var re=document.getElementById('aiRecheckBtn');
+  if(re) re.onclick=function(){ aiCollectRows(); aiRenderReview(); };
+  var ap=document.getElementById('aiApplyBtn');
+  if(ap) ap.onclick=aiApply;
+}
+async function aiScan(){
+  var gate=aiPlanGate();
+  if(!gate.allowed){ aiMsg('<div class="ph-alert a-warn">'+esc(gate.message)+'</div>'); return; }
+  var mode=(document.querySelector('[name=ai_mode]')||{}).value||'purchase_bill';
+  aiScanMode=mode;
+  var btn=document.getElementById('aiScanBtn');
+  if(!isLive()&&mode==='expiry_check'){
+    var b0=state.batches.filter(function(b){return num(b.qty)>0;})[0];
+    var m0=b0?med(b0.medicineId):null;
+    aiDocument=null; aiModel='demo-sample';
+    aiRows=P.matchAiStockItems([P.sanitizeAiStockItem({
+      brand:m0?m0.brand:'Demo Medicine',strength:m0?m0.strength:null,
+      batch:b0?b0.batchNo:'DEMO',expiry:b0?b0.expiry:null,qty:null,
+      confidence:0.9,warnings:['Demo sample only — expiry check, quantity untouched.']})],
+      state.medicines,state.batches);
+    aiMsg('<div class="ph-alert a-warn"><strong>Demo expiry check.</strong> No AI was called. Applying would update only the expiry date.</div>');
+    aiRenderReview(); return;
+  }
+  if(!isLive()){
+    var demo=P.demoAiStockExtraction();
+    aiDocument=demo.document; aiModel='demo-sample';
+    aiRows=P.matchAiStockItems(demo.items,state.medicines,state.batches);
+    aiMsg('<div class="ph-alert a-warn"><strong>Demo sample extraction.</strong> No AI was called and no real stock will change. One row is intentionally blocked (missing expiry) so you can see review safety.</div>');
+    aiRenderReview(); return;
+  }
+  if(!aiPhotos.length){ aiMsg('<div class="ph-alert a-warn">Take or upload at least one photo first.</div>'); return; }
+  btn.disabled=true; btn.textContent='Scanning…';
+  try{
+    var r=await DATA.scanAiStock(SHOP_ID,mode,aiPhotos.map(function(p){return p.dataUrl;}));
+    if(!r||!r.ok){
+      aiMsg('<div class="ph-alert a-bad"><strong>Scan not done.</strong> '+esc((r&&r.error)||'Unknown error')+'</div>');
+      return;
+    }
+    aiDocument=r.document||null; aiModel=r.model||null;
+    aiRows=P.matchAiStockItems(P.sanitizeAiStockExtraction(r).items,state.medicines,state.batches,{scanMode:mode});
+    aiMsg('<div class="ph-alert a-ok"><strong>'+aiRows.length+' row(s) read.</strong> Review below — stock has not changed yet.'
+      +(r.quota?' Scans left today: '+r.quota.remaining+' of '+r.quota.limit+'.':'')
+      +(r.truncated?' Only first 200 rows shown.':'')+'</div>');
+    aiRenderReview();
+  }finally{ btn.disabled=false; btn.textContent='Scan with AI'; }
+}
+async function aiApply(){
+  aiCollectRows();
+  var mode=(document.querySelector('[name=ai_mode]')||{}).value||aiScanMode||'purchase_bill';
+  aiScanMode=mode;
+  var applyMode=mode==='expiry_check'?'expiry'
+    :((document.querySelector('[name=ai_apply_mode]')||{}).value||'add');
+  var plan=P.planAiStockApply(aiRows,applyMode);
+  if(!plan.ops.length){ aiMsg('<div class="ph-alert a-bad">No valid selected rows. Fix blocked rows or select a valid row.</div>'); aiRenderReview(); return; }
+  var btn=document.getElementById('aiApplyBtn'); btn.disabled=true; btn.textContent='Applying…';
+  try{
+    if(isLive()){
+      var r=await DATA.applyAiStockImport(SHOP_ID,plan,
+        {mode:mode,document:aiDocument,model:aiModel,photoCount:aiPhotos.length});
+      await reloadLive(); aiRows=null; aiPhotos=[]; render();
+      document.getElementById('medMsg').innerHTML='<div class="ph-alert a-ok"><strong>Stock updated: '+r.applied+' row(s) applied.</strong>'
+        +(plan.skippedBlocked?' '+plan.skippedBlocked+' blocked row(s) were skipped.':'')
+        +(r.warnings&&r.warnings.length?'<br>'+r.warnings.map(esc).join('<br>'):'')
+        +'<br>Use Undo Last AI Import in AI Stock Update if this was wrong.</div>';
+      return;
+    }
+    // Demo apply: local state only, with undo payload.
+    var entries=[];
+    plan.ops.forEach(function(op,idx){
+      if(op.expiryOnly){
+        var eb=state.batches.filter(function(b){return b.id===op.existingBatchId;})[0];
+        if(eb){ entries.push({medicineId:eb.medicineId,batchId:eb.id,batch:op.batch,
+          brand:op.brand,delta:0,qtyAfter:num(eb.qty),expiryOnly:true,
+          previousExpiry:eb.expiry,newExpiry:op.expiry}); eb.expiry=op.expiry; }
+        return;
+      }
+      var medId=op.matchedMedicineId;
+      if(!medId){
+        medId='m_ai_'+Date.now()+'_'+idx;
+        state.medicines.push({id:medId,brand:op.brand,generic:op.generic||'',strength:op.strength||'',
+          manufacturer:op.manufacturer||'',pack:op.pack||'',schedule:op.schedule||'OTC',
+          mrp:num(op.mrp),ptr:num(op.ptr),ptc:num(op.mrp),gstRate:5,reorderLevel:10,barcode:op.barcode||''});
+      }
+      var batch=state.batches.filter(function(b){return b.medicineId===medId&&b.batchNo===op.batch;})[0];
+      if(!batch){
+        batch={id:'b_ai_'+Date.now()+'_'+idx,medicineId:medId,batchNo:op.batch,
+               expiry:op.expiry,qty:0,cost:num(op.ptr)};
+        state.batches.push(batch);
+      }
+      batch.qty=Math.max(0,num(batch.qty)+num(op.delta));
+      entries.push({medicineId:medId,batchId:batch.id,batch:op.batch,brand:op.brand,delta:op.delta,qtyAfter:batch.qty});
+    });
+    state.aiImports=state.aiImports||[];
+    state.aiImports.push({at:new Date().toISOString(),mode:mode,applyMode:applyMode,
+      status:'applied',undoPayload:{entries:entries}});
+    save(); aiRows=null; aiPhotos=[]; render();
+    document.getElementById('medMsg').innerHTML='<div class="ph-alert a-ok"><strong>Demo stock updated: '+plan.ops.length+' row(s).</strong> This is browser demo data only.</div>';
+  }catch(e){
+    aiMsg('<div class="ph-alert a-bad"><strong>Could not apply.</strong> '+esc(e&&e.message?e.message:String(e))+'</div>');
+    btn.disabled=false; btn.textContent='Apply Stock Update';
+  }
+}
+async function aiUndo(){
+  try{
+    if(isLive()){
+      var r=await DATA.undoLastAiStockImport(SHOP_ID,P);
+      if(!r.ok){ aiMsg('<div class="ph-alert a-warn">'+esc(r.error)+'</div>'); return; }
+      await reloadLive(); render();
+      document.getElementById('medMsg').innerHTML='<div class="ph-alert a-ok"><strong>Last AI import undone.</strong> '+r.updates.length+' batch(es) reversed.'
+        +(r.warnings.length?'<br>'+r.warnings.map(esc).join('<br>'):'')+'</div>';
+      return;
+    }
+    var list=(state.aiImports||[]).filter(function(x){return x.status==='applied';});
+    if(!list.length){ aiMsg('<div class="ph-alert a-warn">No applied AI import found to undo.</div>'); return; }
+    var last=list[list.length-1];
+    var plan=P.undoAiStockPlan(last.undoPayload,state.batches);
+    plan.updates.forEach(function(u){
+      var b=state.batches.filter(function(x){return x.id===u.batchId;})[0];
+      if(b&&u.expiryOnly&&u.restoreExpiry) b.expiry=u.restoreExpiry;
+      else if(b) b.qty=u.toQty;
+    });
+    last.status='undone'; save(); render();
+    document.getElementById('medMsg').innerHTML='<div class="ph-alert a-ok"><strong>Demo AI import undone.</strong></div>';
+  }catch(e){ aiMsg('<div class="ph-alert a-bad">'+esc(e&&e.message?e.message:String(e))+'</div>'); }
+}
+function aiBarcodeLookup(code){
+  code=String(code||'').trim(); if(!code) return;
+  var match=state.medicines.filter(function(m){return String(m.barcode||'')===code;})[0]
+    ||state.medicines.filter(function(m){return m.brand.toLowerCase().indexOf(code.toLowerCase())>-1;})[0];
+  if(match){
+    aiRows=P.matchAiStockItems([P.sanitizeAiStockItem({
+      brand:match.brand,generic:match.generic,strength:match.strength,
+      manufacturer:match.manufacturer,pack:match.pack,batch:null,expiry:null,
+      qty:1,mrp:match.mrp,ptr:match.ptr,schedule:match.schedule,
+      barcode:code,confidence:1,warnings:['Barcode matched. If this medicine has one batch, batch and expiry fill automatically; otherwise pick the batch. Enter quantity.']
+    })],state.medicines,state.batches);
+    aiDocument=null;
+    aiMsg('<div class="ph-alert a-ok"><strong>Matched: '+esc(match.brand)+'</strong> ('+esc(match.schedule)+', MRP '+inr(match.mrp)+', stock '+P.sellableQty(batchesOf(match.id))+'). Check batch/expiry in review (filled from existing batch when known), enter qty, then apply.</div>');
+  } else {
+    aiRows=P.matchAiStockItems([P.sanitizeAiStockItem({
+      brand:null,qty:1,barcode:code,confidence:1,
+      warnings:['Barcode not in your medicine list yet. Fill medicine details in review.']
+    })],state.medicines,state.batches);
+    aiDocument=null;
+    aiMsg('<div class="ph-alert a-warn"><strong>Barcode '+esc(code)+' not found.</strong> Fill the row in review, or scan the medicine box photo with AI.</div>');
+  }
+  aiRenderReview();
+}
+async function aiBarcodeScan(){
+  var view=document.getElementById('aiBarcodeView');
+  if(!('BarcodeDetector' in window)||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    aiMsg('<div class="ph-alert a-warn">Barcode camera scan is not supported in this browser. Type the barcode number, or take a medicine box photo and use Scan with AI.</div>');
+    return;
+  }
+  try{
+    aiBarcodeStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    view.innerHTML='<video id="aiBarcodeVideo" autoplay playsinline style="width:100%;max-height:320px;border-radius:12px"></video>'
+      +'<div class="ph-actions"><button class="ph-btn ghost" id="aiBarcodeStop" type="button">Stop Camera</button></div>';
+    var video=document.getElementById('aiBarcodeVideo');
+    video.srcObject=aiBarcodeStream;
+    var stop=function(){
+      if(aiBarcodeStream) aiBarcodeStream.getTracks().forEach(function(t){t.stop();});
+      aiBarcodeStream=null; view.innerHTML='';
+    };
+    document.getElementById('aiBarcodeStop').onclick=stop;
+    var detector=new window.BarcodeDetector();
+    var tick=async function(){
+      if(!aiBarcodeStream) return;
+      try{
+        var codes=await detector.detect(video);
+        if(codes&&codes.length){
+          var code=codes[0].rawValue; stop();
+          document.getElementById('aiBarcode').value=code;
+          aiBarcodeLookup(code); return;
+        }
+      }catch(e){ /* keep trying until user stops */ }
+      setTimeout(tick,350);
+    };
+    tick();
+  }catch(e){
+    aiMsg('<div class="ph-alert a-bad">Camera could not open: '+esc(e&&e.message?e.message:String(e))+'. Type the barcode instead.</div>');
+  }
+}
+function bindAiStock(){
+  var cam=document.getElementById('aiCamera'), gal=document.getElementById('aiGallery');
+  if(cam) cam.onchange=function(){ aiAddFiles(cam.files); cam.value=''; };
+  if(gal) gal.onchange=function(){ aiAddFiles(gal.files); gal.value=''; };
+  var scan=document.getElementById('aiScanBtn'); if(scan) scan.onclick=aiScan;
+  var undo=document.getElementById('aiUndoBtn'); if(undo) undo.onclick=aiUndo;
+  var find=document.getElementById('aiBarcodeFind');
+  if(find) find.onclick=function(){ aiBarcodeLookup(document.getElementById('aiBarcode').value); };
+  var bscan=document.getElementById('aiBarcodeScan'); if(bscan) bscan.onclick=aiBarcodeScan;
+  var exLink=document.getElementById('aiExpiryLink');
+  if(exLink) exLink.onclick=function(e){ e.preventDefault(); section='expiry'; location.hash='expiry'; render(); };
+  var modeSel=document.querySelector('[name=ai_mode]');
+  if(modeSel) modeSel.onchange=function(){ aiScanMode=modeSel.value; if(aiRows){ aiCollectRows(); aiRenderReview(); } };
+  var applyMode=document.querySelector('[name=ai_apply_mode]');
+  if(applyMode) applyMode.onchange=function(){ if(aiRows){ aiCollectRows(); aiRenderReview(); } };
+  aiRenderThumbs();
+  if(aiRows) aiRenderReview();
+}
+
 
 function viewPurchase(){
   var html=head('Purchase Entry','Supplier purchase with licence, batch and expiry. Stock updates on save.');
@@ -874,7 +1252,7 @@ if(MODE==='live'){
   document.getElementById('modeBadge').textContent='Live mode — data saved in database'+(SHOP&&SHOP.name?' · '+SHOP.name:'');
 } else {
   try { state = JSON.parse(localStorage.getItem(LS_KEY)) || seed(); } catch(e){ state = seed(); }
-  state.prescriptions=state.prescriptions||[]; state.inspections=state.inspections||[];
+  state.prescriptions=state.prescriptions||[]; state.inspections=state.inspections||[]; state.aiImports=state.aiImports||[];
   save();
   document.getElementById('modeBadge').textContent='Demo mode — data saved in this browser (login to use real shop data)';
 }
