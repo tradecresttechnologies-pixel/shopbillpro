@@ -70,14 +70,14 @@ class AdminDB {
   }
 
   async listShops({ search='', plan='all', limit=100, offset=0 } = {}) {
-    if (!this.sb) return [];
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); return []; }
     try {
       const { data, error } = await this.sb.rpc('admin_list_shops', {
         p_admin_token: this._token(), p_search: search, p_plan_filter: plan, p_limit: limit, p_offset: offset
       });
-      if (error) { console.warn('Shops list error:', error); return []; }
+      if (error) { console.warn('Shops list error:', error); this._flagBackendError('Could not load data — backend error or invalid session token.'); return []; }
       return data || [];
-    } catch (e) { console.warn(e); return []; }
+    } catch (e) { console.warn(e); this._flagBackendError('Could not reach the admin backend.'); return []; }
   }
 
   // Recent signups incl. ones with no shops row yet (migration 070)
@@ -111,14 +111,14 @@ class AdminDB {
   }
 
   async listSubscriptions({ status='all', limit=200 } = {}) {
-    if (!this.sb) return [];
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); return []; }
     try {
       const { data, error } = await this.sb.rpc('admin_list_subscriptions', {
         p_admin_token: this._token(), p_status_filter: status, p_limit: limit
       });
-      if (error) { console.warn('Subs list error:', error); return []; }
+      if (error) { console.warn('Subs list error:', error); this._flagBackendError('Could not load data — backend error or invalid session token.'); return []; }
       return data || [];
-    } catch (e) { console.warn(e); return []; }
+    } catch (e) { console.warn(e); this._flagBackendError('Could not reach the admin backend.'); return []; }
   }
 
   async approveSubscription(subscriptionId, notes='') {
@@ -155,7 +155,7 @@ class AdminDB {
   }
 
   async getSettings() {
-    if (!this.sb) return [];
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); return []; }
     try {
       const { data, error } = await this.sb.rpc('admin_get_all_settings', { p_admin_token: this._token() });
       if (error) throw new Error(error.message);
@@ -172,28 +172,30 @@ class AdminDB {
   }
 
   async getWebhookEvents(limit=50) {
-    if (!this.sb) return [];
-    const { data } = await this.sb.from('webhook_events')
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); return []; }
+    const { data, error } = await this.sb.from('webhook_events')
       .select('*').order('created_at', {ascending:false}).limit(limit);
+    if (error) { console.warn('webhook_events:', error); this._flagBackendError('Could not load webhook events — direct table read blocked or backend error.'); return []; }
     return data || [];
   }
 
   async getAuditLog(limit=100) {
-    if (!this.sb) return [];
-    const { data } = await this.sb.from('admin_audit_log')
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); return []; }
+    const { data, error } = await this.sb.from('admin_audit_log')
       .select('*').order('created_at', {ascending:false}).limit(limit);
+    if (error) { console.warn('admin_audit_log:', error); this._flagBackendError('Could not load audit log — direct table read blocked or backend error.'); return []; }
     return data || [];
   }
 
   async getRevenueChart(days=30) {
-    if (!this.sb) return [];
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); return []; }
     const since = new Date(Date.now() - days*86400000).toISOString();
-    const { data } = await this.sb.from('subscriptions')
+    const { data, error } = await this.sb.from('subscriptions')
       .select('amount, created_at, plan, billing_cycle')
       .eq('status', 'active')
       .gte('created_at', since)
       .order('created_at');
-    if (!data) return [];
+    if (error || !data) { console.warn('subscriptions revenue:', error); this._flagBackendError('Could not load revenue chart — direct table read blocked or backend error.'); return []; }
     const buckets = {};
     data.forEach(r => {
       const d = (r.created_at||'').slice(0,10);
@@ -241,7 +243,7 @@ class AdminDB {
   // SEO Pages (per-page settings)
   // ─────────────────────────────────────────────────────────
   async listSEOPages() {
-    if (!this.sb) return [];
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); return []; }
     const { data, error } = await this.sb.rpc('admin_list_seo_pages', { p_token: this._token() });
     if (error) throw new Error(error.message);
     return data || [];
@@ -269,7 +271,7 @@ class AdminDB {
   // Blog Posts CMS
   // ─────────────────────────────────────────────────────────
   async listBlogPosts(status=null) {
-    if (!this.sb) return [];
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); return []; }
     const { data, error } = await this.sb.rpc('admin_list_blog_posts', {
       p_token: this._token(), p_status: status
     });
@@ -299,7 +301,7 @@ class AdminDB {
   // SEO Redirects
   // ─────────────────────────────────────────────────────────
   async listRedirects() {
-    if (!this.sb) return [];
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); return []; }
     const { data, error } = await this.sb.rpc('admin_list_redirects', { p_token: this._token() });
     if (error) throw new Error(error.message);
     return data || [];
@@ -327,23 +329,23 @@ class AdminDB {
   // Business Categories (read-only — admins edit via SQL/seed)
   // ─────────────────────────────────────────────────────────
   async listMacroCategories() {
-    if (!this.sb) return [];
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); return []; }
     const { data, error } = await this.sb.rpc('get_macro_categories');
-    if (error) { console.warn('macro cats:', error); return []; }
+    if (error) { console.warn('macro cats:', error); this._flagBackendError('Could not load data — backend error or invalid session token.'); return []; }
     return data || [];
   }
 
   async listBusinessCategories(macroCode=null) {
-    if (!this.sb) return [];
+    if (!this.sb) { this._flagBackendError('Supabase library failed to load on this page.'); return []; }
     if (macroCode) {
       const { data, error } = await this.sb.rpc('get_business_categories', { p_macro: macroCode });
-      if (error) { console.warn('biz cats:', error); return []; }
+      if (error) { console.warn('biz cats:', error); this._flagBackendError('Could not load data — backend error or invalid session token.'); return []; }
       return data || [];
     } else {
       // No macro filter — fetch all directly from table for admin page
       const { data, error } = await this.sb.from('sbp_business_categories')
         .select('*').order('macro_code').order('display_order');
-      if (error) { console.warn('all biz cats:', error); return []; }
+      if (error) { console.warn('all biz cats:', error); this._flagBackendError('Could not load data — backend error or invalid session token.'); return []; }
       return data || [];
     }
   }

@@ -372,6 +372,8 @@ select.filter,select.period{padding:11px 16px;background:rgba(20,18,32,.6);borde
 <div class="toast" id="toast"></div>
 
 <script src="admin-auth.js"></script>
+  <link rel="stylesheet" href="lib/admin-shell.css">
+  <script src="lib/admin-shell.js"></script>
 <script>
 const SB_URL='https://jfqeirfrkjdkqqixivru.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
@@ -466,7 +468,7 @@ async function loadList(){
       <td>${r.ai_regenerations_used ?? 0} / ${r.ai_total_lifetime_gens ?? 0}</td>
       <td>${fmtDate(r.ai_last_generated_at)}</td>
       <td>${statusPill}</td>
-      <td><button class="btn btn-act" onclick="openDetail('${r.shop_id}')">View</button></td>
+      <td><button class="btn btn-act" onclick="openDetail('${esc(r.shop_id)}')">View</button></td>
     </tr>`;
   }).join('');
 }
@@ -526,7 +528,7 @@ async function openDetail(shopId){
         <span class="log-when">${fmtDate(l.created_at)}</span>
         <span class="log-msg">${esc(l.status === 'failure' ? (l.error_message || '(no message)') : (l.provider + ' · ' + (l.prompt_template || '') + ' · ' + (l.generation_time_ms ?? 0) + 'ms'))}</span>
         <span class="log-cost">${l.estimated_cost_usd ? '$' + Number(l.estimated_cost_usd).toFixed(4) : '—'}</span>
-        <span class="pill ${l.status === 'failure' ? 'fail' : 'success'}">${l.status}</span>
+        <span class="pill ${l.status === 'failure' ? 'fail' : 'success'}">${esc(l.status)}</span>
       </div>`).join('');
   }
 
@@ -557,7 +559,7 @@ async function grantQuota(){
     p_admin_token: token(), p_shop_id: _currentShopId, p_bonus_count: n, p_reason: reason
   });
   if (error || !data?.ok){ toast('Failed: ' + (error?.message || data?.error), true); return; }
-  toast(`Granted ${n} bonus generations ✓ (used: ${data.previous_used} → ${data.new_used})`);
+  toast(`Granted ${n} bonus generations ✓ (used: ${esc(data.previous_used)} → ${esc(data.new_used)})`);
   loadList();
 }
 
@@ -570,9 +572,9 @@ async function loadAnalytics(){
   const t = data.totals;
 
   document.getElementById('an-stats').innerHTML = `
-    <div class="stat"><div class="stat-l">Total Sites</div><div class="stat-v">${t.total_websites}</div></div>
+    <div class="stat"><div class="stat-l">Total Sites</div><div class="stat-v">${esc(t.total_websites)}</div></div>
     <div class="stat"><div class="stat-l">Published</div><div class="stat-v">${t.published_count}</div></div>
-    <div class="stat"><div class="stat-l">Generations</div><div class="stat-v">${t.generations_in_period}</div><div class="stat-sub">${t.failures_in_period} failures</div></div>
+    <div class="stat"><div class="stat-l">Generations</div><div class="stat-v">${esc(t.generations_in_period)}</div><div class="stat-sub">${esc(t.failures_in_period)} failures</div></div>
     <div class="stat"><div class="stat-l">Total Cost</div><div class="stat-v">$${Number(t.total_cost_usd).toFixed(3)}</div><div class="stat-sub">${t.total_input_tokens.toLocaleString()} in / ${t.total_output_tokens.toLocaleString()} out tokens</div></div>
     <div class="stat"><div class="stat-l">Avg Gen Time</div><div class="stat-v">${(t.avg_gen_time_ms/1000).toFixed(1)}s</div></div>
   `;
@@ -654,7 +656,7 @@ async function loadProviderTab(){
   }
   tbody.innerHTML = vers.data.versions.slice(0,10).map(v => `
     <tr>
-      <td>v${v.version}</td>
+      <td>v${esc(v.version)}</td>
       <td>${esc(v.provider)}</td>
       <td>${fmtDate(v.created_at)}</td>
       <td>${esc(v.notes || '—')}</td>
@@ -713,7 +715,7 @@ async function savePromptVersion(){
   // Now activate the new version
   const act = await sb.rpc('admin_activate_prompt_template', { p_admin_token: token(), p_template_id: data.id });
   if (act.error || !act.data?.ok){ toast('Saved but not activated: ' + (act.error?.message || act.data?.error), true); return; }
-  toast(`Saved v${data.version} and activated ✓`);
+  toast(`Saved v${esc(data.version)} and activated ✓`);
   document.getElementById('prompt-notes').value = '';
   loadProviderTab();
 }
@@ -722,7 +724,7 @@ async function activateVersion(id){
   if (!confirm('Activate this version? It will be used for all new generations.')) return;
   const { data, error } = await sb.rpc('admin_activate_prompt_template', { p_admin_token: token(), p_template_id: id });
   if (error || !data?.ok){ toast('Failed: ' + (error?.message || data?.error), true); return; }
-  toast(`Activated v${data.version} ✓`);
+  toast(`Activated v${esc(data.version)} ✓`);
   loadProviderTab();
 }
 
@@ -821,7 +823,7 @@ async function testGenerationKey(){
 
   if (error){ toast('Test failed: ' + error.message, true); return; }
   if (data?.ok){
-    toast(`✅ Anthropic key works! Generated ${data.html_length} chars via ${data.provider}`);
+    toast(`✅ Anthropic key works! Generated ${esc(data.html_length)} chars via ${esc(data.provider)}`);
   } else if (data?.error === 'quota_exhausted'){
     toast('Quota exhausted on the test shop — but key likely works (the request reached the gate).', false);
   } else {

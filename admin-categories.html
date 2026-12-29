@@ -152,6 +152,8 @@
   </div>
 
   <script src="admin-auth.js"></script>
+  <link rel="stylesheet" href="lib/admin-shell.css">
+  <script src="lib/admin-shell.js"></script>
   <script src="admin-db.js"></script>
   <script>
     function goTo(url){ location.href = url; }
@@ -240,7 +242,7 @@
                 <div class="macro-name">${escapeHtml(m.name_en)}<span class="macro-name-hi">${escapeHtml(m.name_hi||'')}</span></div>
                 <div style="font-size:11px;color:#8A8AA8">code: ${escapeHtml(m.code)}</div>
               </div>
-              <div class="macro-count">${cats.length} type${cats.length === 1 ? '' : 's'}</div>
+              <div class="macro-count">${esc(cats.length)} type${cats.length === 1 ? '' : 's'}</div>
             </div>
             <div class="cat-grid">
               ${cats.map(c => `
@@ -271,7 +273,7 @@
           <div class="module-row">
             <div>
               <div class="module-name">${escapeHtml(m.module_code)}</div>
-              <div class="module-meta">order: ${m.display_order}${m.badge ? ' · badge: '+escapeHtml(m.badge) : ''}</div>
+              <div class="module-meta">order: ${esc(m.display_order)}${m.badge ? ' · badge: '+escapeHtml(m.badge) : ''}</div>
             </div>
             <span class="pill-status pill-${escapeHtml(m.status)}">${escapeHtml(m.status)}</span>
           </div>

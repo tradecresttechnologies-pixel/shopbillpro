@@ -196,6 +196,8 @@
   </div>
 
   <script src="admin-auth.js"></script>
+  <link rel="stylesheet" href="lib/admin-shell.css">
+  <script src="lib/admin-shell.js"></script>
   <script src="admin-db.js"></script>
   <script>
     const auth = AdminAuth.getInstance();
@@ -241,10 +243,10 @@
       const m = await db.getMetrics();
       document.getElementById('statsRow').innerHTML = `
         <div class="stat"><div class="stat-l">🏪 Total Shops</div><div class="stat-v">${m.total_shops||0}</div></div>
-        <div class="stat"><div class="stat-l">⭐ Active Paid</div><div class="stat-v" style="color:#10B981">${m.active_paid||0}</div></div>
+        <div class="stat"><div class="stat-l">⭐ Active Paid</div><div class="stat-v" style="color:#10B981">${esc(m.active_paid||0)}</div></div>
         <div class="stat"><div class="stat-l">⚡ Free</div><div class="stat-v">${m.free_shops||0}</div></div>
         <div class="stat"><div class="stat-l">📈 Today Signups</div><div class="stat-v" style="color:#F5A623">${m.today_signups||0}</div></div>
-        <div class="stat"><div class="stat-l">📊 Conversion</div><div class="stat-v">${m.conversion_rate||0}%</div></div>
+        <div class="stat"><div class="stat-l">📊 Conversion</div><div class="stat-v">${esc(m.conversion_rate||0)}%</div></div>
       `;
 
       const wrap = document.getElementById('tableWrap');
@@ -261,8 +263,8 @@
           const expired = s.plan_expires_at && new Date(s.plan_expires_at) < new Date();
           const planLbl = expired ? 'free' : planNorm;
           return `<tr>
-            <td><strong>${s.name||'—'}</strong>${s.suspended?' <span class="pill suspended">SUSPENDED</span>':''}<br><span style="font-size:11px;color:#8A8AA8">${s.email||''}</span></td>
-            <td>${s.owner_name||'—'}<br><span style="font-size:11px;color:#8A8AA8">${s.phone||''}</span></td>
+            <td><strong>${s.name||'—'}</strong>${s.suspended?' <span class="pill suspended">SUSPENDED</span>':''}<br><span style="font-size:11px;color:#8A8AA8">${esc(s.email||'')}</span></td>
+            <td>${esc(s.owner_name||'—')}<br><span style="font-size:11px;color:#8A8AA8">${esc(s.phone||'')}</span></td>
             <td><span class="pill ${planLbl}">${planLbl.toUpperCase()}</span>${s.plan_expires_at ? '<br><span style="font-size:10px;color:#8A8AA8">'+(expired?'expired ':'expires ')+fmtDate(s.plan_expires_at)+'</span>' : ''}</td>
             <td>${s.bill_count||0}</td>
             <td>${fmt(s.total_revenue||0)}</td>
@@ -270,10 +272,10 @@
             <td>${fmtDate(s.last_activity)}</td>
             <td>
               <button class="btn btn-act" onclick="openUserDetail({shopId:'${s.id}'})">Details</button>
-              <button class="btn btn-act" onclick="openPlanModal('${s.id}','${(s.name||'').replace(/'/g,"\\'")}','${planNorm}')">Plan</button>
+              <button class="btn btn-act" onclick="openPlanModal('${s.id}','${encodeURIComponent(s.name||'')}','${planNorm}')">Plan</button>
               ${s.suspended
-                ? `<button class="btn btn-success" onclick="openSuspendModal('${s.id}','${(s.name||'').replace(/'/g,"\\'")}',false)">Unsuspend</button>`
-                : `<button class="btn btn-danger" onclick="openSuspendModal('${s.id}','${(s.name||'').replace(/'/g,"\\'")}',true)">Suspend</button>`}
+                ? `<button class="btn btn-success" onclick="openSuspendModal('${s.id}','${encodeURIComponent(s.name||'')}',false)">Unsuspend</button>`
+                : `<button class="btn btn-danger" onclick="openSuspendModal('${s.id}','${encodeURIComponent(s.name||'')}',true)">Suspend</button>`}
             </td>
           </tr>`;
         }).join('')}</tbody></table>`;
@@ -302,12 +304,12 @@
           const mailPill = u.email_confirmed
             ? '<span style="color:#10B981;font-size:11px">✓ confirmed</span>'
             : '<span style="color:#F5A623;font-size:11px">⏳ unconfirmed</span>';
-          return `<tr style="cursor:pointer" onclick="openUserDetail({userId:'${u.user_id}'})">
+          return `<tr style="cursor:pointer" onclick="openUserDetail({userId:'${esc(u.user_id)}'})">
             <td><strong>${u.name||'—'}</strong></td>
-            <td>${u.phone||'—'}</td>
-            <td><span style="font-size:12px">${u.email||'—'}</span></td>
-            <td>${u.shop_name||'—'}</td>
-            <td>${u.role||'—'}</td>
+            <td>${esc(u.phone||'—')}</td>
+            <td><span style="font-size:12px">${esc(u.email||'—')}</span></td>
+            <td>${esc(u.shop_name||'—')}</td>
+            <td>${esc(u.role||'—')}</td>
             <td>${fmtDate(u.created_at)}</td>
             <td>${mailPill}</td>
             <td>${statusPill}</td>
@@ -411,6 +413,7 @@
 
     function openPlanModal(id, name, currentPlan){
       _planTargetId = id;
+      try{ name = decodeURIComponent(name); }catch(_){}
       document.getElementById('planShopName').value = name;
       document.getElementById('planNew').value = currentPlan;
       document.getElementById('planExpires').value = '';
@@ -437,6 +440,7 @@
     function openSuspendModal(id, name, suspend){
       _suspendTargetId = id;
       _suspendAction = suspend;
+      try{ name = decodeURIComponent(name); }catch(_){}
       document.getElementById('suspendShopName').value = name;
       document.getElementById('suspendReason').value = '';
       document.getElementById('suspendTitle').textContent = suspend ? 'Suspend Shop' : 'Unsuspend Shop';

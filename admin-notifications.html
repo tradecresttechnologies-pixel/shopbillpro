@@ -417,6 +417,8 @@
   </div>
 
   <script src="admin-auth.js"></script>
+  <link rel="stylesheet" href="lib/admin-shell.css">
+  <script src="lib/admin-shell.js"></script>
   <script src="admin-db.js"></script>
   <script>
     if (!requireAdminAuth()) throw new Error('Not authenticated');
@@ -492,9 +494,9 @@
             <div class="notification-icon">${icon}</div>
             <div class="notification-content">
               <div class="notification-title">${notif.title}</div>
-              <div class="notification-message">${notif.message}</div>
+              <div class="notification-message">${esc(notif.message)}</div>
               <div class="notification-meta">
-                Sent ${time} by ${notif.sentBy || 'Admin'}
+                Sent ${time} by ${esc(notif.sentBy || 'Admin')}
               </div>
               <span class="notification-status ${statusClass}">
                 ${notif.status.toUpperCase()}
