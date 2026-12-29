@@ -3,14 +3,14 @@
 <title>Medical Store — Licence, Pharmacist and Stock</title>
 <meta name="description" content="Drug licence, registered pharmacist and weekly medicine stock list.">
 <link rel="stylesheet" href="lib/pharmacy-public.css?v=5">
-<script src="lib/pharmacy-core.js?v=5" charset="utf-8"></script>
+<script src="lib/pharmacy-core.js?v=6" charset="utf-8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const SB_URL = 'https://jfqeirfrkjdkqqixivru.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
 try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}}); }catch(e){ window._sb=null; }
 </script>
-<script src="lib/pharmacy-data.js?v=1" charset="utf-8"></script>
+<script src="lib/pharmacy-data.js?v=2" charset="utf-8"></script>
 </head><body>
 <div id="app"><div class="pp-wrap" style="padding-top:90px"><div class="pp-skel" aria-label="Loading"><div></div><div></div><div></div></div></div></div>
 <script>
@@ -70,6 +70,7 @@ var T={
   q2:'Is the stock list live?',a2:'The list is published from our billing stock at least once a week and shows its last updated date. Stock changes daily, so please call or WhatsApp to confirm before visiting.',
   q3:'Can I ask for a generic alternative?',a3:'You can ask our pharmacist about generic options. A prescribed Schedule H, H1 or X medicine is never substituted without the prescriber\u2019s direction.',
   q4:'Can I order medicines online from this page?',a4:'This page shows licence, pharmacist and stock information only. Medicines are sold at our licensed store, against a valid prescription where required. Call or WhatsApp us for any enquiry.',
+  coldTag:'Cold Chain — Refrigerated',dpcoH:'DPCO Price List',dpcoP:'Ceiling prices as entered by the store from the official DPCO list. Ask our pharmacist for details.',thDpco:'DPCO Ceiling Price',alsoPharm:'Also on duty',
   disclaimer:'This page displays licence, pharmacist and stock information for transparency. It is not an online medicine store. Prescription medicines are supplied only against a valid prescription, by or under the supervision of a registered pharmacist.',
   poweredBy:'Powered by',unpubT:'Store page not published yet',unpubP:'This pharmacy has not published its public page yet. Please visit the store or call for information.'},
  hi:{call:'कॉल करें',whatsapp:'WhatsApp',directions:'रास्ता देखें',openNow:'अभी खुला है',closedNow:'अभी बंद है',
@@ -102,6 +103,7 @@ var T={
   q2:'क्या स्टॉक सूची लाइव है?',a2:'सूची हमारे बिलिंग स्टॉक से सप्ताह में कम से कम एक बार प्रकाशित होती है और अंतिम अपडेट तिथि दिखाती है। स्टॉक रोज़ बदलता है, इसलिए आने से पहले कॉल या WhatsApp करके पुष्टि करें।',
   q3:'क्या मैं जेनेरिक विकल्प मांग सकता हूं?',a3:'आप हमारे फार्मासिस्ट से जेनेरिक विकल्पों के बारे में पूछ सकते हैं। निर्धारित Schedule H, H1 या X दवा डॉक्टर के निर्देश के बिना कभी नहीं बदली जाती।',
   q4:'क्या मैं इस पेज से ऑनलाइन दवा मंगा सकता हूं?',a4:'यह पेज केवल लाइसेंस, फार्मासिस्ट और स्टॉक जानकारी दिखाता है। दवाएं हमारे लाइसेंस प्राप्त स्टोर पर, जहां आवश्यक हो वैध पर्चे पर, बेची जाती हैं। किसी भी पूछताछ के लिए कॉल या WhatsApp करें।',
+  coldTag:'कोल्ड चेन — रेफ्रिजरेटेड',dpcoH:'DPCO मूल्य सूची',dpcoP:'आधिकारिक DPCO सूची से स्टोर द्वारा दर्ज अधिकतम मूल्य। विवरण के लिए फार्मासिस्ट से पूछें।',thDpco:'DPCO अधिकतम मूल्य',alsoPharm:'ड्यूटी पर अन्य फार्मासिस्ट',
   disclaimer:'यह पेज पारदर्शिता के लिए लाइसेंस, फार्मासिस्ट और स्टॉक जानकारी दिखाता है। यह ऑनलाइन दवा स्टोर नहीं है। प्रिस्क्रिप्शन दवाएं केवल वैध पर्चे पर, पंजीकृत फार्मासिस्ट द्वारा या उनकी देखरेख में दी जाती हैं।',
   poweredBy:'Powered by',unpubT:'स्टोर पेज अभी प्रकाशित नहीं है',unpubP:'इस फार्मेसी ने अभी अपना सार्वजनिक पेज प्रकाशित नहीं किया है। जानकारी के लिए स्टोर पर आएं या कॉल करें।'}
 };
@@ -114,7 +116,10 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
   app.innerHTML='<div class="pp-wrap"><div class="pp-unpublished"><div class="pp-logo" style="margin:0 auto 18px">'+ICON.cross+'</div>'
     +'<h1 style="font-size:24px;margin:0 0 8px">'+esc(t('unpubT'))+'</h1><p style="color:var(--muted);margin:0">'+esc(t('unpubP'))+'</p></div></div>';
 } else {
-  var p=state.profile, ph=(p.pharmacists||[])[0]||{}, snap=state.snapshot;
+  var p=state.profile, snap=state.snapshot;
+  var phList=(p.pharmacists||[]).filter(function(x){return x.name&&x.consent;})
+    .sort(function(a,b){return (b.isPrimary?1:0)-(a.isPrimary?1:0);});
+  var ph=phList[0]||(p.pharmacists||[])[0]||{};
   var weekly=P.weeklyStatus(snap), openSt=P.openStatus(p.openingHours);
   var phone=digits(p.phone), wa=digits(p.whatsapp||p.phone);
   var maps=p.mapsUrl||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.storeName+' '+p.premisesAddress));
@@ -199,6 +204,9 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
     +(ph.qualification?'<div class="qual">'+esc(ph.qualification)+'</div>':'')
     +'<p style="color:var(--ink2);margin:10px 0 0;font-size:14.5px">'+esc(t('pharmP'))+'</p>'
     +(ph.registrationNumber?'<span class="pp-reg">'+ICON.shield+esc(t('regNo'))+': '+esc(ph.registrationNumber)+'</span>':'')
+    +(phList.length>1?'<p style="color:var(--ink2);margin:12px 0 0;font-size:14px"><b>'+esc(t('alsoPharm'))+':</b><br>'
+      +phList.slice(1).map(function(x){return esc(x.name)+(x.qualification?' · '+esc(x.qualification):'')
+        +(x.registrationNumber?' · '+esc(t('regNo'))+': '+esc(x.registrationNumber):'');}).join('<br>')+'</p>':'')
     +'</div></div></article>'
     +'<article class="pp-card"><p class="pp-eyebrow">'+esc(t('licEyebrow'))+'</p><h3 style="font-size:21px;margin:0 0 8px">'+esc(t('licH'))+'</h3>'
     +(p.licences||[]).map(function(l){
@@ -225,6 +233,21 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
     +'<div class="pp-count" id="stockCount"></div><div id="stockBody"></div>'
     +'</div></div></section>'
 
+    /* DPCO price list — only owner-entered ceiling prices */
+    +((snap&&snap.rows||[]).some(function(r){return Number(r.dpcoPrice)>0;})
+      ? '<section class="pp-section"><div class="pp-wrap">'
+        +'<p class="pp-eyebrow">DPCO</p><h2 class="pp-h2">'+esc(t('dpcoH'))+'</h2>'
+        +'<p class="pp-lead">'+esc(t('dpcoP'))+'</p>'
+        +'<div class="pp-stock"><div style="overflow-x:auto"><table class="pp"><thead><tr>'
+        +'<th>'+esc(t('thMed'))+'</th><th>'+esc(t('thGen'))+'</th><th>'+esc(t('thMfr'))+'</th>'
+        +'<th>'+esc(t('thPack'))+'</th><th>'+esc(t('thMrp'))+'</th><th>'+esc(t('thDpco'))+'</th></tr></thead><tbody>'
+        +(snap.rows||[]).filter(function(r){return Number(r.dpcoPrice)>0;}).map(function(r){
+            return '<tr><td class="pp-med"><b>'+esc(medName(r))+'</b></td><td>'+esc(r.generic||'—')
+              +'</td><td>'+esc(r.manufacturer||'—')+'</td><td>'+esc(r.pack||'—')+'</td>'
+              +'<td class="pp-price">'+inr(r.mrp)+'</td><td class="pp-price">'+inr(r.dpcoPrice)+'</td></tr>';
+          }).join('')
+        +'</tbody></table></div></div></div></section>'
+      : '')
     /* Store info */
     +'<section class="pp-section"><div class="pp-wrap">'
     +'<p class="pp-eyebrow">'+esc(t('visitEyebrow'))+'</p><h2 class="pp-h2">'+esc(t('visitH'))+'</h2>'
@@ -311,9 +334,10 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
       +'<th>'+esc(t('thAvail'))+'</th></tr></thead><tbody>'
       +rows.map(function(r){
         return '<tr><td class="pp-med"><b>'+esc(medName(r))+'</b>'
-          +'<small>'+schedTag(r)+'</small></td>'
+          +'<small>'+schedTag(r)+(r.coldChain?' <span class="pp-tag t-otc">'+esc(t('coldTag'))+'</span>':'')+'</small></td>'
           +'<td>'+esc(r.generic||'—')+'</td><td>'+esc(r.manufacturer||'—')+'</td><td>'+esc(r.pack||'—')+'</td>'
-          +'<td class="pp-price">'+inr(r.mrp)+'</td>'
+          +'<td class="pp-price">'+inr(r.mrp)
+          +(Number(r.dpcoPrice)>0?'<br><small>DPCO: '+inr(r.dpcoPrice)+'</small>':'')+'</td>'
           +(hospital?'<td class="pp-price">'+inr(r.ptr)+'</td><td class="pp-price">'+inr(r.ptc)+'</td>':'')
           +'<td>'+availTag(r)+'</td></tr>';
       }).join('')+'</tbody></table>';
@@ -321,6 +345,8 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
       return '<article class="pp-med-card"><div class="top"><div><b>'+esc(medName(r))+'</b>'
         +'<div class="gen">'+esc([r.generic,r.manufacturer,r.pack].filter(Boolean).join(' · '))+'</div></div>'
         +availTag(r)+'</div><div class="meta">'+schedTag(r)
+        +(r.coldChain?'<span class="pp-tag t-otc">'+esc(t('coldTag'))+'</span>':'')
+        +(Number(r.dpcoPrice)>0?'<span>DPCO: <b>'+inr(r.dpcoPrice)+'</b></span>':'')
         +'<span class="mrp"><span class="pp-price">'+inr(r.mrp)+'<small>MRP</small></span></span></div>'
         +(hospital?'<div class="meta" style="font-size:13.5px;color:var(--ink2)"><span>PTR <b>'+inr(r.ptr)+'</b></span><span>PTC <b>'+inr(r.ptc)+'</b></span></div>':'')
         +'</article>';

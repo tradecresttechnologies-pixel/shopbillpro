@@ -84,6 +84,23 @@ Deno.serve(async (req: Request) => {
     targetUrl = "/admin-support.html";
     const { data } = await db.from("push_subscriptions").select("id,endpoint,p256dh,auth").eq("audience", "admin");
     subs = data || [];
+  } else if (action === "pharmacy_reminder") {
+    // Owner/staff pushes a reminder to their OWN shop devices only.
+    // JWT verified + shop ownership checked; customers are never targeted.
+    const auth = req.headers.get("Authorization") || "";
+    const { data: u } = await db.auth.getUser(auth.replace("Bearer ", ""));
+    if (!u?.user) return json({ ok: false, error: "unauthorized" }, 401);
+    if (!body.shop_id) return json({ ok: false, error: "shop_id_required" }, 400);
+    const { data: shop } = await db.from("shops").select("owner_id,name").eq("id", body.shop_id).single();
+    const { data: staff } = await db.from("shop_users").select("user_id")
+      .eq("shop_id", body.shop_id).eq("user_id", u.user.id).eq("is_active", true).maybeSingle();
+    if (shop?.owner_id !== u.user.id && !staff) return json({ ok: false, error: "forbidden" }, 403);
+    if (!title || !text) return json({ ok: false, error: "title_and_body_required" }, 400);
+    segment = "shop";
+    targetUrl = "/pharmacy.html#dashboard";
+    const { data } = await db.from("push_subscriptions").select("id,endpoint,p256dh,auth")
+      .eq("audience", "user").eq("shop_id", body.shop_id);
+    subs = data || [];
   } else return json({ ok: false, error: "unknown_action" }, 400);
 
   const payload = JSON.stringify({ title, body: text, url: targetUrl, tag: "sbp-" + kind });
@@ -107,6 +124,6 @@ Deno.serve(async (req: Request) => {
   await db.from("push_send_log").insert({ kind, segment, title, body: text, url: targetUrl,
     targeted: subs.length, sent, failed, pruned,
     error: result.error ? result.error + (errors.length ? ": " + errors.join("; ") : "") : null,
-    created_by: action === "support_new" ? "user" : "admin" });
+    created_by: action === "support_new" || action === "pharmacy_reminder" ? "user" : "admin" });
   return json(result, subs.length === 0 ? 409 : sent === 0 ? 502 : 200);
 });

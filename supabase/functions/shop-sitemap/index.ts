@@ -75,9 +75,15 @@ Deno.serve(async (req) => {
   const rows: Array<{ slug: string; custom_domain: string | null; updated_at: string | null }> =
     Array.isArray(data) ? data : [];
 
+  // Test/demo/audit shops must never be advertised for indexing.
+  const isTestSlug = (slug: string) =>
+    /(^|[-_])(test|testing|demo|audit|delete|dummy|sample)([-_]|$)/i.test(slug) ||
+    /^(test|demo|dummy)/i.test(slug) ||
+    /delete$/i.test(slug);
+
   const urls: string[] = [];
   for (const r of rows) {
-    if (!r.slug) continue;
+    if (!r.slug || isTestSlug(r.slug)) continue;
     const lastmod = isoDate(r.updated_at);
 
     // If a custom_domain is active, use that as the canonical URL.
