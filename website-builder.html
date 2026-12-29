@@ -825,7 +825,7 @@ body{
       </div>
 
       <!-- ── 3. Services ── -->
-      <div class="sec">
+      <div class="sec" id="sec-services">
         <div class="sec-hd">
           <div class="sec-hd-ic">📋</div>
           <div class="sec-hd-grow">
@@ -2285,7 +2285,7 @@ function onSectorChange(){
     ? currentSubtype : '';
   applySectorSelection(sectorKey, keepSubtype);
   renderQuickAddTemplates();
-  applyPharmacyVisibility();
+  applyBuilderSections(true);
   updateCompletion();
 }
 
@@ -2297,7 +2297,7 @@ function onSubtypeChange(){
   if (sectorKey && sectorKey !== $('business-sector').value) {
     applySectorSelection(sectorKey, subtype);
   }
-  applyPharmacyVisibility();
+  applyBuilderSections(true);
   updateCompletion();
 }
 
@@ -2315,7 +2315,7 @@ function onBusinessTypeChange(){
     }
   }
   renderQuickAddTemplates();
-  applyPharmacyVisibility();
+  applyBuilderSections(true);
 }
 
 /* Initial sector/subtype from the shop's stored shop_type, which may be a
@@ -2463,13 +2463,69 @@ function fillPharmacyForm(profile, snapshot){
   if (snapshot) _pharmacySnapshot = snapshot;
   applyPharmacyVisibility();
 }
+/* Macro for the fields config: business-type select value normalised to
+ * FIELDS_BY_MACRO keys (salon->beauty, online_brand->online), else the
+ * shop_type macro. */
+function builderMacro(){
+  const raw = builderFieldValue('business-type');
+  const norm = raw === 'salon' ? 'beauty' : (raw === 'online_brand' ? 'online' : raw);
+  if (norm) return norm;
+  return window.SBPBuilderFields
+    ? window.SBPBuilderFields.macroFor(_shop && _shop.shop_type) : '';
+}
+
+/* Macro sections first, then the pharmacy subtype override on top
+ * (applyPharmacyVisibility). rebuildMacro=true re-applies the macro
+ * config (relabels + amenity groups) — used on sector/subtype/business
+ * -type change and init, not on every pharmacy-section keystroke. */
+function applyBuilderSections(rebuildMacro){
+  const fields = window.SBPBuilderFields;
+  if (fields && rebuildMacro) {
+    try {
+      fields.applyConfigToForm(builderMacro());
+    } catch (e) {
+      console.error('[builder] vertical form config failed:', e);
+      toast('Could not apply business-type sections: ' + ((e && e.message) || e), 'e');
+    }
+  }
+  applyPharmacyVisibility();
+}
+
+/* Identity prefill: copy pharmacy profile identity into the MAIN fields
+ * (shop name, address, phone, WhatsApp, email, hours, headline) where
+ * they are still empty. Never overwrites a value already in the form
+ * (cached shop, saved draft or owner typing wins). */
+function prefillMainFieldsFromPharmacy(profile){
+  const fields = window.SBPBuilderFields;
+  if (!fields || !fields.pharmacyIdentityPrefill || !profile) return [];
+  const ids = ['shop-name','c-address','c-phone','c-whatsapp','c-email','c-hours','headline'];
+  const current = {};
+  ids.forEach(id => { const el = $(id); current[id] = el ? el.value : ''; });
+  const fill = fields.pharmacyIdentityPrefill(profile, current);
+  Object.keys(fill).forEach(id => {
+    const el = $(id);
+    if (el && !el.value.trim()) el.value = fill[id];
+  });
+  return Object.keys(fill);
+}
+
 function applyPharmacyVisibility(){
   const sec = $('sec-pharmacy'); if (!sec) return;
   const on = isPharmacyBuilder();
   sec.style.display = on ? '' : 'none';
-  if (on) {
+  // Subtype override: pharmacy hides Doctors / Clinic Features
+  // (sec-amenities) / Treatments (sec-services) / rooms / stylists;
+  // non-pharmacy restores whatever the macro config expects.
+  const fields = window.SBPBuilderFields;
+  if (fields && fields.applyConfigForSubtype) {
+    fields.applyConfigForSubtype(
+      on ? pharmacySubtypeSlug() : builderFieldValue('business-subtype'),
+      builderMacro());
+  } else if (on) {
     const rooms = $('sec-rooms'); if (rooms) rooms.style.display = 'none';
     const doctors = $('sec-doctors'); if (doctors) doctors.style.display = 'none';
+    const amenities = $('sec-amenities'); if (amenities) amenities.style.display = 'none';
+    const services = $('sec-services'); if (services) services.style.display = 'none';
   }
   if (!on) return;
   const sub = pharmacySubtypeSlug();
@@ -2964,7 +3020,10 @@ async function loadContentJson(){
     if (Array.isArray(c.amenities) && c.amenities.length > 0){
       setSelectedAmenities(c.amenities);
     }
-    if (c.pharmacy) fillPharmacyForm(c.pharmacy, c.pharmacy_snapshot || null);
+    if (c.pharmacy) {
+      fillPharmacyForm(c.pharmacy, c.pharmacy_snapshot || null);
+      prefillMainFieldsFromPharmacy(c.pharmacy);
+    }
     _gallery = Array.isArray(c.gallery) ? c.gallery.slice(0,6) : [];
     renderGallery();
   } catch(e){ console.warn('content load error:', e); }
@@ -3058,20 +3117,10 @@ async function init(){
   $('business-type').value = _shop.shop_type || '';
   initSectorFromShopType(_shop.shop_type || '');
 
-  // F1 (DESIGN_04): Hide/relabel sections per vertical.
-  // For food shops, this hides 'Rooms' and replaces hotel amenities
-  // with restaurant-relevant ones. For shops where no per-macro config
-  // exists yet (everything except food in F1), this is a no-op — the
-  // form renders as before.
-  try {
-    if (window.SBPBuilderFields) {
-      const macro = window.SBPBuilderFields.macroFor(_shop.shop_type);
-      window.SBPBuilderFields.applyConfigToForm(macro);
-    }
-  } catch (e) {
-    console.warn('[F1] vertical-aware form config failed:', e);
-    // Fall through — form renders default, no user-facing break.
-  }
+  // Hide/relabel sections per vertical, then the pharmacy subtype
+  // override (hides Doctors / Clinic Features / Treatments for a
+  // medical store). Errors are surfaced, not swallowed.
+  applyBuilderSections(true);
 
   $('c-phone').value    = _shop.phone   || '';
   $('c-whatsapp').value = _shop.wa      || _shop.phone || '';
@@ -3112,13 +3161,27 @@ async function init(){
       else if (msg) msg.textContent = res.error;
     } catch(e) { if (msg) msg.textContent = 'Photo upload failed. Paste a photo URL instead.'; }
   });
-  if (isPharmacyBuilder() && _shopId && window.SBPPharmacyData) {
-    try {
-      const dbPharmacy = await window.SBPPharmacyData.create(_sb).loadProfileForBuilder(_shopId);
-      if (dbPharmacy && dbPharmacy.profile) {
-        fillPharmacyForm(dbPharmacy.profile, dbPharmacy.snapshot || _pharmacySnapshot);
+  if (isPharmacyBuilder() && _shopId) {
+    if (!window.SBPPharmacyData) {
+      console.error('pharmacy profile prefill: SBPPharmacyData module missing');
+      toast('Pharmacy profile could not be loaded (data module missing). Fill the Pharmacy section manually.', 'e');
+    } else {
+      try {
+        const dbPharmacy = await window.SBPPharmacyData.create(_sb).loadProfileForBuilder(_shopId);
+        if (dbPharmacy && dbPharmacy.profile) {
+          fillPharmacyForm(dbPharmacy.profile, dbPharmacy.snapshot || _pharmacySnapshot);
+          // Main identity fields too, not only the ph-* section:
+          // fills shop name/address/phone/hours/headline when empty.
+          prefillMainFieldsFromPharmacy(dbPharmacy.profile);
+        }
+        // dbPharmacy null = no saved pharmacy profile yet; the form
+        // stays as prefilled from shop/draft/content above.
+      } catch (e) {
+        console.error('pharmacy profile prefill failed:', e);
+        toast('Could not load your saved pharmacy profile: ' +
+              ((e && e.message) || e) + '. Fill the Pharmacy section manually.', 'e');
       }
-    } catch(_){ /* saved website content already prefilled above */ }
+    }
   }
   applyPharmacyVisibility();
 

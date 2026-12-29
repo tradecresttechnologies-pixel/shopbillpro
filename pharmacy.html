@@ -216,15 +216,22 @@ function bindProfile(){
           if(!up.ok){ showErr('profileMsg', new Error(up.error)); return; }
           p.pharmacists[0].photoUrl=up.url;
         }
+        // saveProfile re-reads the DB and throws on any mismatch, so
+        // reaching here means the stored values match what was entered.
         await DATA.saveProfile(SHOP_ID, p);
         await reloadLive();
         p=state.profile; errors=P.validateProfile(p);
         render();
         document.getElementById('profileMsg').innerHTML = errors.length
-          ? '<div class="ph-alert a-bad"><strong>Saved to database as draft. Missing:</strong><br>'+errors.map(esc).join('<br>')+'</div>'
-          : '<div class="ph-alert a-ok">Profile saved to database. All mandatory fields are complete.</div>';
+          ? '<div class="ph-alert a-bad"><strong>Saved and verified in database as draft. Missing:</strong><br>'+errors.map(esc).join('<br>')+'</div>'
+          : '<div class="ph-alert a-ok">Profile saved and verified in database. All mandatory fields are complete.</div>';
         return;
-      }catch(err){ showErr('profileMsg', err); return; }
+      }catch(err){
+        if(err&&err.code==='PROFILE_VERIFY_MISMATCH'){
+          document.getElementById('profileMsg').innerHTML='<div class="ph-alert a-warn"><strong>Save not verified.</strong> '+esc(err.message)+'</div>';
+        } else showErr('profileMsg', err);
+        return;
+      }
     }
     save();
     document.getElementById('profileMsg').innerHTML = errors.length
@@ -274,11 +281,17 @@ function bindMedicines(){
     if(!d.brand||!num(d.mrp)){ document.getElementById('medMsg').innerHTML='<div class="ph-alert a-bad">Brand name and MRP are required.</div>'; return; }
     if(isLive()){
       try{
-        await DATA.addMedicineWithBatch(SHOP_ID,
+        var added=await DATA.addMedicineWithBatch(SHOP_ID,
           {brand:d.brand,generic:d.generic,strength:d.strength,manufacturer:d.manufacturer,pack:d.pack,
            schedule:d.schedule,mrp:num(d.mrp),ptr:num(d.ptr),ptc:num(d.ptc),gstRate:num(d.gstRate),reorderLevel:10},
           num(d.qty)>0?{batchNo:d.batchNo||'—',expiry:P.normalizeExpiry(d.expiry),qty:num(d.qty),cost:num(d.ptr)}:null);
-        await reloadLive(); render(); return;
+        await reloadLive(); render();
+        // Toast reports the quantity returned by the DB batch insert,
+        // not the quantity typed in the form.
+        document.getElementById('medMsg').innerHTML = added.savedQty!==added.requestedQty
+          ? '<div class="ph-alert a-warn"><strong>'+esc(d.brand)+' added, but quantity differs.</strong> You entered '+added.requestedQty+', database saved quantity is '+added.savedQty+'. Check the stock list below before adding again.</div>'
+          : '<div class="ph-alert a-ok"><strong>'+esc(d.brand)+' saved to database.</strong> Saved quantity: '+added.savedQty+(added.batch?' (batch '+esc(added.batch.batchNo)+')':' (no batch quantity)')+'.</div>';
+        return;
       }catch(err){ showErr('medMsg',err); return; }
     }
     var id='m'+Date.now();
@@ -422,12 +435,13 @@ function bindCart(){
         var licLive=(state.profile.licences.filter(function(l){return l.form==='20';})[0]||{}).number||'';
         var saleLive={billNo:'PH-'+(state.billSeq++),date:new Date().toISOString().slice(0,10),
           licenceNo:licLive,items:cart,total:cart.reduce(function(s,i){return s+i.qty*i.price;},0)};
-        await DATA.recordSale(SHOP_ID, saleLive,
+        var saleRes=await DATA.recordSale(SHOP_ID, saleLive,
           {pharmacistId:(state.profile.pharmacists[0]||{}).id});
         cart=[]; await reloadLive(); render();
         var saved=state.sales.filter(function(x){return x.billNo===saleLive.billNo;})[0];
         if(saved) saved.licenceNo=licLive;
-        document.getElementById('posMsg').innerHTML='<div class="ph-alert a-ok"><strong>Bill '+esc(saleLive.billNo)+' saved to database.</strong> Drug licence '+esc(licLive)+' printed on bill. Stock and registers updated. <button class="ph-btn ghost" onclick="printBill(\''+saleLive.billNo+'\')">Print Bill</button></div>';
+        document.getElementById('posMsg').innerHTML='<div class="ph-alert a-ok"><strong>Bill '+esc(saleLive.billNo)+' saved to database.</strong> Drug licence '+esc(licLive)+' printed on bill. Stock and registers updated. <button class="ph-btn ghost" onclick="printBill(\''+saleLive.billNo+'\')">Print Bill</button></div>'
+          +(saleRes&&saleRes.warning?'<div class="ph-alert a-warn"><strong>Main bills warning:</strong> '+esc(saleRes.warning)+' Dashboard/reports may not show this sale until it is added.</div>':'');
         return;
       }catch(err){ showErr('posMsg',err); return; }
     }

@@ -115,3 +115,10 @@ using (
 - Slug-based public URL depends on anon read access to `sbp_shop_websites`;
   `?shop=<shop_id>` always works. Verify slug route in the live test.
 - Pricing decision for the pharmacy pack (Vinay).
+
+## v6 seam fixes (2026-12-29)
+Files: db/migrations/109_pharmacy_taxonomy_builder.sql, lib/pharmacy-data.js, lib/website-builder-fields.js, pharmacy.html, website-builder.html, tests/pharmacy-bridge.test.js, tests/pharmacy-save.test.js, tests/pharmacy-seams.test.js (8 files)
+Step 1 SQL (Supabase SQL Editor): copy db/migrations/109_pharmacy_taxonomy_builder.sql, run, run verification queries in file footer. Pharmacy moves Retail -> Healthcare in signup.
+Step 2 PowerShell in C:\eth_bot\shopbillpro: extract v6 zip over folder, git status (expect 8 files), run tests: node tests/pharmacy-seams.test.js; node tests/pharmacy-bridge.test.js; node tests/pharmacy-save.test.js; node tests/pharmacy-data.test.js
+Step 3: git add -A; git commit -m "Pharmacy seam fixes v6: taxonomy, bills bridge, builder, verified save"; git push
+Step 4 live test dummy account: new pharmacy bill, check main dashboard sales + bills list; builder no Doctors/Clinic sections; profile save verified message.
