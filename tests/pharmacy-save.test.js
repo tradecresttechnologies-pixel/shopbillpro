@@ -51,7 +51,7 @@ eq(D.verifyProfileSave(profile, published).ok, true, 'publicPublished not compar
 function mockSb(transform) {
   const tables = {
     pharmacy_profiles: [], pharmacy_licences: [], pharmacy_pharmacists: [],
-    pharmacy_medicines: [], pharmacy_batches: []
+    pharmacy_medicines: [], pharmacy_batches: [], shops: [{ id: SHOP, name: 'Old Core Name' }]
   };
   let seq = 0;
   const newId = () => '00000000-0000-4000-8000-' + String(++seq).padStart(12, '0');

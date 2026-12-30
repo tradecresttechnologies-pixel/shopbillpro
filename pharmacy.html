@@ -19,7 +19,8 @@ const SB_URL = 'https://jfqeirfrkjdkqqixivru.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
 try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}}); }catch(e){ window._sb=null; }
 </script>
-<script src="lib/pharmacy-data.js?v=2" charset="utf-8"></script>
+<script src="lib/profile-sync.js?v=1" charset="utf-8"></script>
+<script src="lib/pharmacy-data.js?v=3" charset="utf-8"></script>
 <script src="lib/pharmacy-wire.js?v=2" charset="utf-8"></script>
 <script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
 <script src="lib/bill-calc.js"></script>
@@ -124,7 +125,18 @@ function showErr(id,e){
   var el=document.getElementById(id);
   if(el) el.innerHTML='<div class="ph-alert a-bad"><strong>Could not save to database.</strong> '+esc(e&&e.message?e.message:String(e))+'</div>';
 }
-async function reloadLive(){ state = await DATA.loadAll(SHOP_ID, SHOP||{}); }
+async function reloadLive(){
+  state = await DATA.loadAll(SHOP_ID, SHOP||{});
+  // Keep core shop cache in sync with the synced identity, so other
+  // pages (Settings, sidebar, billing header) show the same name/data.
+  if(state.shop && state.shop.id){
+    SHOP = state.shop;
+    try{
+      var cached = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+      localStorage.setItem('sbp_shop', JSON.stringify(Object.assign({}, cached, SHOP)));
+    }catch(e){}
+  }
+}
 function med(id){ return state.medicines.filter(function(m){return m.id===id;})[0]; }
 function batchesOf(id){ return state.batches.filter(function(b){return b.medicineId===id;}); }
 function inr(n){ return 'Rs ' + num(n).toLocaleString('en-IN',{maximumFractionDigits:2}); }

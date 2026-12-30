@@ -125,7 +125,8 @@ console.log('pharmacy-data: ' + n + ' assertions passed');
     pharmacy_profiles: [], pharmacy_licences: [], pharmacy_pharmacists: [],
     pharmacy_medicines: [], pharmacy_batches: [], pharmacy_purchases: [],
     pharmacy_purchase_items: [], pharmacy_prescriptions: [],
-    pharmacy_sales_register: [], pharmacy_public_snapshots: [], pharmacy_publish_log: []
+    pharmacy_sales_register: [], pharmacy_public_snapshots: [], pharmacy_publish_log: [],
+    shops: [{ id: SHOP, name: 'Old Core Name' }]
   };
   let seq = 0;
   function builder(table) {
@@ -176,6 +177,8 @@ console.log('pharmacy-data: ' + n + ' assertions passed');
   const ctx = await api.detectContext('', storage);
   eq(ctx.mode, 'live', 'mock context live');
   await api.saveProfile(SHOP, profile);
+  eq(tables.shops[0].name, profile.storeName, 'pharmacy save syncs core shop name');
+  eq(tables.shops[0].owner_name, profile.ownerName, 'pharmacy save syncs core owner');
   const medRes = await api.addMedicineWithBatch(SHOP,
     { brand: 'Alprazolam 0.5', generic: 'Alprazolam', schedule: 'H1', mrp: 64, ptr: 41, ptc: 60, gstRate: 5 },
     { batchNo: 'ALP77', expiry: '2027-02-01', qty: 10, cost: 41 });

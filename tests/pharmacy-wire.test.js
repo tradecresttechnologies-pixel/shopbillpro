@@ -88,15 +88,15 @@ ok(W.duplicateInvoice([{ supplier: 'ABC Pharma', invoiceNo: 'INV-9' }], 'abc pha
 ok(!W.duplicateInvoice([{ supplier: 'ABC', invoiceNo: 'INV-9' }], 'ABC', 'INV-10'), 'new invoice allowed');
 ok(!W.duplicateInvoice([], 'ABC', ''), 'blank invoice not duplicate');
 
-// Profile single source: core identity wins, licence extras stay
+// Profile single source: pharmacy identity kept, core fills blanks
 const prof = W.profileFromCore(
   { name: 'Sharma Medical', gstin: '09ABCDE1234F1Z5', address: 'Gorakhpur', phone: '111' },
   { storeName: 'Old Name', gstin: 'OLD', premisesAddress: 'Old', phone: '222', licences: [{ form: '20' }] });
-ok(prof.storeName === 'Sharma Medical' && prof.gstin.startsWith('09') && prof.licences.length === 1, 'core profile wins, licence kept');
+ok(prof.storeName === 'Old Name' && prof.gstin === 'OLD' && prof.licences.length === 1, 'pharmacy profile kept, no core revert, licence kept');
 const rowsProf = D.rowsToProfile(
   { display_name: 'Old', address_line: 'Old', phone: '222', gstin: 'OLD', settings: {} }, [], [],
   { name: 'Core Name', address: 'Core Addr', phone: '111', gstin: 'CORE-GST' });
-ok(rowsProf.storeName === 'Core Name' && rowsProf.gstin === 'CORE-GST', 'rowsToProfile core identity wins');
+ok(rowsProf.storeName === 'Old' && rowsProf.gstin === 'OLD', 'rowsToProfile pharmacy identity kept, no revert');
 
 // Expiry/low alerts for core dashboard
 const alerts = W.expiryAlerts(meds, batches, today);

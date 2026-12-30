@@ -35,6 +35,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
+<script src="lib/profile-sync.js?v=1" charset="utf-8"></script>
 <script src="conversion.js"></script>
 
 
@@ -1514,7 +1515,7 @@ function loadAutoSendSettings(){
 }
 function toast(msg,type='',dur=3000){const c=document.getElementById('toast-container');const t=document.createElement('div');t.className='toast'+(type?' '+type:'');t.textContent=msg;c.appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transition='.2s';setTimeout(()=>t.remove(),220);},dur)}
 function toggleTheme(){_theme=_theme==='dark'?'light':'dark';localStorage.setItem('sbp_theme',_theme);document.documentElement.setAttribute('data-theme',_theme==='light'?'light':'');document.getElementById('theme-btn').textContent=_theme==='light'?'🌙':'☀️';document.getElementById('theme-chk').checked=_theme==='light'}
-function openModal(id){const el=document.getElementById(id);if(id==='sync-modal')updateSyncStats();el.classList.add('open');el.style.display='flex';el.addEventListener('click',e=>{if(e.target===el)closeModal(id);},{once:true})}
+function openModal(id){const el=document.getElementById(id);if(id==='sync-modal')updateSyncStats();if(id==='shop-settings-modal'){fillShopForm();refreshShopProfile().then(fillShopForm);}el.classList.add('open');el.style.display='flex';el.addEventListener('click',e=>{if(e.target===el)closeModal(id);},{once:true})}
 function closeModal(id){const el=document.getElementById(id);el.classList.remove('open');el.style.display='none'}
 
 // ── Website Content Editor (010_service_catalog) ──
@@ -1589,43 +1590,82 @@ async function saveWebsiteContent(){
 }
 
 // ── Shop Settings ──
+// Single-source profile: core shops row + pharmacy_profiles share
+// identity fields (lib/profile-sync.js). Prefill merges both, so the
+// form is never blank when either side has the data. Column names in
+// shops are owner_name/address/pincode/invoice_prefix/wa — reading
+// _shop.owner/_shop.addr/etc. was why this form showed blank.
+let _pharmacyProfile=null;
 function fillShopForm(){
   if(!_shop)return;
-  const fields=['name','tag','owner','phone','wa','email','addr','city','pin','gstin','upi','prefix'];
-  fields.forEach(f=>{const el=document.getElementById('ss-'+f);if(el)el.value=_shop[f]||''});
+  const form=window.ProfileSync
+    ? ProfileSync.coreShopToSettingsForm(_shop,_pharmacyProfile)
+    : {name:_shop.name||'',tag:_shop.tag||'',owner:_shop.owner_name||'',phone:_shop.phone||'',
+       wa:_shop.wa||'',email:_shop.email||'',addr:_shop.address||'',city:_shop.city||'',
+       pin:_shop.pincode||'',gstin:_shop.gstin||'',upi:_shop.upi||'',
+       prefix:_shop.invoice_prefix||'',counter:_shop.invoice_counter||1};
+  ['name','tag','owner','phone','wa','email','addr','city','pin','gstin','upi','prefix']
+    .forEach(f=>{const el=document.getElementById('ss-'+f);if(el)el.value=form[f]||''});
   const counterEl=document.getElementById('ss-counter');
-  if(counterEl)counterEl.value=_shop.invoice_counter||1;
+  if(counterEl)counterEl.value=form.counter||1;
+}
+// Fresh core shop + pharmacy profile from DB (localStorage cache can be
+// partial/stale). Non-blank DB values win over cache; cache fills gaps.
+async function refreshShopProfile(){
+  if(!navigator.onLine||!_shopId)return;
+  try{
+    const {data:shopRow}=await _sb.from('shops').select('*').eq('id',_shopId).maybeSingle();
+    if(shopRow){
+      const merged={..._shop};
+      Object.keys(shopRow).forEach(k=>{if(shopRow[k]!==null&&shopRow[k]!=='')merged[k]=shopRow[k]});
+      _shop=merged;
+      localStorage.setItem('sbp_shop',JSON.stringify(_shop));
+    }
+  }catch(e){console.warn('[settings] shop refresh failed:',e)}
+  try{
+    const {data:pharm}=await _sb.from('pharmacy_profiles').select('*').eq('shop_id',_shopId).maybeSingle();
+    if(pharm)_pharmacyProfile=pharm;
+  }catch(e){/* non-pharmacy shop / table absent: core only */}
 }
 
 async function saveShopSettings(){
-  const updates={
-    name:document.getElementById('ss-name').value.trim()||_shop.name,
-    tag:document.getElementById('ss-tag').value.trim()||'',
-    owner_name:document.getElementById('ss-owner').value.trim()||'',
-    phone:document.getElementById('ss-phone').value.trim()||'',
-    wa:document.getElementById('ss-wa').value.trim()||'',
-    email:document.getElementById('ss-email').value.trim()||'',
-    address:document.getElementById('ss-addr').value.trim()||'',
-    city:document.getElementById('ss-city').value.trim()||'',
-    pincode:document.getElementById('ss-pin').value.trim()||'',
-    gstin:document.getElementById('ss-gstin').value.trim().toUpperCase()||'',
-    upi:document.getElementById('ss-upi').value.trim()||'',
-    invoice_prefix:document.getElementById('ss-prefix').value.trim()||'INV',
-    invoice_counter:parseInt(document.getElementById('ss-counter').value)||1
-  };
+  const val=id=>document.getElementById(id).value.trim();
+  const form={name:val('ss-name'),tag:val('ss-tag'),owner:val('ss-owner'),
+    phone:val('ss-phone'),wa:val('ss-wa'),email:val('ss-email'),addr:val('ss-addr'),
+    city:val('ss-city'),pin:val('ss-pin'),gstin:val('ss-gstin'),upi:val('ss-upi'),
+    prefix:val('ss-prefix'),counter:val('ss-counter')};
+  // Blank fields are omitted: they never overwrite saved data.
+  const updates=window.ProfileSync
+    ? ProfileSync.settingsFormToCoreUpdates(form)
+    : {name:form.name||_shop.name};
+  if(!updates.name&&_shop.name)updates.name=_shop.name;
 
   const btn=event.target;btn.disabled=true;btn.textContent='⏳ Saving...';
 
   try{
     if(navigator.onLine&&_shopId){
-      await _sb.from('shops').update(updates).eq('id',_shopId);
+      const {error}=await _sb.from('shops').update(updates).eq('id',_shopId);
+      if(error)throw error;
+      // Sync shared identity into the pharmacy profile (if this is a
+      // pharmacy shop) so Pharmacy Profile shows the same details.
+      const shopType=String(_shop.shop_type||_shop.business_type||'').toLowerCase();
+      const isPharmacy=!!_pharmacyProfile||shopType.includes('pharm')||shopType.includes('medical');
+      if(isPharmacy&&window.ProfileSync){
+        const patch=ProfileSync.coreUpdatesToPharmacyPatch(
+          updates,_pharmacyProfile&&_pharmacyProfile.settings);
+        if(Object.keys(patch).length){
+          const {error:phErr}=await _sb.from('pharmacy_profiles')
+            .upsert({...patch,shop_id:_shopId},{onConflict:'shop_id'});
+          if(phErr)throw new Error('Shop details saved, but pharmacy profile sync failed: '+phErr.message);
+          _pharmacyProfile={...(_pharmacyProfile||{}),...patch};
+        }
+      }
     }
     _shop={..._shop,...updates};
     localStorage.setItem('sbp_shop',JSON.stringify(_shop));
     closeModal('shop-settings-modal');
-    // Update profile display
-    document.getElementById('prof-nm').textContent=updates.owner_name||updates.name;
-    document.getElementById('prof-shop').textContent=updates.name;
+    document.getElementById('prof-nm').textContent=updates.owner_name||_shop.owner_name||updates.name;
+    document.getElementById('prof-shop').textContent=updates.name||_shop.name;
     toast('✅ Shop details saved!','s');
   }catch(err){toast('❌ '+err.message,'e')}finally{btn.disabled=false;btn.textContent='✅ Save Shop Details'}
 }
@@ -1979,7 +2019,8 @@ async function init(){
   // Load font settings
   loadFontSettings();
 
-  // Fill shop form
+  // Fill shop form (fresh DB shop + pharmacy profile, merged)
+  await refreshShopProfile();
   fillShopForm();
 
   // Check online status — FIX use unified isPro() (handles business plan too)
