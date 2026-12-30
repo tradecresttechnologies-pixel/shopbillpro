@@ -273,6 +273,9 @@ body{background:var(--bg);color:var(--text)}
 .pos-bill-btn{width:100%;padding:13px;border-radius:var(--rs);background:linear-gradient(135deg,var(--acc),#FF8A00);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer;transition:.2s cubic-bezier(.4,0,.2,1);box-shadow:0 4px 14px rgba(245,166,35,.4)}
 .pos-bill-btn:active{transform:scale(.97)}
 .pos-cart-fab{display:none;position:fixed;bottom:calc(72px + var(--safe-bottom));right:14px;background:linear-gradient(135deg,var(--acc),#FF8A00);border:none;border-radius:28px;padding:12px 18px;color:#fff;font-family:var(--font-h);font-size:13px;font-weight:700;cursor:pointer;z-index:149;box-shadow:0 4px 20px rgba(245,166,35,.55);align-items:center;gap:8px}
+.pos-item.out-of-stock{opacity:.45;filter:grayscale(.4)}
+.pos-empty-btn{border:0;border-radius:11px;padding:11px 18px;font:inherit;font-weight:800;font-size:14px;cursor:pointer;background:linear-gradient(135deg,var(--acc),#FF8A00);color:#0A0E1A;min-height:46px}
+.pos-empty-btn.ghost{background:var(--surf);border:1px solid var(--bord);color:var(--text)}
 .pos-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 20px;text-align:center;color:var(--t2)}
 
 /* ── Overlays ── */
@@ -1031,7 +1034,9 @@ function _pharmMergeLoaded(){
     PharmacyWire.medicinesToPosItems(window._pharmMedicines,window._pharmBatches||[]));
 }
 async function _pharmLoadIntoPOS(){
-  if(!_pharmShop()||!_sb||!_shopId) return;
+  if(!_pharmShop()) return;
+  if(!_sb||!_shopId){ window._pharmLoaded=true; return; }
+  window._pharmLoading=true;
   try{
     if(!window._pharmMedicines){
       if(!window._pharmLoadPromise){
@@ -1050,8 +1055,10 @@ async function _pharmLoadIntoPOS(){
       await window._pharmLoadPromise;
     }
     _pharmMergeLoaded();
+    window._pharmLoaded=true; window._pharmLoading=false;
     if(document.getElementById('pos-grid')) renderPOS(document.getElementById('pos-search-inp')?.value||'');
   }catch(e){
+    window._pharmLoaded=true; window._pharmLoading=false;
     window._pharmLoadPromise=null;
     console.warn('Pharmacy medicines load failed:',e);
     if(!window._pharmLoadWarned){
@@ -1174,7 +1181,7 @@ function switchMode(mode){
     // Always reload products from localStorage when entering POS mode
     // Picks up any products added in POS Admin after page loaded
     _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
-    if(window._pharmMedicines) _pharmMergeLoaded(); else _pharmLoadIntoPOS();
+    if(window._pharmLoaded&&window._pharmMedicines) _pharmMergeLoaded(); else _pharmLoadIntoPOS();
     renderPOS();
   }
 }
@@ -3042,8 +3049,17 @@ function renderPOS(filter=''){
   let items=_posItems;
   if(_posCat!=='all')items=items.filter(p=>p.category===_posCat);
   if(filter)items=items.filter(p=>p.name?.toLowerCase().includes(filter.toLowerCase())||(p.code||'').toLowerCase().includes(filter.toLowerCase())||(p.searchText||'').includes(filter.toLowerCase())||(p.barcode||'').toLowerCase().includes(filter.toLowerCase()));
+  buildCatChips();
   if(!items.length){
-    grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">📦</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">No products yet</div><div style="font-size:12px;color:var(--t2)">Add products from<br><strong>Settings → POS Admin</strong></div></div>`;
+    if(filter||_posCat!=='all'){
+      grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">🔍</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">No matching items</div><div style="font-size:12px;color:var(--t2)">Try another name, generic, manufacturer or barcode.</div></div>`;
+    }else if(_pharmShop()&&!window._pharmLoaded){
+      grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">💊</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">Loading medicines…</div><div style="font-size:12px;color:var(--t2)">Medicines from your Drug Database will appear here automatically.</div></div>`;
+    }else if(_pharmShop()){
+      grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">💊</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">No medicines yet</div><div style="font-size:12px;color:var(--t2);margin-bottom:14px">Add a medicine with batch, expiry and quantity — it will appear here in POS automatically.</div><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="pos-empty-btn" onclick="window.location.href='pharmacy.html#medicines'">Add Medicine</button><button class="pos-empty-btn ghost" onclick="window.location.href='pharmacy.html#medicines'">AI Stock Update — Photo</button></div></div>`;
+    }else{
+      grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">📦</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">No products yet</div><div style="font-size:12px;color:var(--t2)">Add products from<br><strong>Settings → POS Admin</strong></div></div>`;
+    }
     return;
   }
   grid.innerHTML=items.map(item=>{
@@ -3052,11 +3068,12 @@ function renderPOS(filter=''){
     const visualEl=photoSrc
       ?`<div class="pos-item-emoji"><img src="${SbpEscape.attr(photoSrc)}" style="width:42px;height:42px;object-fit:cover;border-radius:10px"></div>`
       :`<div class="pos-item-emoji">${escHtml(item.emoji||'📦')}</div>`;
-    return `<div class="pos-item${inCart?' in-cart':''}" onclick="addToCart('${SbpEscape.js(item.id)}')">
+    const out=(parseFloat(item.stock_qty)||0)<=0;
+    return `<div class="pos-item${inCart?' in-cart':''}${out?' out-of-stock':''}" ${out?'aria-disabled="true"':''} onclick="addToCart('${SbpEscape.js(item.id)}')">
       ${visualEl}
       <div class="pos-item-name">${escHtml(item.name)}</div>
       <div class="pos-item-price">₹${item.price}<span class="pos-item-unit">/${escHtml(item.unit||'pc')}</span></div>
-      <div class="pos-item-stock">Stock: ${item.stock_qty||0}</div>
+      <div class="pos-item-stock">${out?'Out of stock':'Stock: '+(item.stock_qty||0)}${item._pharmacy&&item._medicine&&item._medicine.schedule&&item._medicine.schedule!=='OTC'?' · Schedule '+escHtml(item._medicine.schedule):''}</div>
       ${inCart?`<div class="cart-badge">${cart[item.id]}</div>`:''}
     </div>`;
   }).join('');
