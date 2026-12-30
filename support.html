@@ -1,12 +1,38 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate"><head>
+<script>(function(){try{if(localStorage.getItem('sbp_theme')==='light')document.documentElement.setAttribute('data-theme','light');document.documentElement.lang=localStorage.getItem('sbp_lang')||'en';}catch(e){}})();</script>
 <meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#F5A623">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
 <title>Support — ShopBillPro</title>
 <link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="lib/support-chat.css?v=2">
+<link rel="stylesheet" href="lib/support-chat.css?v=3">
+<style>
+/* Drawer + bottom-nav shell (same as settings/dashboard). Support was the
+   only drawer page without this CSS, so the mobile drawer rendered as a
+   scattered strip below the content. */
+.bnav-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:90}
+.bnav-overlay.open{opacity:1;pointer-events:auto}
+.bnav-drawer{position:fixed;top:0;right:0;bottom:0;width:min(85vw,360px);background:var(--surf);color:var(--text);transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);z-index:95;display:flex;flex-direction:column;box-shadow:-4px 0 24px rgba(0,0,0,.4);overflow:hidden}
+.bnav-drawer.open{transform:translateX(0)}
+@media(min-width:1024px){.bnav-drawer,.bnav-overlay{display:none!important}}
+.drawer-header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--bord);flex-shrink:0}
+.drawer-brand{font-size:17px;font-weight:800;color:var(--acc)}
+.drawer-close{width:40px;height:40px;border-radius:10px;border:none;background:var(--surf2);color:var(--text);font-size:16px;cursor:pointer}
+.drawer-nav{flex:1;min-height:0;overflow-y:auto;padding:8px 0;-webkit-overflow-scrolling:touch}
+.drawer-item{display:flex;align-items:center;gap:14px;padding:13px 18px;color:var(--text);text-decoration:none;font-size:14px;font-weight:600;cursor:pointer;border:none;background:transparent;width:100%;text-align:left;min-height:48px}
+.drawer-item.active{background:rgba(245,166,35,.12);color:var(--acc)}
+.drawer-ic{font-size:20px;width:24px;text-align:center;flex-shrink:0}.drawer-lb{flex:1}
+.drawer-footer{border-top:1px solid var(--bord);padding:8px 0 12px;flex-shrink:0}
+.drawer-ver{text-align:center;font-size:11px;color:var(--t2);margin-top:4px}
+#dsb.dsb-root{overflow:hidden}
+#dsb.dsb-root .dsb-nav{min-height:0}
+#dsb.dsb-root .dsb-logo,#dsb.dsb-root .dsb-footer{flex-shrink:0}
+main.support-main{padding:16px;max-width:1100px;margin:0 auto;width:100%;box-sizing:border-box}
+@media(max-width:640px){main.support-main{padding:12px}}
+</style>
+<link rel="stylesheet" href="fix.css">
 <script src="lang.js"></script>
 <script src="lib/sidebar-engine.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -21,13 +47,13 @@ try{window._sb=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,
     <div class="back-btn" onclick="window.location.href='dashboard.html'" title="Home">←</div>
     <div><div class="tb-title">Support</div><div class="tb-sub">Chat directly with the ShopBillPro team</div></div>
   </div></div>
-  <main style="padding:16px;max-width:1100px;margin:0 auto">
+  <div class="sb" id="main-scroll"><main class="support-main">
 <div class="help-hero"><h1>Help Centre</h1><p>Chat directly with the ShopBillPro team. We reply inside your ticket.</p></div>
 <div class="help-cards">
 <div class="help-card"><h3>Billing &amp; GST</h3><p>Bill total, GST, printing or payment problems.</p></div>
 <div class="help-card"><h3>Stock &amp; Products</h3><p>Inventory, batch, expiry or barcode help.</p></div>
 <div class="help-card"><h3>Website &amp; Account</h3><p>Shop website, login, plan or staff access.</p></div>
-</div><div id="push-banner" style="display:none;background:#fff7e6;border:1px solid #f5a623;border-radius:12px;padding:14px;margin:0 0 14px"><b>Get reply alerts on this device</b><p style="margin:6px 0">Turn on notifications so you know when our team replies, even when the app is closed.</p><button id="push-enable-btn" style="min-height:44px;padding:10px 18px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:700">Enable Notifications</button> <span id="push-banner-msg"></span></div><div id="support-app"></div></main>
+</div><div id="push-banner" style="display:none;background:#fff7e6;color:#17202b;border:1px solid #f5a623;border-radius:12px;padding:14px;margin:0 0 14px"><b>Get reply alerts on this device</b><p style="margin:6px 0">Turn on notifications so you know when our team replies, even when the app is closed.</p><button id="push-enable-btn" style="min-height:44px;padding:10px 18px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:700">Enable Notifications</button> <span id="push-banner-msg"></span></div><div id="support-app"></div></main></div>
   <div class="bnav"></div>
   <div class="bnav-overlay" onclick="if(window.SBPSidebar)SBPSidebar._closeDrawer()"></div>
   <div class="bnav-drawer"></div>
@@ -36,8 +62,16 @@ try{window._sb=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,
 <script src="lib/push-client.js"></script>
 <script>(function(){if(!window.SBPPush)return;SBPPush.status().then(function(s){if(s==="off")document.getElementById("push-banner").style.display="block";});document.getElementById("push-enable-btn").onclick=async function(){var r=await SBPPush.enable();document.getElementById("push-banner-msg").textContent=r.message;if(r.ok)setTimeout(function(){document.getElementById("push-banner").style.display="none";},2000);};})();</script>
 <script>
-if(window.SBPSidebar){SBPSidebar.render({currentPage:'support',layout:'desktop'});
-SBPSidebar.render({currentPage:'support',layout:'mobile-bottom',container:'.bnav'});
-SBPSidebar.render({currentPage:'support',layout:'mobile-drawer',container:'.bnav-drawer'});}
+if(window.SBPSidebar){
+  var renderSidebar=function(){
+    if(window.innerWidth>=1024){ SBPSidebar.render({currentPage:'support',layout:'desktop'}); }
+    else { SBPSidebar.render({currentPage:'support',layout:'mobile-bottom',container:'.bnav'});
+           SBPSidebar.render({currentPage:'support',layout:'mobile-drawer',container:'.bnav-drawer'}); }
+  };
+  renderSidebar();
+  var wasDesktop=window.innerWidth>=1024, rzT;
+  window.addEventListener('resize',function(){ clearTimeout(rzT); rzT=setTimeout(function(){
+    var d=window.innerWidth>=1024; if(d!==wasDesktop){ wasDesktop=d; renderSidebar(); } },150); });
+}
 </script>
 </body></html>

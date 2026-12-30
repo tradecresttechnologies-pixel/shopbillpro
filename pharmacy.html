@@ -8,7 +8,8 @@
 <link rel="manifest" href="manifest.json">
 <title>Pharmacy — ShopBillPro</title>
 <link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="lib/pharmacy.css?v=7">
+<link rel="stylesheet" href="lib/pharmacy.css?v=8">
+<link rel="stylesheet" href="fix.css">
 <script src="lang.js"></script>
 <script src="lib/sidebar-engine.js"></script>
 <script src="lib/pharmacy-core.js?v=6" charset="utf-8"></script>
@@ -33,7 +34,6 @@ try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:
       <div class="ic-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle Theme">☀️</div>
     </div>
   </div>
-  <nav class="ph-nav tab-row" id="nav" aria-label="Pharmacy sections"></nav>
   <div class="sb" id="main-scroll"><main class="ph-main" id="main"></main><div class="spacer"></div></div>
   <div class="bnav"></div>
   <div class="bnav-overlay" onclick="if(window.SBPSidebar)SBPSidebar._closeDrawer()"></div>
@@ -118,19 +118,7 @@ var section = (location.hash||'#dashboard').slice(1);
 // Old pharmacy POS entry point now goes to the core Billing POS.
 if(section==='pos') location.replace('billing.html?mode=pos');
 if(!SECTIONS.some(function(s){return s[0]===section;})) section='dashboard';
-function renderNav(){
-  document.getElementById('nav').innerHTML = SECTIONS.map(function(s){
-    return '<button data-s="'+s[0]+'" class="'+(s[0]===section?'active':'')+'">'+ICONS[s[0]]+esc(s[1])+'</button>';
-  }).join('');
-  Array.prototype.forEach.call(document.querySelectorAll('#nav button'),function(b){
-    b.onclick=function(){
-      var sec=SECTIONS.filter(function(s){return s[0]===b.dataset.s;})[0];
-      if(sec&&sec[2]){ location.href=sec[2]; return; }
-      section=b.dataset.s; location.hash=section; render();
-    };
-  });
-  document.getElementById('storeTitle').textContent = state.profile.storeName || 'Medical Store / Pharmacy';
-}
+function renderNav(){ document.getElementById('storeTitle').textContent = state.profile.storeName || 'Medical Store / Pharmacy'; }
 function head(t,sub){ return '<h2 class="ph-h">'+esc(t)+'</h2><p class="ph-sub">'+esc(sub)+'</p>'; }
 
 function viewDashboard(){
@@ -1221,8 +1209,8 @@ var BINDS={dashboard:bindDashboard,profile:bindProfile,medicines:bindMedicines,p
            },public:bindPublic};
 function labelTables(){
   document.querySelectorAll('table.ph').forEach(function(t){
-    var heads=[].map.call(t.querySelectorAll('thead th'),function(th){return th.textContent.trim();});
-    t.querySelectorAll('tbody tr').forEach(function(tr){
+    var heads=[].map.call(t.querySelectorAll('thead th, tr:first-child th'),function(th){return th.textContent.trim();});
+    t.querySelectorAll('tr').forEach(function(tr){ if(tr.querySelector('th')) return;
       [].forEach.call(tr.children,function(td,i){ if(heads[i]) td.setAttribute('data-label',heads[i]); });
     });
   });
@@ -1248,9 +1236,17 @@ window.addEventListener('hashchange',function(){
 });
 (async function boot(){
   if(window.SBPSidebar){
-    SBPSidebar.render({currentPage:'pharmacy_dashboard',layout:'desktop'});
-    SBPSidebar.render({currentPage:'pharmacy_dashboard',layout:'mobile-bottom',container:'.bnav'});
-    SBPSidebar.render({currentPage:'pharmacy_dashboard',layout:'mobile-drawer',container:'.bnav-drawer'});
+    var PAGE={medicines:'drug_db',expiry:'expiry_alerts',prescriptions:'prescriptions',purchase:'pharmacy_purchase',profile:'pharmacy_profile',registers:'pharmacy_registers',public:'pharmacy_public',dashboard:'pharmacy_dashboard'};
+    var cp=PAGE[section]||'pharmacy_dashboard';
+    var renderSidebar=function(){
+      if(window.innerWidth>=1024){ SBPSidebar.render({currentPage:cp,layout:'desktop'}); }
+      else { SBPSidebar.render({currentPage:cp,layout:'mobile-bottom',container:'.bnav'});
+             SBPSidebar.render({currentPage:cp,layout:'mobile-drawer',container:'.bnav-drawer'}); }
+    };
+    renderSidebar();
+    var wasDesktop=window.innerWidth>=1024, rzT;
+    window.addEventListener('resize',function(){ clearTimeout(rzT); rzT=setTimeout(function(){
+      var d=window.innerWidth>=1024; if(d!==wasDesktop){ wasDesktop=d; renderSidebar(); } },150); });
   }
   if(localStorage.getItem('sbp_theme')==='light')document.getElementById('theme-btn').textContent='🌙';
   document.getElementById('main').innerHTML='<div class="ph-card"><p class="ph-sub">Loading pharmacy data…</p></div>';
