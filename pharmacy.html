@@ -301,23 +301,31 @@ function bindProfile(){
     var errors=P.validateProfile(p);
     if(isLive()){
       try{
+        // 1) Save profile + licences FIRST. A photo problem must never
+        //    block the whole profile save.
+        await DATA.saveProfile(SHOP_ID, p);
+        // 2) Then upload any new pharmacist photos (compressed in the
+        //    data layer). Failure here only affects the photo.
+        var photoErrors=[];
+        var photoSaved=false;
         for(var phi=0;phi<p.pharmacists.length;phi++){
           var fileEl=document.getElementById('ph_'+phi+'_photo_file');
           if(fileEl && fileEl.files && fileEl.files[0]){
             var up=await DATA.uploadPharmacistPhoto(SHOP_ID, fileEl.files[0]);
-            if(!up.ok){ showErr('profileMsg', new Error(up.error)); return; }
-            p.pharmacists[phi].photoUrl=up.url;
+            if(up.ok){ p.pharmacists[phi].photoUrl=up.url; photoSaved=true; }
+            else photoErrors.push(up.error);
           }
         }
-        // saveProfile re-reads the DB and throws on any mismatch, so
-        // reaching here means the stored values match what was entered.
-        await DATA.saveProfile(SHOP_ID, p);
+        if(photoSaved) await DATA.saveProfile(SHOP_ID, p);
         await reloadLive();
         p=state.profile; errors=P.validateProfile(p);
         render();
-        document.getElementById('profileMsg').innerHTML = errors.length
+        var photoNote = photoErrors.length
+          ? '<div class="ph-alert a-warn"><strong>Profile saved.</strong> Photo could not be uploaded \u2014 try a smaller photo. '+esc(photoErrors.join(' '))+' Publishing stays blocked until the primary pharmacist photograph is added.</div>'
+          : '';
+        document.getElementById('profileMsg').innerHTML = photoNote + (errors.length
           ? '<div class="ph-alert a-bad"><strong>Saved and verified in database as draft. Missing:</strong><br>'+errors.map(esc).join('<br>')+'</div>'
-          : '<div class="ph-alert a-ok">Profile saved and verified in database. All mandatory fields are complete.</div>';
+          : '<div class="ph-alert a-ok">Profile saved and verified in database. All mandatory fields are complete.</div>');
         return;
       }catch(err){
         if(err&&err.code==='PROFILE_VERIFY_MISMATCH'){
