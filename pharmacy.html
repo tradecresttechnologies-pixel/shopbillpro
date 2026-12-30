@@ -21,6 +21,7 @@ try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:
 </script>
 <script src="lib/pharmacy-data.js?v=2" charset="utf-8"></script>
 <script src="lib/pharmacy-wire.js?v=2" charset="utf-8"></script>
+<script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
 <script src="lib/bill-calc.js"></script>
 </head><body>
 <div id="app">
@@ -46,6 +47,8 @@ var P = window.SBPPharmacy, esc = P.esc, num = P.num;
 var D = window.SBPPharmacyData;
 var MODE='demo', SHOP_ID=null, SHOP=null, USER=null, DATA=null;
 var W = window.PharmacyWire || null;
+/* Save feedback: loading button + visible toast (lib/save-feedback.js). */
+var FB = window.SBPSaveFeedback || { toast:function(){}, setLoading:function(){}, isLoading:function(){return false;} };
 /* Demo state is outlet-scoped when a shop id is known, so switching
    outlets on a shared device never shows another outlet's demo data.
    Pure demo visitors (no shop id) keep the legacy global key. */
@@ -323,6 +326,10 @@ function bindProfile(){
         var photoNote = photoErrors.length
           ? '<div class="ph-alert a-warn"><strong>Profile saved.</strong> Photo could not be uploaded \u2014 try a smaller photo. '+esc(photoErrors.join(' '))+' Publishing stays blocked until the primary pharmacist photograph is added.</div>'
           : '';
+        FB.toast(photoErrors.length ? 'Profile saved. Photo could not be uploaded — try a smaller photo.'
+          : errors.length ? 'Profile saved as draft — some mandatory fields are missing.'
+          : 'Profile saved — compliance ' + P.complianceChecklist(state.profile).score + '%',
+          photoErrors.length || errors.length ? 'warn' : 'success', 4600);
         document.getElementById('profileMsg').innerHTML = photoNote + (errors.length
           ? '<div class="ph-alert a-bad"><strong>Saved and verified in database as draft. Missing:</strong><br>'+errors.map(esc).join('<br>')+'</div>'
           : '<div class="ph-alert a-ok">Profile saved and verified in database. All mandatory fields are complete.</div>');
@@ -330,11 +337,14 @@ function bindProfile(){
       }catch(err){
         if(err&&err.code==='PROFILE_VERIFY_MISMATCH'){
           document.getElementById('profileMsg').innerHTML='<div class="ph-alert a-warn"><strong>Save not verified.</strong> '+esc(err.message)+'</div>';
-        } else showErr('profileMsg', err);
+        } else { FB.toast('Profile could not be saved. ' + (err && err.message ? err.message : 'Please try again.'), 'error', 5200); showErr('profileMsg', err); }
         return;
       }
     }
-    save();
+    save(); render();
+    FB.toast(errors.length ? 'Profile saved as draft — some mandatory fields are missing.'
+      : 'Profile saved — compliance ' + P.complianceChecklist(state.profile).score + '%',
+      errors.length ? 'warn' : 'success', 4600);
     document.getElementById('profileMsg').innerHTML = errors.length
       ? '<div class="ph-alert a-bad"><strong>Saved as draft. Missing:</strong><br>'+errors.map(esc).join('<br>')+'</div>'
       : '<div class="ph-alert a-ok">Profile saved. All mandatory fields are complete.</div>';
@@ -402,7 +412,7 @@ function bindMedicines(){
   var form=document.getElementById('medForm');
   if(form) form.onsubmit=async function(e){
     e.preventDefault(); var d=formData(form);
-    if(!d.brand||!num(d.mrp)){ document.getElementById('medMsg').innerHTML='<div class="ph-alert a-bad">Brand name and MRP are required.</div>'; return; }
+    if(!d.brand||!num(d.mrp)){ FB.toast('Brand name and MRP are required.', 'error'); document.getElementById('medMsg').innerHTML='<div class="ph-alert a-bad">Brand name and MRP are required.</div>'; return; }
     if(isLive()){
       try{
         var added=await DATA.addMedicineWithBatch(SHOP_ID,
@@ -412,13 +422,16 @@ function bindMedicines(){
            dpcoPrice:num(d.dpcoPrice)>0?num(d.dpcoPrice):null},
           num(d.qty)>0?{batchNo:d.batchNo||'—',expiry:P.normalizeExpiry(d.expiry),qty:num(d.qty),cost:num(d.ptr)}:null);
         await reloadLive(); render();
+        FB.toast(added.savedQty!==added.requestedQty
+          ? d.brand + ' added, but saved quantity differs — check stock below.'
+          : 'Medicine saved — ' + d.brand, added.savedQty!==added.requestedQty ? 'warn' : 'success', 4600);
         // Toast reports the quantity returned by the DB batch insert,
         // not the quantity typed in the form.
         document.getElementById('medMsg').innerHTML = added.savedQty!==added.requestedQty
           ? '<div class="ph-alert a-warn"><strong>'+esc(d.brand)+' added, but quantity differs.</strong> You entered '+added.requestedQty+', database saved quantity is '+added.savedQty+'. Check the stock list below before adding again.</div>'
           : '<div class="ph-alert a-ok"><strong>'+esc(d.brand)+' saved to database.</strong> Saved quantity: '+added.savedQty+(added.batch?' (batch '+esc(added.batch.batchNo)+')':' (no batch quantity)')+'.</div>';
         return;
-      }catch(err){ showErr('medMsg',err); return; }
+      }catch(err){ FB.toast('Medicine could not be saved. ' + (err && err.message ? err.message : 'Please try again.'), 'error', 5200); showErr('medMsg',err); return; }
     }
     var id='m'+Date.now();
     state.medicines.push({id:id,brand:d.brand,generic:d.generic,strength:d.strength,manufacturer:d.manufacturer,pack:d.pack,
@@ -426,7 +439,7 @@ function bindMedicines(){
       coldChain:!!d.coldChain,storageRequirement:d.storageRequirement,
       dpcoPrice:num(d.dpcoPrice)>0?num(d.dpcoPrice):null});
     if(num(d.qty)>0) state.batches.push({id:'b'+Date.now(),medicineId:id,batchNo:d.batchNo||'—',expiry:P.normalizeExpiry(d.expiry),qty:num(d.qty),cost:num(d.ptr)});
-    save(); render();
+    save(); render(); FB.toast('Medicine saved — ' + d.brand);
   };
   var file=document.getElementById('csvFile');
   if(file) file.onchange=function(){
@@ -439,8 +452,10 @@ function bindMedicines(){
         + '<button class="ph-btn" id="csvImport">Import '+res.items.length+' Medicines</button>';
       document.getElementById('csvImport').onclick=async function(){
         if(isLive()){
-          try{ await DATA.importMedicines(SHOP_ID, csvPending); await reloadLive(); render(); }
-          catch(err){ showErr('medMsg',err); }
+          try{ await DATA.importMedicines(SHOP_ID, csvPending); await reloadLive(); render();
+            FB.toast('Stock imported — ' + csvPending.length + ' medicine(s) saved.');
+            document.getElementById('medMsg').innerHTML='<div class="ph-alert a-ok"><strong>Import complete.</strong> Medicines and stock updated below.</div>'; }
+          catch(err){ FB.toast('Import failed. ' + (err && err.message ? err.message : 'Please try again.'), 'error', 5200); showErr('medMsg',err); }
           return;
         }
         csvPending.forEach(function(i,idx){
@@ -695,6 +710,7 @@ async function aiApply(){
       var r=await DATA.applyAiStockImport(SHOP_ID,plan,
         {mode:mode,document:aiDocument,model:aiModel,photoCount:aiPhotos.length});
       await reloadLive(); aiRows=null; aiPhotos=[]; render();
+      FB.toast('Stock updated — ' + r.applied + ' row(s) applied.');
       document.getElementById('medMsg').innerHTML='<div class="ph-alert a-ok"><strong>Stock updated: '+r.applied+' row(s) applied.</strong>'
         +(plan.skippedBlocked?' '+plan.skippedBlocked+' blocked row(s) were skipped.':'')
         +(r.warnings&&r.warnings.length?'<br>'+r.warnings.map(esc).join('<br>'):'')
@@ -731,8 +747,10 @@ async function aiApply(){
     state.aiImports.push({at:new Date().toISOString(),mode:mode,applyMode:applyMode,
       status:'applied',undoPayload:{entries:entries}});
     save(); aiRows=null; aiPhotos=[]; render();
+    FB.toast('Stock updated — ' + plan.ops.length + ' row(s) applied.');
     document.getElementById('medMsg').innerHTML='<div class="ph-alert a-ok"><strong>Demo stock updated: '+plan.ops.length+' row(s).</strong> This is browser demo data only.</div>';
   }catch(e){
+    FB.toast('Stock update could not be applied. ' + (e && e.message ? e.message : 'Please try again.'), 'error', 5200);
     aiMsg('<div class="ph-alert a-bad"><strong>Could not apply.</strong> '+esc(e&&e.message?e.message:String(e))+'</div>');
     btn.disabled=false; btn.textContent='Apply Stock Update';
   }
@@ -743,6 +761,7 @@ async function aiUndo(){
       var r=await DATA.undoLastAiStockImport(SHOP_ID,P);
       if(!r.ok){ aiMsg('<div class="ph-alert a-warn">'+esc(r.error)+'</div>'); return; }
       await reloadLive(); render();
+      FB.toast('Last AI import undone — stock reversed.');
       document.getElementById('medMsg').innerHTML='<div class="ph-alert a-ok"><strong>Last AI import undone.</strong> '+r.updates.length+' batch(es) reversed.'
         +(r.warnings.length?'<br>'+r.warnings.map(esc).join('<br>'):'')+'</div>';
       return;
@@ -861,6 +880,7 @@ function bindPurchase(){
   form.onsubmit=async function(e){
     e.preventDefault(); var d=formData(form);
     if(!d.supplier||!d.supplierLicence||!d.invoiceNo||!d.batchNo||!d.expiry||!num(d.qty)){
+      FB.toast('Supplier, licence, invoice, batch, expiry and quantity are required.', 'error');
       document.getElementById('purMsg').innerHTML='<div class="ph-alert a-bad">Supplier, supplier licence, invoice, batch, expiry and quantity are required for the purchase register.</div>'; return;
     }
     var expiry=P.normalizeExpiry(d.expiry);
@@ -870,13 +890,17 @@ function bindPurchase(){
           {date:new Date().toISOString().slice(0,10),supplier:d.supplier,supplierLicence:d.supplierLicence,
            invoiceNo:d.invoiceNo,medicineId:d.medicineId,batchNo:d.batchNo,expiry:expiry,qty:num(d.qty),cost:num(d.cost)},
           med(d.medicineId));
-        await reloadLive(); render(); return;
-      }catch(err){ showErr('purMsg',err); return; }
+        await reloadLive(); render();
+        FB.toast('Purchase saved — stock updated.');
+        document.getElementById('purMsg').innerHTML='<div class="ph-alert a-ok"><strong>Purchase saved.</strong> Stock and purchase register updated.</div>';
+        return;
+      }catch(err){ FB.toast('Purchase could not be saved. ' + (err && err.message ? err.message : 'Please try again.'), 'error', 5200); showErr('purMsg',err); return; }
     }
     state.purchases.push({date:new Date().toISOString().slice(0,10),supplier:d.supplier,supplierLicence:d.supplierLicence,
       invoiceNo:d.invoiceNo,medicineId:d.medicineId,batchNo:d.batchNo,expiry:expiry,qty:num(d.qty),cost:num(d.cost)});
     state.batches.push({id:'b'+Date.now(),medicineId:d.medicineId,batchNo:d.batchNo,expiry:expiry,qty:num(d.qty),cost:num(d.cost)});
-    save(); render();
+    save(); render(); FB.toast('Purchase saved — stock updated.');
+    document.getElementById('purMsg').innerHTML='<div class="ph-alert a-ok"><strong>Purchase saved.</strong> Stock and purchase register updated.</div>';
   };
 }
 
@@ -976,10 +1000,11 @@ function bindCart(){
         cart=[]; await reloadLive(); render();
         var saved=state.sales.filter(function(x){return x.billNo===saleLive.billNo;})[0];
         if(saved) saved.licenceNo=licLive;
+        FB.toast('Bill ' + saleLive.billNo + ' saved — stock updated.');
         document.getElementById('posMsg').innerHTML='<div class="ph-alert a-ok"><strong>Bill '+esc(saleLive.billNo)+' saved to database.</strong> Drug licence '+esc(licLive)+' printed on bill. Stock and registers updated. <button class="ph-btn ghost" onclick="printBill(\''+saleLive.billNo+'\')">Print Bill</button></div>'
           +(saleRes&&saleRes.warning?'<div class="ph-alert a-warn"><strong>Main bills warning:</strong> '+esc(saleRes.warning)+' Dashboard/reports may not show this sale until it is added.</div>':'');
         return;
-      }catch(err){ showErr('posMsg',err); return; }
+      }catch(err){ FB.toast('Bill could not be saved. ' + (err && err.message ? err.message : 'Please try again.'), 'error', 5200); showErr('posMsg',err); return; }
     }
     cart.forEach(function(item){
       item.allocations.forEach(function(a){
@@ -996,7 +1021,7 @@ function bindCart(){
       prescriptionDate:(sale.items[0].prescription||{}).prescriptionDate||'',
       repeatNumber:Math.max(0,Math.floor(num((sale.items[0].prescription||{}).repeatUsed)))+1,
       imagePath:'', imageName:rxFile.name});
-    cart=[]; save();
+    cart=[]; save(); FB.toast('Bill ' + sale.billNo + ' saved — stock updated.');
     document.getElementById('posMsg').innerHTML='<div class="ph-alert a-ok"><strong>Bill '+esc(sale.billNo)+' saved.</strong> Drug licence '+esc(lic)+' printed on bill. Stock updated by FEFO batch. <button class="ph-btn ghost" onclick="printBill(\''+sale.billNo+'\')">Print Bill</button></div>';
     document.getElementById('cartView').innerHTML=cartHtml();
   };
@@ -1076,10 +1101,13 @@ function bindRegisters(){
     var errors=P.validateInspection(d);
     if(errors.length){ document.getElementById('inspMsg').innerHTML='<div class="ph-alert a-bad">'+errors.map(esc).join('<br>')+'</div>'; return; }
     if(isLive()){
-      try{ await DATA.addInspection(SHOP_ID,d); await reloadLive(); render(); return; }
-      catch(err){ showErr('inspMsg',err); return; }
+      try{ await DATA.addInspection(SHOP_ID,d); await reloadLive(); render();
+        FB.toast('Inspection entry saved.');
+        document.getElementById('inspMsg').innerHTML='<div class="ph-alert a-ok"><strong>Inspection entry saved.</strong></div>';
+        return; }
+      catch(err){ FB.toast('Inspection entry could not be saved. ' + (err && err.message ? err.message : 'Please try again.'), 'error', 5200); showErr('inspMsg',err); return; }
     }
-    state.inspections.push(d); save(); render();
+    state.inspections.push(d); save(); render(); FB.toast('Inspection entry saved.');
   };
   var inspExport=document.getElementById('inspExport');
   if(inspExport) inspExport.onclick=function(){
@@ -1152,18 +1180,23 @@ function bindPublic(){
   b.onclick=async function(){
     var errors=P.publishGuard(state.profile);
     if(errors.length){
+      FB.toast('Complete the profile first — publishing is blocked.', 'error', 4600);
       document.getElementById('pubMsg').innerHTML='<div class="ph-alert a-bad"><strong>Complete the profile first:</strong><br>'+errors.map(esc).join('<br>')+'</div>'; return;
     }
     state.snapshot=P.publicSnapshot(state.profile,state.medicines,state.batches);
     if(isLive()){
       try{
         await DATA.publish(SHOP_ID, state.profile, state.snapshot, USER&&USER.id);
-        await reloadLive(); render(); return;
-      }catch(err){ showErr('pubMsg',err); return; }
+        await reloadLive(); render();
+        FB.toast('Public stock list published.');
+        document.getElementById('pubMsg').innerHTML='<div class="ph-alert a-ok"><strong>Published.</strong> Your public stock list is up to date.</div>';
+        return;
+      }catch(err){ FB.toast('Publishing failed. ' + (err && err.message ? err.message : 'Please try again.'), 'error', 5200); showErr('pubMsg',err); return; }
     }
     state.profile.publicPublished=true;
     state.publishLog.push({at:state.snapshot.publishedAt,count:state.snapshot.rows.length});
-    save(); render();
+    save(); render(); FB.toast('Public stock list published.');
+    document.getElementById('pubMsg').innerHTML='<div class="ph-alert a-ok"><strong>Published.</strong> Your public stock list is up to date.</div>';
   };
 }
 
