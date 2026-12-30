@@ -62,6 +62,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
+<script src="lib/pharmacy-wire.js?v=pharm-void-20261231"></script>
 <script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
@@ -1254,6 +1255,43 @@ function showBillAuditTrail(billId){
   modal.onclick=function(e){if(e.target===modal)modal.style.display='none';};
 }
 
+// ── Pharmacy void/delete/reopen reversal (migration 117) ──
+// Core PIN RPCs restore core product stock only; pharmacy lines have
+// product_id NULL, so batch stock + sales register need their own
+// reversal right after the core RPC succeeds. Never silent: a failed
+// reversal warns loudly (bill itself already changed on the server).
+// Retry paths: void-reverse retries when the voided bill is deleted;
+// reopen-reverse retries via Void Bill → Reopen once stock is available.
+function _isPharmShop(){
+  if(window.PharmacyWire) return PharmacyWire.isPharmacyShop(_shop);
+  const t=String((_shop&&(_shop.shop_type||_shop.business_type||_shop.category))||'').toLowerCase();
+  return t.indexOf('pharmacy')===0||t==='hospital_pharmacy'||t==='medical_store';
+}
+function _billNumberOf(billId){
+  const b=_bills.find(x=>x.id===billId||String(x.id)===String(billId));
+  return (b&&b.invoice_no)||'';
+}
+async function _pharmReverse(rpcName, params){
+  if(!_isPharmShop()) return {skipped:true,rows:0,qty:0};
+  try{
+    const {data,error}=await _sb.rpc(rpcName,params);
+    if(error) return {ok:false,rows:0,qty:0,error:error.message||'rpc_error'};
+    if(!data||data.ok!==true) return {ok:false,rows:0,qty:0,error:(data&&data.error)||'unknown',
+      batch_number:data&&data.batch_number,have:data&&data.have,need:data&&data.need};
+    return {ok:true,
+      rows:data.rows_voided!=null?data.rows_voided:(data.rows_unvoided||0),
+      qty:data.qty_restored!=null?data.qty_restored:(data.qty_deducted||0)};
+  }catch(e){ return {ok:false,rows:0,qty:0,error:e.message||'network'}; }
+}
+function _pharmWarn(action,res){
+  let extra='';
+  if(res.error==='insufficient_batch_stock')
+    extra=' Batch '+(res.batch_number||'')+' has '+(res.have!=null?res.have:'?')+', needs '+(res.need!=null?res.need:'?')+'.';
+  toast('⚠️ Bill '+action+', but pharmacy stock/register reversal FAILED ('+res.error+').'+extra+
+    ' Do not re-sell the returned stock until this is fixed — see deploy note for migration 117.','e',9000);
+  console.error('[bills] pharmacy reversal failed',action,res);
+}
+
 // ── Reopen Bill — server-verified PIN + reset status ──
 async function reopenBill(billId){
   if(!confirm('🔓 Reopen this bill?\n\nServer will restore stock and reverse customer ledger (if credit). You can then edit and save again.')) return;
@@ -1269,6 +1307,11 @@ async function reopenBill(billId){
   );
   if(!r) return;
 
+  // Pharmacy: un-void register + re-deduct batches (no-op if never voided;
+  // edit-save does not call recordSale again, so this is the re-deduction).
+  const pharm = await _pharmReverse('sbp_pharmacy_reopen_reverse',
+    { p_shop_id:_shopId, p_bill_id:billId, p_bill_number:_billNumberOf(billId)||r.invoice_no||null });
+
   // Update local cache to match server
   const idx = _bills.findIndex(x => x.id === billId || String(x.id) === String(billId));
   if(idx >= 0){
@@ -1281,9 +1324,11 @@ async function reopenBill(billId){
 
   closeModal('bill-preview-modal');
   applyFilters();
-  toast(r.credit_reversed
+  toast((r.credit_reversed
     ? '🔓 Reopened — stock + ledger reversed'
-    : '🔓 Bill reopened — stock restored', 's', 2500);
+    : '🔓 Bill reopened — stock restored') +
+    (pharm.ok&&pharm.rows>0 ? ' · pharmacy register + batch stock re-deducted ('+pharm.qty+')' : ''), 's', 2500);
+  if(!pharm.skipped&&!pharm.ok) _pharmWarn('reopened',pharm);
 
   // Auto-redirect to billing.html in edit mode (matches old behavior)
   setTimeout(()=>{
@@ -1329,6 +1374,13 @@ async function voidBill(billId){
   );
   if(!r) return;
 
+  // Pharmacy: restore batch stock + mark sales register rows void.
+  const pharm = await _pharmReverse('sbp_pharmacy_void_reverse',
+    { p_shop_id:_shopId, p_bill_id:billId,
+      p_bill_number:_billNumberOf(billId)||r.invoice_no||null,
+      p_reason:'Bill voided', p_voided_by:r.verified_by||null,
+      p_bill_deleted:false });
+
   // Update local cache to match server
   const idx = _bills.findIndex(x => x.id === billId || String(x.id) === String(billId));
   if(idx >= 0){
@@ -1340,14 +1392,17 @@ async function voidBill(billId){
 
   closeModal('bill-preview-modal');
   applyFilters();
-  toast(r.credit_reversed
+  toast((r.credit_reversed
     ? '🚫 Bill voided — stock + ledger reversed'
-    : '🚫 Bill voided — stock restored', 'i', 2500);
+    : '🚫 Bill voided — stock restored') +
+    (pharm.ok&&pharm.rows>0 ? ' · pharmacy batch stock restored ('+pharm.qty+') + register voided' : ''), 'i', 2500);
+  if(!pharm.skipped&&!pharm.ok) _pharmWarn('voided',pharm);
 }
 
 // ── Delete Bill — server-verified PIN + permanent delete ──
 async function deleteBill(billId){
   if(!confirm('⚠️ PERMANENTLY DELETE this bill?\n\n⛔ This action CANNOT be undone.\nServer will restore stock and reverse customer ledger if applicable.\nThe bill will be removed from all records.')) return;
+  const billNumber = _billNumberOf(billId); // capture before the row is gone
 
   const r = await _doPinGatedRpc(
     'sbp_bill_delete',
@@ -1360,6 +1415,14 @@ async function deleteBill(billId){
   );
   if(!r) return;
 
+  // Pharmacy: bill row is gone, so reverse by invoice number. Also the
+  // retry path if void-reverse failed earlier (rows still live then).
+  const pharm = await _pharmReverse('sbp_pharmacy_void_reverse',
+    { p_shop_id:_shopId, p_bill_id:billId,
+      p_bill_number:billNumber||r.invoice_no||null,
+      p_reason:'Bill deleted', p_voided_by:r.verified_by||null,
+      p_bill_deleted:true });
+
   // Remove from local cache
   const idx = _bills.findIndex(x => x.id === billId || String(x.id) === String(billId));
   if(idx >= 0){
@@ -1369,7 +1432,23 @@ async function deleteBill(billId){
 
   closeModal('bill-preview-modal');
   applyFilters();
-  toast('🗑️ Bill deleted — recorded in audit log', 'i');
+  toast('🗑️ Bill deleted — recorded in audit log' +
+    (pharm.ok&&pharm.rows>0 ? ' · pharmacy batch stock restored ('+pharm.qty+') + register voided' : ''), 'i');
+  if(!pharm.skipped&&!pharm.ok) _pharmWarn('deleted',pharm);
+}
+
+// Pharmacy lines cannot void/delete line-by-line: register rows are per
+// FEFO batch allocation with brand-only names, so a single line cannot be
+// matched back safely (same brand, several strengths/batches). Blocking
+// keeps batch stock + register consistent; partial return = void the
+// whole bill, then create a new bill for the remaining items.
+function _pharmItemBlocked(item){
+  const blocked = window.PharmacyWire
+    ? PharmacyWire.isPharmacyBillItem(item,_shop)
+    : (_isPharmShop() && !item.product_id && !item.productId &&
+       String(item.kind||'product').toLowerCase()==='product');
+  if(blocked) toast('💊 Pharmacy items cannot be voided line-by-line — batch stock and the sales register must reverse together. Use Void Bill, then create a new bill for the remaining items.','e',7000);
+  return blocked;
 }
 
 // ── Void Item — server-verified PIN + soft void ──
@@ -1381,6 +1460,7 @@ async function voidItem(billId, itemIdx){
   const items = b.bill_items || b.items || [];
   const item  = items[itemIdx];
   if(!item){ toast('Item not found','e'); return; }
+  if(_pharmItemBlocked(item)) return;
   if(!item.id){
     toast('❌ Item missing server ID — sync this bill first','e');
     return;
@@ -1423,6 +1503,7 @@ async function deleteItem(billId, itemIdx){
   const items = b.bill_items || b.items || [];
   const item  = items[itemIdx];
   if(!item){ toast('Item not found','e'); return; }
+  if(_pharmItemBlocked(item)) return;
   if(!item.id){
     toast('❌ Item missing server ID — sync this bill first','e');
     return;

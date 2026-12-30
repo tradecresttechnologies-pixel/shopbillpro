@@ -20,6 +20,7 @@ const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}}); }catch(e){ window._sb=null; }
 </script>
 <script src="lib/pharmacy-data.js?v=2" charset="utf-8"></script>
+<script src="lib/pharmacy-wire.js?v=2" charset="utf-8"></script>
 <script src="lib/bill-calc.js"></script>
 </head><body>
 <div id="app">
@@ -44,7 +45,17 @@ try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:
 var P = window.SBPPharmacy, esc = P.esc, num = P.num;
 var D = window.SBPPharmacyData;
 var MODE='demo', SHOP_ID=null, SHOP=null, USER=null, DATA=null;
-var LS_KEY = 'sbp_pharmacy_demo_v1';
+var W = window.PharmacyWire || null;
+/* Demo state is outlet-scoped when a shop id is known, so switching
+   outlets on a shared device never shows another outlet's demo data.
+   Pure demo visitors (no shop id) keep the legacy global key. */
+var LS_KEY = W ? W.demoKey(localStorage.getItem('sbp_shop_id'))
+               : 'sbp_pharmacy_demo_v1';
+/* Multi-user role gate (UI only — RLS is shop-level, see pharmacy-wire).
+   Missing sbp_role = owner-class session, app-wide convention. */
+function myRole(){ try{ return (localStorage.getItem('sbp_role')||'owner').toLowerCase(); }catch(e){ return 'owner'; } }
+function roleCan(action){ return W ? W.roleCan(myRole(), action) : true; }
+var blockedMsg='';
 var ICONS = {
  dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
  profile:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
@@ -451,6 +462,9 @@ function aiPlanGate(){
   return P.aiStockPlanGate(SHOP||{});
 }
 function aiStockCardHtml(){
+  /* AI Stock Update (scan + apply) is owner/manager/pharmacist only.
+     Cashier/viewer never see the card; aiApply() re-checks below. */
+  if(!roleCan('ai_stock_apply')) return '';
   var gate=aiPlanGate();
   var expAlerts=P.stockAlerts(state.medicines,state.batches);
   var html='<div class="ph-card ai-stock" style="margin-top:16px"><div class="k">AI Stock Update — Click Photo or Scan</div>'
@@ -656,6 +670,10 @@ async function aiScan(){
   }finally{ btn.disabled=false; btn.textContent='Scan with AI'; }
 }
 async function aiApply(){
+  if(!roleCan('ai_stock_apply')){
+    aiMsg('<div class="ph-alert a-bad"><strong>Access blocked:</strong> AI Stock Update apply is for owner, manager or pharmacist only.</div>');
+    return;
+  }
   aiCollectRows();
   var mode=(document.querySelector('[name=ai_mode]')||{}).value||aiScanMode||'purchase_bill';
   aiScanMode=mode;
@@ -1223,8 +1241,21 @@ function toggleTheme(){
   document.getElementById('theme-btn').textContent=next==='light'?'🌙':'☀️';
 }
 function render(){
+  /* Section guard: direct hash to a section this role cannot use
+     (e.g. cashier -> #purchase/#profile/#public/#registers, pharmacist
+     -> #profile/#public) is blocked with a message and redirected to
+     an allowed section. Runs on first render and every hashchange. */
+  if(W && !W.sectionAllowed(myRole(), section)){
+    blockedMsg='Access blocked: your role ('+myRole()+') cannot open the "'
+      +section+'" section. Ask the owner or manager if you need it.';
+    section=W.fallbackSection(myRole());
+    try{ history.replaceState(null,'','#'+section); }catch(e){}
+  }
   renderNav();
-  document.getElementById('main').innerHTML=VIEWS[section]();
+  document.getElementById('main').innerHTML=
+    (blockedMsg?'<div class="ph-alert a-warn" role="alert"><strong>'
+      +esc(blockedMsg)+'</strong></div>':'')+VIEWS[section]();
+  blockedMsg='';
   if(BINDS[section]) BINDS[section]();
   labelTables();
   var sc=document.getElementById('main-scroll'); if(sc) sc.scrollTop=0;
@@ -1259,6 +1290,16 @@ if(MODE==='live'){
   await reloadLive();
   document.getElementById('modeBadge').textContent='Live mode — data saved in database'+(SHOP&&SHOP.name?' · '+SHOP.name:'');
 } else {
+  /* One-time migration: pre-scoping demo state lived in the global key.
+     The first outlet to open demo adopts it into its scoped key and the
+     global key is removed, so it cannot bleed into other outlets. */
+  try {
+    if(LS_KEY!=='sbp_pharmacy_demo_v1' && !localStorage.getItem(LS_KEY)
+       && localStorage.getItem('sbp_pharmacy_demo_v1')){
+      localStorage.setItem(LS_KEY, localStorage.getItem('sbp_pharmacy_demo_v1'));
+      localStorage.removeItem('sbp_pharmacy_demo_v1');
+    }
+  } catch(e){}
   try { state = JSON.parse(localStorage.getItem(LS_KEY)) || seed(); } catch(e){ state = seed(); }
   state.prescriptions=state.prescriptions||[]; state.inspections=state.inspections||[]; state.aiImports=state.aiImports||[];
   save();
