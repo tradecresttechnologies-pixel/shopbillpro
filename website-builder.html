@@ -1440,6 +1440,7 @@ body{
 <script src="lib/website-builder-fields.js"></script>
 <script src="lib/sector-taxonomy.js"></script>
 <script src="lib/pharmacy-core.js"></script>
+<script src="lib/public-i18n.js"></script>
 <script src="lib/pharmacy-builder.js"></script>
 <script src="lib/builder-generate.js"></script>
 <script src="lib/builder-preview.js"></script>
@@ -2429,7 +2430,10 @@ function collectPharmacyProfile(){
     licence20F: v('ph-lic20f'), licence20FValid: v('ph-lic20f-valid'),
     pharmacistName: v('ph-pharmacist-name'), pharmacistReg: v('ph-pharmacist-reg'),
     pharmacistQual: v('ph-pharmacist-qual'), pharmacistPhoto: v('ph-pharmacist-photo'),
-    pharmacistConsent: c('ph-pharmacist-consent')
+    pharmacistConsent: c('ph-pharmacist-consent'),
+    services: (typeof _services !== 'undefined' ? _services : [])
+      .filter(x => x && x.active !== false && (x.name || x.title))
+      .map(x => ({ name: x.name || x.title, description: x.description || '' }))
   });
 }
 function collectPharmacySnapshot(profile){
