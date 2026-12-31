@@ -169,38 +169,142 @@ function pharmacyPromptBlock(body: any): string {
     " Pharmacy schema JSON-LD with exact licence identifiers, pharmacist, hours, address. " +
     "BILINGUAL mandatory: complete Hindi (Devanagari) + English for every UI string (hero, services, licence/pharmacist labels, stock, search placeholder, chips, open/closed in Asia/Kolkata, enquiry, FAQ, footer disclaimer, title/meta). EN | हिंदी header toggle, localStorage sbp_public_lang, ?lang=hi shareable, default English, Hindi-browser suggestion only (no forced redirect), html lang switches, hreflang en/hi/x-default. Owner-entered names/address/licence/pharmacist/medicine names stay exact in both languages, never translated.";
 }
-function pharmacyHtmlErrors(html: string, body: any): string[] {
+/* ── Guardrail repair (mirrors lib/pharmacy-builder.js) ─────────────
+ * An AI draft that drops mandatory licence/pharmacist/stock/disclaimer
+ * details or adds a banned claim is REPAIRED, not rejected wholesale:
+ * banned sentences are stripped, a deterministic compliance block built
+ * only from owner-entered data is injected, then re-checked. One model
+ * repair-retry with specific feedback runs if stripping was not enough.
+ * Template fallback on the client is only for a draft still failing
+ * after repair. Compliance is never weakened: the final HTML must pass
+ * the same checks, and injected values are exact owner data. */
+const BANNED_CLAIMS = [
+  { code: "banned_government_approval", re: /fsda[\s-]*approved|government[\s-]*approved|approved by (the )?(fsda|government|drug)/i },
+  { code: "banned_online_sale", re: /order medicines online|buy medicines online|order online|buy online|online medicine store|add to cart|checkout/i },
+  { code: "banned_prescription_free", re: /no prescription (needed|required)|without (a )?prescription/i },
+];
+function guardrailCleaned(text: string): string {
+  return String(text || "")
+    .replace(/can i order medicines online[^<]*/gi, "")
+    .replace(/[^<>]*\b(not|never|cannot|can not|can't|do not|does not|is not|isn't)\b[^<>]*\b(online medicine store|order medicines online|buy medicines online|order online|buy online|sell medicines online|government[\s-]*approved|fsda[\s-]*approved)\b[^<>]*/gi, "")
+    .replace(/[^<>]*\b(enquiry|enquiries) only\b[^<>]*/gi, "")
+    .replace(/\bOTC\b[\s\S]{0,160}?without (a )?prescription/gi, "OTC")
+    .replace(/over[-\s]the[-\s]counter[\s\S]{0,160}?without (a )?prescription/gi, "OTC")
+    .replace(/[^<>]*\b(cannot|can not|can't|not|never|only against|only with)\b[^<>]*without (a )?prescription[^<>]*/gi, "")
+    .replace(/[^<>]*do not need a prescription[^<>]*/gi, "");
+}
+function guardrailIssues(html: string, body: any): { code: string; label: string }[] {
   const sub = pharmacySubtypeOf(body);
   if (!sub) return [];
-  const errors: string[] = [];
-  const cleaned = html
-    .replace(/not an online medicine store/gi, "")
-    .replace(/can i order medicines online[^<]*/gi, "")
-    .replace(/\bOTC\b[\s\S]{0,160}?without (a )?prescription/gi, "OTC")
-    .replace(/[^<>]*do not need a prescription[^<>]*/gi, "");
-  if (/fsda[\s-]*approved|government[\s-]*approved|approved by (the )?(fsda|government|drug)/i.test(cleaned)) {
-    errors.push("forbidden government/FSDA approval claim");
-  }
-  if (/order medicines online|buy medicines online|order online|online medicine store|add to cart|checkout/i.test(cleaned)) {
-    errors.push("forbidden online medicine sale claim");
-  }
-  if (/no prescription (needed|required)|without (a )?prescription/i.test(cleaned)) {
-    errors.push("forbidden prescription-free claim");
+  const text = String(html || ""), issues: { code: string; label: string }[] = [];
+  const cleaned = guardrailCleaned(text);
+  for (const f of BANNED_CLAIMS) {
+    if (f.re.test(cleaned)) issues.push({ code: f.code, label: "forbidden " + f.code });
   }
   const p = body.pharmacy || {};
   for (const lic of (p.licences || [])) {
-    if (lic.number && !html.includes(String(lic.number))) {
-      errors.push("missing Drug Licence Form " + lic.form + " number");
+    if (lic.number && !text.includes(String(lic.number))) {
+      issues.push({ code: "missing_licence_" + String(lic.form).toLowerCase(), label: "missing Drug Licence Form " + lic.form + " number" });
     }
   }
   const ph = (p.pharmacists || [])[0] || {};
-  if (ph.registrationNumber && !html.includes(String(ph.registrationNumber))) {
-    errors.push("missing pharmacist registration number");
+  if (ph.registrationNumber && !text.includes(String(ph.registrationNumber))) issues.push({ code: "missing_pharmacist_registration", label: "missing pharmacist registration number" });
+  if (ph.name && !text.includes(String(ph.name))) issues.push({ code: "missing_pharmacist_name", label: "missing pharmacist name" });
+  if (ph.photoUrl && ph.consent === true && !text.includes(String(ph.photoUrl))) issues.push({ code: "missing_pharmacist_photo", label: "missing pharmacist photograph" });
+  if (p.licenceHolder && !text.includes(String(p.licenceHolder))) issues.push({ code: "missing_licence_holder", label: "missing licence holder" });
+  if (p.premisesAddress && !text.includes(String(p.premisesAddress))) issues.push({ code: "missing_premises_address", label: "missing licensed premises address" });
+  if (!/not an online medicine store/i.test(text) || !/only against a valid (doctor )?prescription/i.test(text)) {
+    issues.push({ code: "missing_disclaimer", label: "missing footer disclaimer" });
   }
-  if (sub !== "pharmacy_hospital" && /\bPTR\b|\bPTC\b/.test(html)) {
-    errors.push("retail site must not show PTR/PTC");
+  const rows = body.pharmacy_snapshot?.rows || [];
+  if (rows.length) {
+    if (!rows.some((r: any) => r.brand && text.includes(String(r.brand)))) {
+      issues.push({ code: "missing_stock_list", label: "missing weekly stock list" });
+    }
+  } else if (!/stock list will be updated weekly|weekly medicine stock/i.test(text)) {
+    issues.push({ code: "missing_stock_list", label: "missing weekly stock list" });
   }
-  return errors;
+  if (sub !== "pharmacy_hospital" && /\bPTR\b|\bPTC\b/.test(text)) {
+    issues.push({ code: "retail_ptr_ptc", label: "retail site must not show PTR/PTC" });
+  }
+  return issues;
+}
+function escHtml(v: any): string {
+  return String(v ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as Record<string, string>)[c]);
+}
+function stripBannedClaims(html: string, body: any): { html: string; removed: string[] } {
+  const sub = pharmacySubtypeOf(body);
+  let out = String(html || ""); const removed: string[] = [];
+  out = out.replace(/<(button|a)\b[^>]*>(?:(?!<\/\1>)[\s\S])*?(add to cart|checkout|order medicines online|buy medicines online|order online|buy online)(?:(?!<\/\1>)[\s\S])*?<\/\1>/gi,
+    () => { removed.push("banned_online_sale"); return ""; });
+  for (const f of BANNED_CLAIMS) {
+    out = out.replace(/[^<>]+/g, (node) => {
+      if (!f.re.test(guardrailCleaned(node))) return node;
+      return node.split(/(?<=[.!?।])\s+/).filter((sent) => {
+        if (f.re.test(guardrailCleaned(sent))) { removed.push(f.code); return false; }
+        return true;
+      }).join(" ");
+    });
+  }
+  if (sub !== "pharmacy_hospital" && /\bPTR\b|\bPTC\b/.test(out)) {
+    out = out.replace(/<(th|td|li|span|p|small|div)\b[^>]*>(?:(?!<\/?\1\b)[\s\S])*?\b(PTR|PTC)\b(?:(?!<\/?\1\b)[\s\S])*?<\/\1>/gi,
+      () => { removed.push("retail_ptr_ptc"); return ""; });
+    out = out.replace(/[^<>]+/g, (node) => {
+      if (!/\bPTR\b|\bPTC\b/.test(node)) return node;
+      return node.split(/(?<=[.!?।])\s+/).filter((sent) => {
+        if (/\bPTR\b|\bPTC\b/.test(sent)) { removed.push("retail_ptr_ptc"); return false; }
+        return true;
+      }).join(" ");
+    });
+  }
+  return { html: out, removed };
+}
+function complianceBlockHtml(body: any): string {
+  const sub = pharmacySubtypeOf(body), hospital = sub === "pharmacy_hospital";
+  const p = body.pharmacy || {}, ph = (p.pharmacists || [])[0] || {};
+  const snap = body.pharmacy_snapshot || {}, rows = snap.rows || [];
+  const inr = (n: any) => "₹" + (parseFloat(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const lic = (p.licences || []).filter((l: any) => l.number).map((l: any) =>
+    "<li>Drug Licence Form " + escHtml(l.form) + ": <b>" + escHtml(l.number) + "</b>" +
+    (l.validUntil ? " (valid until " + escHtml(l.validUntil) + ")" : "") + "</li>").join("");
+  const stock = rows.length
+    ? "<ul>" + rows.map((r: any) =>
+        "<li><b>" + escHtml(String(r.brand || "") + (r.strength ? " " + r.strength : "")) + "</b>" +
+        (r.pack ? " · " + escHtml(r.pack) : "") + " · MRP " + inr(r.mrp) +
+        " · " + escHtml(r.schedule || "OTC") + " · " + (r.inStock ? "In Stock" : "Out of Stock") +
+        (hospital && (r.ptr || r.ptc) ? " · PTR " + inr(r.ptr) + " · PTC " + inr(r.ptc) : "") + "</li>").join("") + "</ul>" +
+      (snap.publishedAt ? "<p>Stock updated " + escHtml(String(snap.publishedAt).slice(0, 10)) + "</p>" : "")
+    : "<p>Stock list will be updated weekly. Please call the store to confirm medicine availability.</p>";
+  return '<section id="sbp-compliance" style="max-width:960px;margin:24px auto;padding:20px;font-family:system-ui,sans-serif;line-height:1.55">' +
+    "<h2>Licence and Pharmacist / लाइसेंस और फार्मासिस्ट</h2>" +
+    (p.storeName ? "<p><b>" + escHtml(p.storeName) + "</b></p>" : "") +
+    (p.licenceHolder ? "<p>Licence holder: " + escHtml(p.licenceHolder) + "</p>" : "") +
+    (p.premisesAddress ? "<p>Licensed premises: " + escHtml(p.premisesAddress) + "</p>" : "") +
+    (lic ? "<ul>" + lic + "</ul>" : "") +
+    (ph.name ? "<p>Registered Pharmacist: <b>" + escHtml(ph.name) + "</b>" +
+      (ph.qualification ? ", " + escHtml(ph.qualification) : "") +
+      (ph.registrationNumber ? " · Registration No: " + escHtml(ph.registrationNumber) : "") + "</p>" : "") +
+    (ph.photoUrl && ph.consent === true ? '<p><img src="' + escHtml(ph.photoUrl) + '" alt="' + escHtml(ph.name || "Registered Pharmacist") + '" style="max-width:160px;border-radius:12px"></p>' : "") +
+    (p.phone ? "<p>Phone: " + escHtml(p.phone) + (p.openingHours ? " · Hours: " + escHtml(p.openingHours) : "") + "</p>" : "") +
+    "<h3>Weekly medicine stock list / साप्ताहिक दवा स्टॉक सूची</h3>" + stock +
+    "<p>This page displays licence, pharmacist and stock information for transparency. It is not an online medicine store. " +
+    "Prescription medicines are supplied only against a valid prescription, by or under the supervision of a registered pharmacist.</p>" +
+    "<p>यह पेज पारदर्शिता के लिए लाइसेंस, फार्मासिस्ट और स्टॉक की जानकारी दिखाता है। यह ऑनलाइन दवा दुकान नहीं है। " +
+    "प्रिस्क्रिप्शन दवाएं केवल वैध पर्चे पर, पंजीकृत फार्मासिस्ट की देखरेख में दी जाती हैं।</p></section>";
+}
+function repairGeneratedHtml(html: string, body: any) {
+  const before = guardrailIssues(html, body);
+  const stripped = stripBannedClaims(html, body);
+  let out = stripped.html; const repaired = [...stripped.removed];
+  const mid = guardrailIssues(out, body);
+  if (mid.some((i) => i.code.startsWith("missing_")) && !out.includes('id="sbp-compliance"')) {
+    const block = complianceBlockHtml(body);
+    out = /<\/body>/i.test(out) ? out.replace(/<\/body>/i, block + "</body>") : out + block;
+    for (const i of mid) if (i.code.startsWith("missing_")) repaired.push("injected:" + i.code);
+  }
+  const after = guardrailIssues(out, body);
+  return { html: out, issuesBefore: before, issuesAfter: after, repaired, ok: after.length === 0 };
 }
 
 async function callClaude(prompt: string, apiKey: string): Promise<{ html: string; in_tokens: number; out_tokens: number }> {
@@ -549,10 +653,53 @@ Deno.serve(async (req) => {
     }
     if (!result) throw lastErr ?? new Error("ai_provider_unavailable");
 
-    // 4b. Pharmacy guardrail: never record non-compliant generated HTML.
-    const htmlErrors = pharmacyHtmlErrors(result.html, body);
-    if (htmlErrors.length) {
-      throw new Error("pharmacy_guardrail_failed: " + htmlErrors.join("; "));
+    // 4b. Pharmacy guardrail REPAIR: never record non-compliant HTML,
+    // but do not reject a fixable draft either. Strip banned claims,
+    // inject exact owner licence/pharmacist/stock/disclaimer block,
+    // re-check; one model repair-retry with specific feedback if still
+    // failing. Only a draft failing after repair falls back (client
+    // template). Which guardrail fired is logged for support.
+    let guardrailRepaired: string[] = [];
+    if (pharmacySubtypeOf(body)) {
+      let rep = repairGeneratedHtml(result.html, body);
+      console.warn("[guardrail] stage=initial codes=" +
+        (rep.issuesBefore.map((i) => i.code).join(",") || "none") +
+        " repaired=" + (rep.repaired.join(",") || "none") +
+        " remaining=" + (rep.issuesAfter.map((i) => i.code).join(",") || "none"));
+      if (!rep.ok) {
+        try {
+          const feedback = rep.issuesAfter.map((i) => i.label).join("; ");
+          const repairPrompt = filledPrompt +
+            "\n\nREPAIR RETRY: your previous draft failed these compliance checks: " + feedback +
+            ". Regenerate the complete page fixing exactly these: include the exact licence numbers, " +
+            "pharmacist name/registration/photo, licence holder, premises address, weekly stock list and " +
+            "footer disclaimer from the entered data above; remove any online-sale, prescription-free or " +
+            "government-approval claim; retail sites must not show PTR/PTC.";
+          const key = await getApiKey(providerUsed);
+          if (key) {
+            const retry = providerUsed === "groq"
+              ? await callGroq(repairPrompt, key)
+              : await callClaude(repairPrompt, key);
+            const rep2 = repairGeneratedHtml(retry.html, body);
+            console.warn("[guardrail] stage=repair-retry codes=" +
+              (rep2.issuesBefore.map((i) => i.code).join(",") || "none") +
+              " repaired=" + (rep2.repaired.join(",") || "none") +
+              " remaining=" + (rep2.issuesAfter.map((i) => i.code).join(",") || "none"));
+            if (rep2.ok || rep2.issuesAfter.length < rep.issuesAfter.length) {
+              result = { ...retry, html: rep2.html };
+              rep = rep2;
+            }
+          }
+        } catch (e) {
+          console.warn("[guardrail] repair-retry failed:", e instanceof Error ? e.message : String(e));
+        }
+      }
+      if (!rep.ok) {
+        throw new Error("pharmacy_guardrail_failed: " +
+          rep.issuesAfter.map((i) => i.code + " (" + i.label + ")").join("; "));
+      }
+      result = { ...result, html: rep.html };
+      guardrailRepaired = rep.repaired;
     }
 
     // 5. Record successful generation
@@ -602,6 +749,7 @@ Deno.serve(async (req) => {
         slug:       recResp.data.slug,
         html_length: result.html.length,
         provider:    providerUsed,
+        guardrail_repaired: guardrailRepaired,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
