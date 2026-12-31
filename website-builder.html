@@ -661,6 +661,24 @@ body{
 .ph-theme .ph-theme-mock::before{content:"";position:absolute;left:8px;right:22px;top:9px;height:7px;border-radius:4px;background:rgba(255,255,255,.92)}
 .ph-theme .ph-theme-mock::after{content:"";position:absolute;left:8px;bottom:8px;width:30px;height:13px;border-radius:7px;background:rgba(255,255,255,.9)}
 .ph-theme small{display:block;color:var(--muted);font-weight:600;font-size:11.5px;margin-top:2px}
+.tpl-filters{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.tpl-filter{cursor:pointer;border:1px solid var(--bord);border-radius:999px;padding:7px 14px;font-weight:700;font-size:12.5px;background:var(--surf2)}
+.tpl-filter.on{background:#0a7c72;color:#fff;border-color:#0a7c72}
+.tpl-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.tpl-card{cursor:pointer;border:2px solid var(--bord);border-radius:18px;overflow:hidden;background:var(--surf2);transition:transform .15s,box-shadow .15s}
+.tpl-card:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(10,40,61,.16)}
+.tpl-card.on{border-color:#0a7c72;box-shadow:0 10px 26px rgba(10,124,114,.28)}
+.tpl-mock{height:118px;position:relative;overflow:hidden}
+.tpl-mock::before{content:"";position:absolute;left:14px;right:52px;top:16px;height:12px;border-radius:6px;background:rgba(255,255,255,.94)}
+.tpl-mock::after{content:"";position:absolute;left:14px;top:40px;width:46%;height:8px;border-radius:4px;background:rgba(255,255,255,.72);box-shadow:0 16px 0 rgba(255,255,255,.5),0 32px 0 -2px rgba(255,255,255,.85)}
+.tpl-mock .tpl-mock-cards{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.tpl-mock .tpl-mock-cards i{width:34px;height:26px;border-radius:7px;background:rgba(255,255,255,.92);display:block}
+.tpl-card .tpl-body{padding:12px 14px}
+.tpl-card b{font-size:14.5px}
+.tpl-card .tpl-best{display:block;color:#0a7c72;font-weight:800;font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin:3px 0}
+.tpl-card small{display:block;color:var(--muted);font-weight:600;font-size:12px;line-height:1.45}
+.tpl-card .tpl-on{display:none;margin-top:8px;font-weight:800;font-size:12px;color:#0a7c72}
+.tpl-card.on .tpl-on{display:block}
 .ph-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:10px 12px;border:1px solid var(--bord);border-radius:12px;background:var(--surf2)}
 .ph-check input{margin-top:3px;width:17px;height:17px;accent-color:#0a7c72}
 </style>
@@ -735,6 +753,21 @@ body{
               <div class="chip" data-style="playful">Playful</div>
               <div class="chip" data-style="minimalist">Minimal</div>
             </div>
+          </div>
+
+          <div class="form-row">
+            <label class="lbl">Website Template Library</label>
+            <div class="helper">High-class layouts — not just colours. Tap a template to see it live in the preview, then Save. Push Live publishes your chosen template. AI generation follows the same layout direction.</div>
+            <div class="tpl-filters" id="tpl-filters">
+              <div class="tpl-filter on" data-filter="all" role="button" tabindex="0">All</div>
+              <div class="tpl-filter" data-filter="pharmacy" role="button" tabindex="0">Pharmacy</div>
+              <div class="tpl-filter" data-filter="retail" role="button" tabindex="0">Retail</div>
+              <div class="tpl-filter" data-filter="restaurant" role="button" tabindex="0">Restaurant</div>
+              <div class="tpl-filter" data-filter="dark" role="button" tabindex="0">Dark</div>
+              <div class="tpl-filter" data-filter="minimal" role="button" tabindex="0">Minimal</div>
+              <div class="tpl-filter" data-filter="luxury" role="button" tabindex="0">Luxury</div>
+            </div>
+            <div class="tpl-gallery" id="tpl-gallery"></div>
           </div>
 
           <div class="form-row">
@@ -1447,6 +1480,7 @@ body{
 <script src="lib/sector-taxonomy.js"></script>
 <script src="lib/pharmacy-core.js"></script>
 <script src="lib/public-i18n.js"></script>
+<script src="lib/template-library.js"></script>
 <script src="lib/pharmacy-builder.js"></script>
 <script src="lib/builder-generate.js"></script>
 <script src="lib/builder-preview.js"></script>
@@ -1481,6 +1515,9 @@ let _previewMode = 'desktop';
 let _lastGeneratedHtml = '';   // just-generated HTML for instant srcdoc preview
 let _previewWatchTimer = null;
 let _pharmacyTheme = 'teal';
+let _websiteTemplate = 'modern-tech-glass';
+let _templateDirty = false;
+let _templateFilter = 'all';
 let _pharmacySnapshot = null;
 
 // 18-color palette (matches website-builder.js legacy)
@@ -1636,6 +1673,70 @@ function selectColor(name){
     '<span style="color:var(--muted); margin-left:auto; font-size:11.5px">'+obj.vibes+'</span>';
 
   updateCompletion();
+}
+
+// ── Website Template Library gallery ─────────────────────────────
+function renderTemplateGallery(){
+  const lib = window.SBPTemplateLibrary, box = $('tpl-gallery');
+  if (!lib || !box) return;
+  const list = lib.filterTemplates(_templateFilter);
+  box.innerHTML = list.map(t =>
+    '<div class="tpl-card' + (t.id === _websiteTemplate ? ' on' : '') + '" data-template="' + t.id + '" role="button" tabindex="0" aria-pressed="' + (t.id === _websiteTemplate) + '">' +
+    '<div class="tpl-mock" style="background:' + t.mock + '"><span class="tpl-mock-cards"><i></i><i></i><i></i></span></div>' +
+    '<div class="tpl-body"><b>' + escHtml(t.label) + '</b>' +
+    '<span class="tpl-best">Best for: ' + escHtml(t.bestFor) + '</span>' +
+    '<small>' + escHtml(t.desc) + '</small>' +
+    '<span class="tpl-on">✓ Selected — Save to keep this template</span></div></div>'
+  ).join('') || '<div class="helper">No templates in this filter.</div>';
+  box.querySelectorAll('.tpl-card').forEach(el => {
+    const pick = () => selectWebsiteTemplate(el.dataset.template, true);
+    el.addEventListener('click', pick);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+  });
+}
+function genericTemplatePreview(){
+  const gen = window.SBPBuilderGenerate; if (!gen) return;
+  const html = gen.buildTemplateHtml({
+    template: _websiteTemplate,
+    shopName: $('shop-name').value.trim() || 'Our Shop',
+    headline: $('headline').value.trim(), description: $('description').value.trim(),
+    about: $('about').value.trim(),
+    colorPrimaryHex: _design.color_primary_hex, colorAccentHex: _design.color_accent_hex,
+    phone: $('c-phone').value.trim(), whatsapp: $('c-whatsapp').value.trim(),
+    email: $('c-email').value.trim(), address: $('c-address').value.trim(),
+    hours: $('c-hours').value.trim(), mapsUrl: builderFieldValue('google-business-url'),
+    services: _services.filter(x => x && x.active !== false && (x.name || x.title)).map(x => x.name || x.title),
+    products: _services.filter(x => x && (x.name || x.title))
+      .map(x => ({ name: x.name || x.title, photoUrl: x.photo_url || x.photoUrl || '', price: x.price, category: x.category || '' })),
+    gallery: _gallery
+  });
+  const iframe = $('preview-iframe'), empty = $('preview-empty'), foot = $('preview-foot');
+  _lastGeneratedHtml = html;
+  if (window.SBPBuilderPreview) window.SBPBuilderPreview.applyPreview(iframe, { mode:'srcdoc', html: html });
+  else iframe.srcdoc = html;
+  iframe.style.display = 'block'; hidePreviewBlocked();
+  if (empty) empty.style.display = 'none';
+  if (foot) foot.style.display = 'flex';
+  $('preview-slug-display').textContent = 'Template preview';
+}
+function selectWebsiteTemplate(id, preview){
+  const lib = window.SBPTemplateLibrary;
+  _websiteTemplate = lib ? lib.canonicalTemplate(id) : id;
+  _templateDirty = true;
+  renderTemplateGallery();
+  if (!preview) return;
+  if (isPharmacyBuilder()) pharmacyPreview(); else genericTemplatePreview();
+}
+function setupTemplateGallery(){
+  document.querySelectorAll('#tpl-filters .tpl-filter').forEach(el => {
+    el.addEventListener('click', () => {
+      _templateFilter = el.dataset.filter;
+      document.querySelectorAll('#tpl-filters .tpl-filter').forEach(x =>
+        x.classList.toggle('on', x === el));
+      renderTemplateGallery();
+    });
+  });
+  renderTemplateGallery();
 }
 
 // ── Design style chips ────────────────────────────────────────────
@@ -2428,7 +2529,7 @@ function collectPharmacyProfile(){
     whatsapp: v('ph-whatsapp') || v('c-whatsapp'), openingHours: v('ph-hours') || v('c-hours'),
     mapsUrl: v('ph-maps') || v('google-business-url'),
     homeDelivery: c('ph-home-delivery'), stocksScheduleX: c('ph-schedule-x'),
-    theme: _pharmacyTheme, stockSource: v('ph-stock-source') || 'snapshot',
+    theme: _pharmacyTheme, template: _websiteTemplate, stockSource: v('ph-stock-source') || 'snapshot',
     licence20: v('ph-lic20'), licence20Valid: v('ph-lic20-valid'),
     licence21: v('ph-lic21'), licence21Valid: v('ph-lic21-valid'),
     licence20B: v('ph-lic20b'), licence20BValid: v('ph-lic20b-valid'),
@@ -2477,6 +2578,7 @@ function fillPharmacyForm(profile, snapshot){
   set('ph-pharmacist-qual', ph.qualification); set('ph-pharmacist-photo', ph.photoUrl);
   chk('ph-pharmacist-consent', ph.consent);
   _pharmacyTheme = (api.canonicalTheme ? api.canonicalTheme(p.theme) : (p.theme || 'teal-medical'));
+  if (p.template) { _websiteTemplate = p.template; renderTemplateGallery(); }
   document.querySelectorAll('#ph-theme-row .ph-theme').forEach(el =>
     el.classList.toggle('on', el.dataset.theme === _pharmacyTheme));
   if (p.stockSource) set('ph-stock-source', p.stockSource);
@@ -2680,6 +2782,7 @@ async function handleSaveAll(){
       facebook_url:        builderFieldValue('facebook-url'),
       youtube_url:         builderFieldValue('youtube-url'),
       offers_text:         builderFieldValue('current-offer'),
+      website_template:    _websiteTemplate,
       pharmacy:            isPharmacyBuilder() ? collectPharmacyProfile() : undefined,
       pharmacy_snapshot:   isPharmacyBuilder() ? collectPharmacySnapshot(collectPharmacyProfile()) : undefined
     };
@@ -2703,6 +2806,7 @@ async function handleSaveAll(){
       sector:            builderFieldValue('business-sector'),
       business_subtype:  builderFieldValue('business-subtype'),
       subtype:           builderFieldValue('business-subtype'),
+      website_template:  _websiteTemplate,
       pharmacy:          isPharmacyBuilder() ? collectPharmacyProfile() : undefined
     };
     const { data: ddata, error: derr } = await _sb.rpc('sbp_save_website_builder_draft', {
@@ -2711,6 +2815,7 @@ async function handleSaveAll(){
     if (derr) throw derr;
     if (ddata && !ddata.ok) throw new Error(ddata.error || 'draft save failed');
 
+    _templateDirty = false;
     toast('All saved ✓');
     return true;
   } catch(e){
@@ -2748,6 +2853,7 @@ async function generateTemplateFallback(payload, explained){
       if (guard.length) return { ok:false, error: guard[0] };
     } else {
       html = gen.buildTemplateHtml({
+        template: _websiteTemplate,
         shopName: payload.shop_name, headline: payload.headline,
         description: payload.description, about: $('about').value.trim(),
         colorPrimaryHex: payload.color_primary_hex, colorAccentHex: payload.color_accent_hex,
@@ -2838,9 +2944,11 @@ async function handleGenerate(){
     color_accent:      _design.color_accent.toLowerCase(),
     color_accent_hex:  _design.color_accent_hex,
     business_subtype:  isPharmacyBuilder() ? pharmacySubtypeSlug() : builderFieldValue('business-subtype'),
+    template_id:       _websiteTemplate,
     vertical_spec:     isPharmacyBuilder()
       ? pharmacyApi().buildAiPromptSpec(collectPharmacyProfile(), collectPharmacySnapshot(collectPharmacyProfile()))
-      : (window.SBPVerticalSpec ? window.SBPVerticalSpec($('business-type').value) : ''),
+      : ((window.SBPVerticalSpec ? window.SBPVerticalSpec($('business-type').value) : '') +
+         (window.SBPTemplateLibrary ? '\n' + window.SBPTemplateLibrary.aiDirection(_websiteTemplate) : '')),
     pharmacy:          isPharmacyBuilder() ? collectPharmacyProfile() : undefined,
     pharmacy_snapshot: isPharmacyBuilder() ? collectPharmacySnapshot(collectPharmacyProfile()) : undefined
   };
@@ -2939,6 +3047,16 @@ async function handlePushLive(){
     let stockCount = null;
     if (isPharmacyBuilder()){
       stockCount = await publishPharmacyStockAndRegenerate();
+    } else if (_templateDirty) {
+      const fb = await generateTemplateFallback({
+        design_style: _design.design_style, color_primary: _design.color_primary.toLowerCase(),
+        color_primary_hex: _design.color_primary_hex, color_accent: _design.color_accent.toLowerCase(),
+        color_accent_hex: _design.color_accent_hex, headline: $('headline').value.trim(),
+        description: $('description').value.trim(), business_type: $('business-type').value,
+        shop_name: $('shop-name').value.trim()
+      }, { code: 'template_choice_publish' });
+      if (!fb.ok) throw new Error('Template publish failed: ' + fb.error);
+      _templateDirty = false;
     }
     const { data, error } = await _sb.rpc('sbp_set_ai_website_published', { p_published: true });
     if (error){ toast('Failed: '+error.message,'e'); return; }
@@ -3195,6 +3313,7 @@ async function loadWebsiteState(){
         const draftSector = d.sector ||
           (draftSubtype && taxonomyApi() ? taxonomyApi().sectorForSubtype(draftSubtype) : '');
         if (draftSector) applySectorSelection(draftSector, draftSubtype);
+        if (d.website_template){ _websiteTemplate = d.website_template; renderTemplateGallery(); }
         if (d.design_style){
           document.querySelectorAll('#design-chips .chip').forEach(c =>
             c.classList.toggle('on', c.dataset.style === d.design_style)
@@ -3259,6 +3378,7 @@ async function loadContentJson(){
     if (Array.isArray(c.amenities) && c.amenities.length > 0){
       setSelectedAmenities(c.amenities);
     }
+    if (c.website_template) { _websiteTemplate = c.website_template; renderTemplateGallery(); }
     if (c.pharmacy) {
       fillPharmacyForm(c.pharmacy, c.pharmacy_snapshot || null);
       prefillMainFieldsFromPharmacy(c.pharmacy);
@@ -3293,7 +3413,7 @@ async function init(){
     _shop = { name:'Sharma Medical Store', shop_type:'pharmacy_retail', plan:'business' };
     $('builder-content').style.display = 'block';
     $('plan-banner').innerHTML = '<div class="plan-banner-info"><div class="plan-banner-t">Pharmacy website builder demo</div></div>';
-    renderColors(); setupDesignChips(); galSetupDropZone(); bindPharmacyEvents();
+    renderColors(); setupDesignChips(); setupTemplateGallery(); galSetupDropZone(); bindPharmacyEvents();
     $('shop-name').value = 'Sharma Medical Store';
     $('business-type').value = 'healthcare';
     $('headline').value = 'Licensed pharmacy with weekly medicine stock';
@@ -3323,6 +3443,7 @@ async function init(){
   // Render color picker
   renderColors();
   setupDesignChips();
+  setupTemplateGallery();
   galSetupDropZone();
 
   // Auth

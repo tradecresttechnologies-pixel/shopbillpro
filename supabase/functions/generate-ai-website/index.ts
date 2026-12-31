@@ -151,6 +151,23 @@ function pharmacyErrors(body: any): string[] {
   }
   return errors;
 }
+/* Owner-chosen template layout direction (mirrors lib/template-library.js).
+   Design direction only; compliance/bilingual/exact-data rules still apply. */
+const TEMPLATE_DIRECTIONS: Record<string, string> = {
+  "modern-tech-glass": "Modern Tech Glass: gradient-mesh hero, glass badges, rounded cards; order services, gallery, trust, stock, visit, FAQ.",
+  "classic-trust": "Classic Trust: light trust banner, serif headings, flat bordered cards; licence/pharmacist trust first, then services, stock, gallery, visit, FAQ.",
+  "minimal-clean": "Minimal Clean: plain white compact hero, light sans, airy spacing, flat shadowless cards; order services, stock, trust, FAQ, visit, gallery.",
+  "bold-hero": "Bold Hero: full-height poster hero, uppercase extra-bold headline, large-radius cards; gallery first, then services, stock, trust, visit, FAQ.",
+  "compact-catalog": "Compact Catalog: slim hero strip, dense small card grid, stock/catalog first, then services, trust, visit, FAQ, gallery.",
+  "premium-dark": "Premium Dark: dark glass with neon accent, light text on dark cards; gallery and stock up front, then services, trust, visit, FAQ.",
+  "friendly-neighbourhood": "Friendly Neighbourhood: warm rounded banner, extra-rounded cards; order services, gallery, visit, stock, trust, FAQ.",
+  "luxury-serif": "Luxury Serif: centred editorial serif hero, gold accents, sharp cards; trust first, then gallery, services, stock, visit, FAQ.",
+};
+function templateDirectionBlock(body: any): string {
+  const id = String(body?.template_id || body?.pharmacy?.template || "").toLowerCase();
+  const dir = TEMPLATE_DIRECTIONS[id];
+  return dir ? "\n\nOWNER-CHOSEN WEBSITE TEMPLATE — follow this layout closely: " + dir : "";
+}
 function pharmacyPromptBlock(body: any): string {
   const sub = pharmacySubtypeOf(body);
   if (!sub) return "";
@@ -623,7 +640,7 @@ Deno.serve(async (req) => {
       shop_slug:       shopSlugVal,
       phone:           shopPhoneNormalized,
       pharmacy_data:   body.pharmacy ? JSON.stringify(body.pharmacy) : "",
-    }) + pharmacyPromptBlock(body) +
+    }) + templateDirectionBlock(body) + pharmacyPromptBlock(body) +
       "\n\nBILINGUAL (mandatory, all shop types): generate complete Hindi (Devanagari, simple proper Hindi) + English versions of every UI string — headings, buttons, services labels, search/enquiry labels, open/closed status, footer, title and meta description. Prominent EN | हिंदी header toggle; save choice in localStorage sbp_public_lang; ?lang=hi shareable link; default English; Hindi browser only shows a हिंदी में देखें suggestion, never forced redirect; html lang switches en/hi; hreflang en/hi/x-default alternate links. Owner-entered shop name, address, prices, service/product names stay exactly as entered in both languages — never translate proper nouns or numbers.";
 
     // 3+4. Call provider; if its key is missing or the call fails, try
