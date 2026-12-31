@@ -240,6 +240,10 @@ body{background:var(--bg);color:var(--text)}
 .pos-cats::-webkit-scrollbar{display:none}
 .cat-chip{flex-shrink:0;padding:6px 13px;border-radius:20px;border:1.5px solid var(--bord);background:var(--surf);color:var(--t2);font-size:12px;font-weight:700;cursor:pointer;transition:var(--tr);white-space:nowrap;user-select:none}
 .cat-chip.on{background:rgba(245,166,35,.12);border-color:var(--acc);color:var(--acc)}
+.pos-scheds{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:0 14px 8px;flex-shrink:0}
+.pos-scheds::-webkit-scrollbar{display:none}
+.sched-chip{flex-shrink:0;padding:4px 11px;border-radius:20px;border:1.5px dashed var(--bord);background:transparent;color:var(--t2);font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;user-select:none}
+.sched-chip.on{background:rgba(245,166,35,.12);border-style:solid;border-color:var(--acc);color:var(--acc)}
 .pos-body{flex:1;display:flex;overflow:hidden;min-height:0}
 .pos-items{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
 .pos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;padding:10px 12px}
@@ -748,6 +752,7 @@ html,body{height:100%;overflow:hidden}
     <div class="pos-cats" id="pos-cats">
       <div class="cat-chip on" onclick="filterCat('all',this)">All</div>
     </div>
+    <div class="pos-scheds" id="pos-scheds" style="display:none"></div>
     <div class="pos-body">
       <div class="pos-items" id="pos-items-wrap">
         <div class="pos-grid" id="pos-grid"></div>
@@ -1005,6 +1010,7 @@ let _gstMode=true;
 let cart={};
 let _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
 let _posCat='all';
+let _posSched='all';
 let _pcoPayMethod='Cash';
 let _pcoDiscType='flat';
 let _pcoSend={wa:false,pdf:false,print:false};
@@ -3056,10 +3062,11 @@ function renderPOS(filter=''){
   const grid=document.getElementById('pos-grid');
   let items=_posItems;
   if(_posCat!=='all')items=items.filter(p=>p.category===_posCat);
+  if(_posSched!=='all')items=items.filter(p=>(p.schedule||(p._medicine&&p._medicine.schedule)||'OTC')===_posSched);
   if(filter)items=items.filter(p=>p.name?.toLowerCase().includes(filter.toLowerCase())||(p.code||'').toLowerCase().includes(filter.toLowerCase())||(p.searchText||'').includes(filter.toLowerCase())||(p.barcode||'').toLowerCase().includes(filter.toLowerCase()));
   buildCatChips();
   if(!items.length){
-    if(filter||_posCat!=='all'){
+    if(filter||_posCat!=='all'||_posSched!=='all'){
       grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">🔍</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">No matching items</div><div style="font-size:12px;color:var(--t2)">Try another name, generic, manufacturer or barcode.</div></div>`;
     }else if(_pharmShop()&&!window._pharmLoaded){
       grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">💊</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">Loading medicines…</div><div style="font-size:12px;color:var(--t2)">Medicines from your Drug Database will appear here automatically.</div></div>`;
@@ -3088,23 +3095,67 @@ function renderPOS(filter=''){
   buildCatChips();
 }
 
+/* Filter chips rebuilt from actual items every render: All + each
+   subcategory/category present with count (no empty chips, no stale
+   chips). "Other" (uncategorised medicines) sorts last. Pharmacy also
+   gets a secondary schedule row (OTC/H/H1/X present only); retail
+   items carry no schedule, so the row stays hidden there. */
 function buildCatChips(){
   const bar=document.getElementById('pos-cats');
-  const cats=[...new Set(_posItems.map(p=>p.category).filter(Boolean))];
-  const existing=Array.from(bar.querySelectorAll('.cat-chip')).map(c=>c.dataset.cat);
-  cats.forEach(cat=>{
-    if(!existing.includes(cat)){
-      const chip=document.createElement('div');
-      chip.className='cat-chip';chip.dataset.cat=cat;chip.textContent=cat;
-      chip.onclick=()=>filterCat(cat,chip);bar.appendChild(chip);
-    }
+  if(!bar)return;
+  const counts={};
+  _posItems.forEach(p=>{const c=p.category||'Other';counts[c]=(counts[c]||0)+1;});
+  const cats=Object.keys(counts).sort((a,b)=>
+    (a==='Other')-(b==='Other')||a.localeCompare(b));
+  if(_posCat!=='all'&&!counts[_posCat])_posCat='all';
+  bar.innerHTML='';
+  const mk=(cat,label)=>{
+    const chip=document.createElement('div');
+    chip.className='cat-chip'+(_posCat===cat?' on':'');
+    chip.dataset.cat=cat;chip.textContent=label;
+    chip.onclick=()=>filterCat(cat,chip);bar.appendChild(chip);
+  };
+  mk('all','All ('+_posItems.length+')');
+  cats.forEach(cat=>mk(cat,cat+' ('+counts[cat]+')'));
+  buildSchedChips();
+}
+function buildSchedChips(){
+  const bar=document.getElementById('pos-scheds');
+  if(!bar)return;
+  const counts={};
+  _posItems.forEach(p=>{
+    const s=p.schedule||(p._medicine&&p._medicine.schedule);
+    if(s)counts[s]=(counts[s]||0)+1;
   });
+  const order=['OTC','H','H1','X','C'];
+  const scheds=order.filter(s=>counts[s]);
+  /* Show only when it helps: pharmacy items with an Rx schedule or
+     more than one schedule present. Retail: no schedule -> hidden. */
+  if(!scheds.length||(scheds.length===1&&scheds[0]==='OTC')){
+    bar.style.display='none';bar.innerHTML='';_posSched='all';return;
+  }
+  if(_posSched!=='all'&&!counts[_posSched])_posSched='all';
+  bar.style.display='flex';bar.innerHTML='';
+  const mk=(s,label)=>{
+    const chip=document.createElement('div');
+    chip.className='sched-chip'+(_posSched===s?' on':'');
+    chip.dataset.sched=s;chip.textContent=label;
+    chip.onclick=()=>filterSched(s,chip);bar.appendChild(chip);
+  };
+  mk('all','All Schedules');
+  scheds.forEach(s=>mk(s,(s==='OTC'?'OTC':'Schedule '+s)+' ('+counts[s]+')'));
+}
+function filterSched(s,el){
+  _posSched=s;
+  document.querySelectorAll('.pos-scheds .sched-chip').forEach(c=>c.classList.remove('on'));
+  if(el)el.classList.add('on');
+  renderPOS(document.getElementById('pos-search-inp')?.value||'');
 }
 
 function filterCat(cat,el){
   _posCat=cat;
   document.querySelectorAll('.pos-cats .cat-chip').forEach(c=>c.classList.remove('on'));
-  el.classList.add('on');
+  if(el)el.classList.add('on');
   renderPOS(document.getElementById('pos-search-inp')?.value||'');
 }
 

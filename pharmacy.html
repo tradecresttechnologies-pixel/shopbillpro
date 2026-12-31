@@ -205,7 +205,8 @@ function field(label,name,value,opts){
   } else if(opts.type==='textarea'){
     input='<textarea name="'+name+'" rows="2">'+esc(value)+'</textarea>';
   } else {
-    input='<input name="'+name+'" type="'+(opts.type||'text')+'" value="'+esc(value)+'" '+(opts.step?'step="'+opts.step+'"':'')+' placeholder="'+esc(opts.placeholder||'')+'">';
+    input='<input name="'+name+'" type="'+(opts.type||'text')+'" value="'+esc(value)+'" '+(opts.step?'step="'+opts.step+'"':'')+' placeholder="'+esc(opts.placeholder||'')+'"'+(opts.list?' list="'+opts.list+'"':'')+'>'
+      +(opts.listOptions?'<datalist id="'+opts.list+'">'+opts.listOptions.map(function(o){return '<option value="'+esc(o)+'">';}).join('')+'</datalist>':'');
   }
   return '<div class="ph-field"><label>'+esc(label)+(opts.required?' <span class="req">*</span>':'')+'</label>'+input+'</div>';
 }
@@ -375,6 +376,7 @@ function viewMedicines(){
     + field('Strength','strength','',{placeholder:'650 mg'})+field('Manufacturer','manufacturer','')
     + field('Pack Size','pack','',{placeholder:'15 tablets'})
     + field('Schedule','schedule','OTC',{type:'select',options:P.SCHEDULES})
+    + field('Subcategory (POS filter)','subcategory','',{placeholder:'e.g. Fever & Pain',list:'subcatList',listOptions:P.SUBCATEGORIES})
     + field('MRP (Rs)','mrp','',{type:'number',step:'0.01',required:true})
     + field('PTR / Purchase Rate (Rs)','ptr','',{type:'number',step:'0.01'})
     + field('PTC / Sale Price (Rs)','ptc','',{type:'number',step:'0.01'})
@@ -387,22 +389,25 @@ function viewMedicines(){
     + '</div><div class="ph-actions"><button class="ph-btn" type="submit">Add Medicine</button></div></form></div>';
   html+=aiStockCardHtml();
   html+='<div class="ph-card" style="margin-top:16px"><div class="k">Import Stock CSV (Marg / Busy / Vyapar)</div>'
-    + '<p class="ph-sub">Columns are matched automatically: Item Name, Generic, Company, Batch, Expiry, Quantity, MRP, PTR, Schedule (OTC/H/H1/X). Review the preview before importing — medicines without a schedule are imported as OTC and flagged.</p>'
+    + '<p class="ph-sub">Columns are matched automatically: Item Name, Generic, Company, Batch, Expiry, Quantity, MRP, PTR, Schedule (OTC/H/H1/X), Subcategory (POS filter, e.g. Antibiotic). Review the preview before importing — medicines without a schedule are imported as OTC and flagged.</p>'
     + '<input type="file" id="csvFile" accept=".csv,text/csv"><div id="csvPreview"></div></div>';
-  html+='<div class="ph-card" style="margin-top:16px"><div class="k">Drug Database — Search Medicines</div><input id="drugSearch" type="search" placeholder="Search brand, generic, manufacturer, schedule..." style="width:100%;margin-top:10px;padding:11px 12px;border:1px solid var(--bord,#ddd);border-radius:10px;background:transparent;color:inherit">'
+  html+='<div class="ph-card" style="margin-top:16px"><div class="k">Drug Database — Search Medicines</div><input id="drugSearch" type="search" placeholder="Search brand, generic, manufacturer, schedule, subcategory..." style="width:100%;margin-top:10px;padding:11px 12px;border:1px solid var(--bord,#ddd);border-radius:10px;background:transparent;color:inherit">'
     + '<label style="display:inline-block;margin:10px 16px 0 0"><input type="checkbox" id="coldOnly" style="width:auto"> Cold-chain only</label>'
     + '<label style="display:inline-block;margin-top:10px"><input type="checkbox" id="dpcoOnly" style="width:auto"> DPCO price entered only</label></div>';
-  html+='<div class="ph-card" style="margin-top:16px;overflow-x:auto"><table class="ph" id="drugTable"><tr><th>Medicine</th><th>Schedule</th><th>MRP / DPCO Ceiling</th><th>Sellable Stock</th><th>Batches (FEFO)</th><th>Status</th></tr>'
+  html+='<div class="ph-card" style="margin-top:16px;overflow-x:auto"><table class="ph" id="drugTable"><tr><th>Medicine</th><th>Schedule</th><th>Subcategory</th><th>MRP / DPCO Ceiling</th><th>Sellable Stock</th><th>Batches (FEFO)</th><th>Status</th></tr>'
     + state.medicines.map(function(m){
         var bs=batchesOf(m.id).slice().sort(function(a,b){return new Date(a.expiry)-new Date(b.expiry);});
         var qty=P.sellableQty(bs);
-        return '<tr data-cold="'+(m.coldChain?'1':'0')+'" data-dpco="'+(num(m.dpcoPrice)>0?'1':'0')+'" data-search="'+esc((m.brand+' '+m.generic+' '+m.manufacturer+' '+m.schedule+(m.coldChain?' cold chain refrigerated':'')).toLowerCase())+'"><td><strong>'+esc(m.brand)+'</strong>'
+        return '<tr data-cold="'+(m.coldChain?'1':'0')+'" data-dpco="'+(num(m.dpcoPrice)>0?'1':'0')+'" data-search="'+esc((m.brand+' '+m.generic+' '+m.manufacturer+' '+m.schedule+' '+(m.subcategory||m.category||'')+(m.coldChain?' cold chain refrigerated':'')).toLowerCase())+'"><td><strong>'+esc(m.brand)+'</strong>'
           +(m.coldChain?' <span class="ph-tag t-info">Cold Chain — Refrigerated</span>':'')
           +'<br><span style="color:var(--muted)">'+esc(m.generic)+' '+esc(m.strength)+' · '+esc(m.manufacturer)+'</span></td>'
           +'<td>'+(roleCan('pharmacy_purchase')
             ? '<select data-med-schedule="'+esc(m.id)+'" data-med-brand="'+esc(m.brand)+'" title="Change schedule" style="width:auto;padding:6px 8px;border:1px solid var(--bord,#ddd);border-radius:8px;background:transparent;color:inherit">'
               +P.SCHEDULES.map(function(x){return '<option value="'+x+'"'+(m.schedule===x?' selected':'')+'>'+x+'</option>';}).join('')+'</select>'
             : scheduleTag(m.schedule))
+          +'</td><td>'+(roleCan('pharmacy_purchase')
+            ? '<input data-med-subcat="'+esc(m.id)+'" data-med-brand="'+esc(m.brand)+'" list="subcatList" value="'+esc(m.subcategory||m.category||'')+'" placeholder="Other" title="POS subcategory — pick a suggestion or type your own" style="width:150px;padding:6px 8px;border:1px solid var(--bord,#ddd);border-radius:8px;background:transparent;color:inherit">'
+            : '<span class="ph-tag t-info">'+esc(m.subcategory||m.category||'Other')+'</span>')
           +'</td><td>'+inr(m.mrp)+(num(m.dpcoPrice)>0?'<br><span style="color:var(--muted)">DPCO ceiling: '+inr(m.dpcoPrice)+'</span>':'')+'</td><td><strong>'+qty+'</strong></td>'
           +'<td>'+bs.map(function(b){return esc(b.batchNo)+' · exp '+esc(String(b.expiry).slice(0,7))+' · '+b.qty+(P.isExpired(b)?' <span class="ph-tag t-bad">Expired — Not for Sale</span>':'');}).join('<br>')+'</td>'
           +'<td>'+(qty<=num(m.reorderLevel||10)?'<span class="ph-tag t-warn">Low Stock</span>':'<span class="ph-tag t-ok">In Stock</span>')+'</td></tr>';
@@ -433,7 +438,8 @@ function bindMedicines(){
       try{
         var added=await DATA.addMedicineWithBatch(SHOP_ID,
           {brand:d.brand,generic:d.generic,strength:d.strength,manufacturer:d.manufacturer,pack:d.pack,
-           schedule:d.schedule,mrp:num(d.mrp),ptr:num(d.ptr),ptc:num(d.ptc),gstRate:num(d.gstRate),reorderLevel:10,
+           schedule:d.schedule,category:P.normalizeSubcategory(d.subcategory),
+           mrp:num(d.mrp),ptr:num(d.ptr),ptc:num(d.ptc),gstRate:num(d.gstRate),reorderLevel:10,
            coldChain:!!d.coldChain,storageRequirement:d.storageRequirement,
            dpcoPrice:num(d.dpcoPrice)>0?num(d.dpcoPrice):null},
           num(d.qty)>0?{batchNo:d.batchNo||'—',expiry:P.normalizeExpiry(d.expiry),qty:num(d.qty),cost:num(d.ptr)}:null);
@@ -451,7 +457,8 @@ function bindMedicines(){
     }
     var id='m'+Date.now();
     state.medicines.push({id:id,brand:d.brand,generic:d.generic,strength:d.strength,manufacturer:d.manufacturer,pack:d.pack,
-      schedule:d.schedule,mrp:num(d.mrp),ptr:num(d.ptr),ptc:num(d.ptc),gstRate:num(d.gstRate),reorderLevel:10,
+      schedule:d.schedule,category:P.normalizeSubcategory(d.subcategory),subcategory:P.normalizeSubcategory(d.subcategory),
+      mrp:num(d.mrp),ptr:num(d.ptr),ptc:num(d.ptc),gstRate:num(d.gstRate),reorderLevel:10,
       coldChain:!!d.coldChain,storageRequirement:d.storageRequirement,
       dpcoPrice:num(d.dpcoPrice)>0?num(d.dpcoPrice):null});
     if(num(d.qty)>0) state.batches.push({id:'b'+Date.now(),medicineId:id,batchNo:d.batchNo||'—',expiry:P.normalizeExpiry(d.expiry),qty:num(d.qty),cost:num(d.ptr)});
@@ -472,6 +479,19 @@ function bindMedicines(){
       }catch(err){ sel.value=cur; FB.toast('Schedule could not be updated. '+(err&&err.message?err.message:'Please try again.'), 'error', 5200); }
     };
   });
+  document.querySelectorAll('[data-med-subcat]').forEach(function(inp){
+    inp.onchange=async function(){
+      var medId=inp.dataset.medSubcat, brand=inp.dataset.medBrand;
+      var next=P.normalizeSubcategory(inp.value); inp.value=next;
+      var cur=((state.medicines.filter(function(m){return m.id===medId;})[0]||{}).subcategory)||'';
+      if(next===cur) return;
+      try{
+        if(isLive()){ await DATA.updateMedicineSubcategory(SHOP_ID, medId, next); await reloadLive(); }
+        else { state.medicines.forEach(function(m){ if(m.id===medId){ m.subcategory=next; m.category=next; } }); save(); }
+        render(); FB.toast('Subcategory updated — '+brand+' now under '+(next||'Other')+' in POS.');
+      }catch(err){ inp.value=cur; FB.toast('Subcategory could not be updated. '+(err&&err.message?err.message:'Please try again.'), 'error', 5200); }
+    };
+  });
   var file=document.getElementById('csvFile');
   if(file) file.onchange=function(){
     var f=file.files[0]; if(!f) return;
@@ -481,10 +501,11 @@ function bindMedicines(){
         (res.errors.length?'<div class="ph-alert a-warn">'+res.errors.map(esc).join('<br>')+'</div>':'')
         + ((res.warnings||[]).length?'<div class="ph-alert a-warn"><strong>Schedule check:</strong><br>'+res.warnings.map(esc).join('<br>')+'</div>':'')
         + '<p><strong>'+res.items.length+' medicines found.</strong> Check the schedule of every medicine before importing.</p>'
-        + '<div style="overflow-x:auto;max-height:320px;overflow-y:auto"><table class="ph"><tr><th>Medicine</th><th>Schedule</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>MRP</th></tr>'
+        + '<div style="overflow-x:auto;max-height:320px;overflow-y:auto"><table class="ph"><tr><th>Medicine</th><th>Schedule</th><th>Subcategory</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>MRP</th></tr>'
         + res.items.map(function(i){
             return '<tr><td><strong>'+esc(i.brand)+'</strong>'+(i.generic?'<br><span style="color:var(--muted)">'+esc(i.generic)+'</span>':'')+'</td>'
               +'<td>'+scheduleTag(i.schedule)+(i.scheduleWarning?' <span class="ph-tag t-warn" title="'+esc(i.scheduleWarning)+'">Check</span>':'')+'</td>'
+              +'<td>'+esc(i.subcategory||'Other')+'</td>'
               +'<td>'+esc(i.batchNo||'—')+'</td><td>'+esc(String(i.expiry||'').slice(0,7))+'</td><td>'+i.qty+'</td><td>'+inr(i.mrp)+'</td></tr>';
           }).join('')
         + '</table></div>'
@@ -500,7 +521,8 @@ function bindMedicines(){
         csvPending.forEach(function(i,idx){
           var id='m'+Date.now()+'_'+idx;
           state.medicines.push({id:id,brand:i.brand,generic:i.generic,strength:'',manufacturer:i.manufacturer,pack:i.pack,
-            schedule:i.schedule,mrp:i.mrp,ptr:i.ptr,ptc:i.ptc,gstRate:5,reorderLevel:10});
+            schedule:i.schedule,category:i.subcategory||'',subcategory:i.subcategory||'',
+            mrp:i.mrp,ptr:i.ptr,ptc:i.ptc,gstRate:5,reorderLevel:10});
           if(i.qty>0) state.batches.push({id:'b'+Date.now()+'_'+idx,medicineId:id,batchNo:i.batchNo||'—',expiry:i.expiry,qty:i.qty,cost:i.ptr});
         });
         save(); render();
@@ -620,6 +642,7 @@ function aiCollectRows(){
     r.mrp=get('mrp')===''?null:num(get('mrp'));
     r.ptr=get('ptr')===''?null:num(get('ptr'));
     r.schedule=get('schedule')||null;
+    r.subcategory=P.normalizeSubcategory(get('subcategory'))||null;
     var pick=tr.querySelector('[data-ai-field="batchPick"]');
     r.pickedBatchId=pick&&pick.value?pick.value:null;
     if(r.pickedBatchId){ r.batch=''; r.expiry=null; r.expiryInherited=false; }
@@ -656,6 +679,7 @@ function aiReviewHtml(){
       +'<td><input type="checkbox" data-ai-field="selected" '+(r.selected!==false?'checked':'')+' style="width:auto"></td>'
       +'<td><input data-ai-field="brand" value="'+esc(r.brand||'')+'" placeholder="Medicine name">'
       +'<input data-ai-field="strength" value="'+esc(r.strength||'')+'" placeholder="Strength">'
+      +'<input data-ai-field="subcategory" list="subcatList" value="'+esc(r.subcategory||'')+'" placeholder="Subcategory (POS filter)"> '
       +'<div class="ph-sub">'+esc([r.generic,r.manufacturer,r.pack].filter(Boolean).join(' · '))+'</div>'
       +'<span class="ph-tag '+confCls+'">AI '+conf+'</span></td>'
       +'<td>'
@@ -771,6 +795,7 @@ async function aiApply(){
         medId='m_ai_'+Date.now()+'_'+idx;
         state.medicines.push({id:medId,brand:op.brand,generic:op.generic||'',strength:op.strength||'',
           manufacturer:op.manufacturer||'',pack:op.pack||'',schedule:op.schedule||'OTC',
+          category:op.subcategory||'',subcategory:op.subcategory||'',
           mrp:num(op.mrp),ptr:num(op.ptr),ptc:num(op.mrp),gstRate:5,reorderLevel:10,barcode:op.barcode||''});
       }
       var batch=state.batches.filter(function(b){return b.medicineId===medId&&b.batchNo===op.batch;})[0];
