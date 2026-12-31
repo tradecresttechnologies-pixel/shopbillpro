@@ -749,6 +749,7 @@ html,body{height:100%;overflow:hidden}
       <input class="pos-srch-inp" id="pos-search-inp" placeholder="🔍 Search by name or code..." oninput="filterPOS(this.value)" style="flex:1">
       <button onclick="openScanner()" style="flex-shrink:0;width:42px;height:42px;border-radius:10px;background:var(--surf2);border:1.5px solid var(--bord);color:var(--text);font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="Scan Barcode">📷</button>
     </div>
+    <div id="pos-pending-sync" style="display:none;margin:8px 12px 0;padding:10px 12px;border-radius:12px;background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;font-size:13px;font-weight:700"></div>
     <div class="pos-cats" id="pos-cats">
       <div class="cat-chip on" onclick="filterCat('all',this)">All</div>
     </div>
@@ -1190,7 +1191,7 @@ function switchMode(mode){
     try{
       _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
       if(window._pharmLoaded&&window._pharmMedicines) _pharmMergeLoaded(); else _pharmLoadIntoPOS();
-      renderPOS();
+      renderPOS(); _renderPendingSyncBanner();
     }catch(e){ console.warn('POS render failed:',e); }
   }
 }
@@ -3429,6 +3430,118 @@ function printProvisionalPOS(){
   toast(String.fromCodePoint(0x2713)+' Opening print...','s');
 }
 
+/* ── Pending-sync bills (POS bill-save fix 2026-12-31) ──
+   A bill that is only in this browser (local_ id / pending flags) is
+   NOT on the server: register + batch stock were not updated. It must
+   stay visible with a Retry button, never look like a saved bill. */
+function _pendingSyncBills(){
+  try{ return SbpCache.pendingBills(SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'))); }
+  catch(e){ return []; }
+}
+function _renderPendingSyncBanner(){
+  const box=document.getElementById('pos-pending-sync'); if(!box) return;
+  const pend=_pendingSyncBills();
+  if(!pend.length){ box.style.display='none'; box.innerHTML=''; return; }
+  const nos=pend.map(b=>escHtml(b.invoice_no||'bill')).join(', ');
+  box.style.display='block';
+  box.innerHTML='⚠️ '+pend.length+' bill(s) pending sync ('+nos+') — not saved on server yet, pharmacy register/stock not updated. '+
+    '<button onclick="retryPendingSync(this)" style="margin-left:8px;padding:6px 14px;border-radius:8px;border:0;background:#f59e0b;color:#fff;font-weight:800;cursor:pointer">Retry Sync</button>'+
+    '<button onclick="discardPendingLocalBills()" style="margin-left:6px;padding:6px 12px;border-radius:8px;border:1.5px solid #f59e0b;background:transparent;color:#92400e;font-weight:800;cursor:pointer">Discard local copy</button>';
+}
+function discardPendingLocalBills(){
+  const pend=_pendingSyncBills().filter(b=>String(b.id).startsWith('local_'));
+  if(!pend.length){ toast('No local-only bill to discard. Server bills cannot be discarded here.','e',6000); return; }
+  if(!confirm('Discard '+pend.length+' local-only bill(s)? They were never saved on the server and stock was never deducted. You will need to make the bill again.')) return;
+  const cached=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'))
+    .filter(b=>!pend.some(x=>String(x.id)===String(b.id)));
+  SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
+  _renderPendingSyncBanner();
+  toast('Local bill copy discarded. Make the bill again from POS.','s',6000);
+}
+function _pharmSaleForRetry(bill){
+  if(bill._pharmSale&&bill._pharmSale.items&&bill._pharmSale.items.length) return bill._pharmSale;
+  // Reconstruct an old local bill (saved before this fix): bill_items
+  // kept productId 'pharm:<medicineId>', so FEFO can be rebuilt now.
+  const meds=window._pharmMedicines||[], batches=window._pharmBatches||[];
+  const saleItems=[];
+  (bill.bill_items||[]).forEach(it=>{
+    if(!_pharmIsItem(it.productId)) return;
+    const medId=PharmacyWire.medicineIdOf(it.productId);
+    const med=meds.find(m=>String(m.id)===String(medId)); if(!med) return;
+    const fefo=PharmacyWire.fefoAllocations(batches,med.id,it.q);
+    saleItems.push({medicineId:med.id,brand:med.brand,generic:med.generic,
+      strength:med.strength,schedule:med.schedule||'OTC',qty:it.q,
+      price:(med.ptc>0?med.ptc:med.mrp),mrp:med.mrp,gstRate:med.gstRate,
+      allocations:fefo.allocations,
+      prescription:{patientName:bill.customer_name||'Walk-in Customer',prescriberName:''}});
+  });
+  if(!saleItems.length) return null;
+  return PharmacyWire.saleFromCoreBill({invoiceNo:bill.invoice_no,
+    date:String(bill.invoice_date||'').slice(0,10),customerName:bill.customer_name,
+    customerWa:bill.customer_wa,paymentMode:bill.payment_mode,
+    paidAmount:bill.paid_amount,discount:bill.discount},saleItems);
+}
+async function retryPendingSync(btn){
+  if(!navigator.onLine){ toast('Still offline — connect internet, then Retry Sync.','e',6000); return; }
+  if(btn){ btn.disabled=true; btn.textContent='Syncing...'; }
+  try{
+    if(_pharmShop()&&!window._pharmMedicines) await _pharmLoadIntoPOS();
+    let cached=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
+    const pend=SbpCache.pendingBills(cached);
+    let done=0;
+    for(const bill of pend){
+      let serverId=String(bill.id).startsWith('local_')?null:bill.id;
+      if(!serverId){
+        // Idempotent: same invoice already on server? Reuse, never duplicate.
+        const chk=await _sb.from('bills').select('id').eq('shop_id',_shopId)
+          .eq('invoice_no',bill.invoice_no).maybeSingle();
+        if(!chk.error&&chk.data) serverId=chk.data.id;
+      }
+      if(!serverId){
+        const row={...bill}; delete row.id; delete row.bill_items;
+        delete row.created_at; delete row.pending_sync;
+        delete row.pending_pharmacy_sync; delete row._pharmSale;
+        delete row._pharmPharmacistId; delete row.audit_log;
+        const ins=await SbpCache.insertBill(_sb,row);
+        if(ins.error) throw new Error(SbpCache.friendlyBillError(ins.error));
+        serverId=ins.data.id;
+        const items=(bill.bill_items||[]).map(it=>({bill_id:serverId,item_name:it.nm||it.item_name,
+          qty:it.q||it.qty,rate:it.r||it.rate,gst_rate:it.rate&&it.nm?it.rate:(it.gst_rate||0),
+          discount:it.disc||it.discount||0,line_total:parseFloat(it.tot||it.line_total||0),
+          gst_amount:it.lineGST||it.gst_amount||0,kind:'product',
+          product_id:_pharmBillProductId(it.productId),unit:it.unit||'piece'}));
+        if(items.length){
+          const ir=await _sb.from('bill_items').insert(items);
+          if(ir.error){ await _sb.from('bills').delete().eq('id',serverId);
+            throw new Error('Bill items could not be saved: '+ir.error.message); }
+        }
+      }
+      // Pharmacy register + batch deduction, once only: if register rows
+      // for this bill number already exist, stock was already deducted.
+      const sale=_pharmShop()?_pharmSaleForRetry(bill):null;
+      if(sale&&sale.items.length){
+        const reg=await _sb.from('pharmacy_sales_register').select('id')
+          .eq('shop_id',_shopId).eq('bill_number',bill.invoice_no).limit(1);
+        if(reg.error||!(reg.data||[]).length){
+          const PD=window.PharmacyData||window.SBPPharmacyData;
+          await PD.create(_sb).recordSale(_shopId,sale,
+            {pharmacistId:bill._pharmPharmacistId||window._pharmPharmacistId||null,skipBridge:true});
+        }
+      }
+      cached=cached.map(b=>String(b.id)===String(bill.id)
+        ? {...b,id:serverId,pending_sync:false,pending_pharmacy_sync:false} : b);
+      SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
+      done++;
+    }
+    window._pharmMedicines=null; window._pharmLoadPromise=null;
+    await _pharmLoadIntoPOS(); renderPOS();
+    toast('✅ '+done+' pending bill(s) synced — register and stock updated.','s',7000);
+  }catch(e){
+    console.error('Pending sync retry failed:',e);
+    toast('Sync failed: '+(e.message||e),'e',9000);
+  }finally{ _renderPendingSyncBanner(); }
+}
+
 async function confirmPOSCheckout(){
   const keys=Object.keys(cart);if(!keys.length)return;
   const{sub,gstTotal,billDisc,grand}=pcoCalcTotal();
@@ -3524,11 +3637,27 @@ async function confirmPOSCheckout(){
         // Remove edit banner
         const eb=document.getElementById('edit-mode-banner');if(eb)eb.remove();
       }else{
-        // ── NEW BILL: INSERT ──
+        // ── NEW BILL: INSERT (server first — online failure stops here,
+        // cart stays, nothing is saved locally or deducted) ──
         const{data,error}=await SbpCache.insertBill(_sb,billData);
-        if(!error&&data){
+        if(error||!data){
+          console.error('POS bill insert failed:',error);
+          toast(SbpCache.friendlyBillError(error),'e',10000);
+          btn.disabled=false;
+          btn.textContent='✅ Confirm — '+_pcoPayMethod+' · ₹'+grand.toLocaleString('en-IN');
+          return;
+        }
+        {
           savedBill=data;
-          await _sb.from('bill_items').insert(items.map(it=>({bill_id:data.id,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:it.disc||0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:_pharmBillProductId(it.productId),unit:it.unit||'piece'})));
+          const _itemRes=await _sb.from('bill_items').insert(items.map(it=>({bill_id:data.id,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:it.disc||0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:_pharmBillProductId(it.productId),unit:it.unit||'piece'})));
+          if(_itemRes.error){
+            console.error('POS bill_items insert failed:',_itemRes.error);
+            await _sb.from('bills').delete().eq('id',data.id);
+            toast('Bill was NOT saved — bill items failed: '+_itemRes.error.message+'. Cart is safe, tap Confirm to try again.','e',10000);
+            btn.disabled=false;
+            btn.textContent='✅ Confirm — '+_pcoPayMethod+' · ₹'+grand.toLocaleString('en-IN');
+            return;
+          }
           // Deduct stock
           for(const it of items){
             const idx=_posItems.findIndex(p=>String(p.id)===String(it.productId));
@@ -3548,8 +3677,8 @@ async function confirmPOSCheckout(){
           await _sb.from('shops').update({invoice_counter:counter+1}).eq('id',_shopId);
           localStorage.setItem('sbp_shop',JSON.stringify(shop));
         }
-        // Cache new bill
-        if(!savedBill) savedBill={...billData,id:'local_'+Date.now(),bill_items:items,created_at:new Date().toISOString()};
+        // Cache new bill (server-saved above; no local fallback online)
+        if(!savedBill) throw new Error('Bill save did not complete. Cart is safe.');
         const cached=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
         cached.unshift({...savedBill,bill_items:items});
         SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
@@ -3557,7 +3686,12 @@ async function confirmPOSCheckout(){
         if(typeof _loyaltyHookAfterBillSave === 'function') _loyaltyHookAfterBillSave(savedBill);
       }
     }else{
-      if(!savedBill) savedBill={...billData,id:isEditMode?editBillId:'local_'+Date.now(),bill_items:items,created_at:new Date().toISOString()};
+      // True offline only: local bill is PENDING SYNC, never a saved bill.
+      if(!savedBill) savedBill={...billData,id:isEditMode?editBillId:'local_'+Date.now(),bill_items:items,created_at:new Date().toISOString(),
+        pending_sync:!isEditMode,
+        _pharmSale:(_pharmBuilt&&_pharmBuilt.saleItems.length&&!isEditMode)
+          ? PharmacyWire.saleFromCoreBill({invoiceNo:invNo,date:todayISO(),customerName:custName,customerWa:custWA,paymentMode:_pcoPayMethod,paidAmount:paid,discount:billDisc},_pharmBuilt.saleItems) : null,
+        _pharmPharmacistId:window._pharmPharmacistId||null};
       const cached=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
       if(isEditMode){
         const cidx=cached.findIndex(x=>String(x.id)===String(editBillId));
@@ -3593,12 +3727,20 @@ async function confirmPOSCheckout(){
           _pharmMergeLoaded();
           if(_pharmRes&&_pharmRes.warning) toast('Warning: '+_pharmRes.warning,'e',6000);
         }catch(e){
-          toast('Bill saved, pharmacy register failed: '+(e.message||e),'e',8000);
+          console.error('Pharmacy register failed after bill save:',e);
+          window._pharmSyncFailed=true;
+          const cached2=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
+          const idx2=cached2.findIndex(x=>String(x.id)===String(savedBill.id));
+          const salePayload=PharmacyWire.saleFromCoreBill({invoiceNo:invNo,date:todayISO(),customerName:custName,customerWa:custWA,paymentMode:_pcoPayMethod,paidAmount:paid,discount:billDisc},_pharmBuilt.saleItems);
+          if(idx2>=0){ cached2[idx2]={...cached2[idx2],pending_pharmacy_sync:true,_pharmSale:salePayload,_pharmPharmacistId:window._pharmPharmacistId||null}; }
+          else cached2.unshift({...savedBill,bill_items:items,pending_pharmacy_sync:true,_pharmSale:salePayload,_pharmPharmacistId:window._pharmPharmacistId||null});
+          SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached2);
+          toast('Bill '+invNo+' saved, but pharmacy register/stock failed: '+(e.message||e)+' — use Retry Sync on POS.','e',10000);
         }
       }else if(isEditMode){
         toast('Warning: edited bill — pharmacy register and batch stock were not adjusted.','e',8000);
       }else{
-        toast('Warning: bill saved locally — pharmacy register and batch stock were not updated.','e',8000);
+        toast('Offline: bill '+invNo+' is pending sync — pharmacy register and batch stock will update on Retry Sync.','e',9000);
       }
     }
 
@@ -3629,8 +3771,10 @@ async function confirmPOSCheckout(){
     }
 
     closeModal('pos-checkout-modal');
-    cart={};renderCart();renderPOS();
-    toast('✅ '+(_pcoPayMethod==='Credit'?'Added to ledger':'PAID — ')+invNo,'s');
+    cart={};renderCart();renderPOS();_renderPendingSyncBanner();
+    if(window._pharmSyncFailed){ window._pharmSyncFailed=false; }
+    else if(savedBill&&savedBill.pending_sync) toast('⚠️ Offline — '+invNo+' pending sync. Connect internet and tap Retry Sync on POS.','e',9000);
+    else toast('✅ '+(_pcoPayMethod==='Credit'?'Added to ledger':'PAID — ')+invNo,'s');
     btn.disabled=false;btn.textContent='✅ Confirm — Cash · ₹0';
 
   }catch(err){
