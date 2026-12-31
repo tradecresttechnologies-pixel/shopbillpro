@@ -10,6 +10,10 @@ const G = require('../lib/builder-generate.js');
 let n = 0;
 function ok(v, m) { assert.ok(v, m); n++; }
 function eq(a, b, m) { assert.strictEqual(a, b, m + ' (' + a + ' !== ' + b + ')'); n++; }
+/* Quality gate (2026-12-31): bare test drafts have no Hindi toggle /
+ * IST status, so r.ok is false by design; compliance repair is judged
+ * on non-quality issues. Full gate covered in ai-website-quality. */
+function guardrailClean(r) { return r.issuesAfter.filter(i => i.code.indexOf('quality_') !== 0).length === 0; }
 
 const profile = {
   subtype: 'pharmacy_retail', storeName: 'Sharma Medical Store',
@@ -33,7 +37,8 @@ const bare = '<!DOCTYPE html><html><body><h1>Sharma Medical Store</h1><p>Welcome
 let r = B.repairGeneratedHtml(bare, profile, snapshot);
 ok(r.issuesBefore.some(i => i.code === 'missing_licence_20'), 'missing licence detected');
 ok(r.issuesBefore.some(i => i.code === 'missing_pharmacist_registration'), 'missing reg detected');
-ok(r.ok, 'repaired draft passes: ' + JSON.stringify(r.issuesAfter));
+ok(guardrailClean(r), 'compliance repaired: ' + JSON.stringify(r.issuesAfter));
+ok(!r.ok && r.issuesAfter.some(i => i.code === 'quality_hindi_toggle_missing'), 'quality gate blocks toggle-less draft');
 ok(r.html.includes('UP-GKP-20-TEST-2026-001'), 'exact licence 20 injected');
 ok(r.html.includes('UP-GKP-21-TEST-2026-002'), 'exact licence 21 injected');
 ok(r.html.includes('Anita Sharma') && r.html.includes('UP-PC-TEST-54321'), 'pharmacist exact injected');
@@ -53,7 +58,7 @@ const banned = '<!DOCTYPE html><html><body><h1>Sharma Medical Store</h1>' +
   '<p>FSDA approved store. Schedule H1 medicines without a prescription.</p>' +
   '<button>Add to Cart</button></body></html>';
 r = B.repairGeneratedHtml(banned, profile, snapshot);
-ok(r.ok, 'banned draft repaired: ' + JSON.stringify(r.issuesAfter));
+ok(guardrailClean(r), 'banned draft compliance repaired: ' + JSON.stringify(r.issuesAfter));
 ok(!/order medicines online/i.test(r.html.replace(/not an online medicine store/gi, '')), 'online claim stripped');
 ok(!/fsda approved/i.test(r.html), 'FSDA claim stripped');
 ok(!/add to cart/i.test(r.html), 'cart button stripped');
@@ -78,20 +83,20 @@ const compliant = '<!DOCTYPE html><html><body><h1>Sharma Medical Store</h1>' +
 eq(B.guardrailIssues(compliant, profile, snapshot).length, 0,
    'compliant FAQ no false positive: ' + JSON.stringify(B.guardrailIssues(compliant, profile, snapshot)));
 r = B.repairGeneratedHtml(compliant, profile, snapshot);
-ok(r.ok && !r.html.includes('sbp-compliance'), 'compliant draft untouched, no duplicate block');
+ok(guardrailClean(r) && !r.html.includes('id="sbp-compliance"'), 'compliant draft untouched, no duplicate block');
 
 /* 4. Retail PTR/PTC stripped; hospital keeps them. */
 const ptr = compliant.replace('</body>', '<table><tr><th>Medicine</th><th>PTR</th><th>PTC</th></tr>' +
   '<tr><td>Paracetamol</td><td>20</td><td>25</td></tr></table></body>');
 r = B.repairGeneratedHtml(ptr, profile, snapshot);
-ok(r.ok, 'retail PTR repaired: ' + JSON.stringify(r.issuesAfter));
+ok(guardrailClean(r), 'retail PTR repaired: ' + JSON.stringify(r.issuesAfter));
 ok(!/\bPTR\b|\bPTC\b/.test(r.html), 'retail PTR/PTC gone');
 const hospital = Object.assign({}, profile, { subtype: 'pharmacy_hospital' });
 ok(!B.guardrailIssues(ptr, hospital, snapshot).some(i => i.code === 'retail_ptr_ptc'), 'hospital PTR allowed');
 
 /* 5. No snapshot: weekly placeholder injected, no invented medicines. */
 r = B.repairGeneratedHtml(bare, profile, null);
-ok(r.ok && r.html.includes('Stock list will be updated weekly'), 'stock placeholder injected');
+ok(guardrailClean(r) && r.html.includes('Stock list will be updated weekly'), 'stock placeholder injected');
 ok(!r.html.includes('Paracetamol'), 'no invented stock');
 
 /* 6. Owner message plain, support code kept. */

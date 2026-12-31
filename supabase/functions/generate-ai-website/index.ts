@@ -179,12 +179,12 @@ function pharmacyPromptBlock(body: any): string {
     "Premium modern-tech design in the owner-chosen theme (pharmacy.theme: teal-medical | midnight-tech | emerald-fresh | royal-indigo): gradient-mesh hero with subtle grid/glow, sticky glass header, glass trust badges, rounded premium cards, scroll-reveal motion, professional type scale, no heavy libraries, lazy-load images. Medicine stock as a responsive card grid with search/filter; owner-uploaded medicine photo when provided, otherwise a premium initials tile with subcategory label — never a fake/stock medicine photo, never a broken image. Gallery photos OPTIONAL: hero/about carousel only when provided, otherwise gradient art panel. Sections: sticky top bar (Open/Closed computed live in Asia/Kolkata, never hardcoded, Call/WhatsApp/Directions, Hindi/English toggle), " +
     "hero trust badges, licence strip, services, pharmacist card, licence details, weekly medicine stock search, store info/hours, FAQ, footer disclaimer.\n" +
     "EXACT ENTERED DATA (copy character for character, never invent): " + JSON.stringify(p) + "\n" +
-    "Never invent licence numbers, pharmacist details, prices, medicines or claims; missing data stays a flagged [MISSING: ...] placeholder. " +
+    "Never invent licence numbers, pharmacist details, prices, medicines or claims; missing data is OMITTED entirely, never print [MISSING: ...] or any placeholder; no Maps link means a Google Maps search link for store name + premises address. QUALITY (failing draft is rejected, premium template used instead): white hero text ONLY on a dark hero background, never white-on-white; use chosen theme colours exactly, no generic orange; CTA only Call/WhatsApp Enquiry/Directions, never Book Consultation/appointment; no gallery photos means omit Gallery section, never write No gallery images provided; pharmacist photo max 160px rounded; no duplicate licence/stock sections; Hindi toggle (data-lang buttons, localStorage sbp_public_lang) and live Asia/Kolkata Open/Closed header are mandatory. EXACT STOCK ONLY: show only medicines/MRPs in pharmacy_snapshot rows exactly as given, invent no medicine and change no price. " +
     "Never claim government/FSDA approval. This is an information page, NOT an online medicine store: no order/buy online, cart or checkout. " +
     "Schedule H, H1 and X medicines only against a valid doctor prescription, by or under the registered pharmacist; never suggest substitution. " +
     (hospital ? "Hospital pharmacy: show manufacturer, generic, PTR and PTC." : "Retail: never show PTR/PTC or purchase prices.") +
     " Pharmacy schema JSON-LD with exact licence identifiers, pharmacist, hours, address. " +
-    "BILINGUAL mandatory: complete Hindi (Devanagari) + English for every UI string (hero, services, licence/pharmacist labels, stock, search placeholder, chips, open/closed in Asia/Kolkata, enquiry, FAQ, footer disclaimer, title/meta). EN | हिंदी header toggle, localStorage sbp_public_lang, ?lang=hi shareable, default English, Hindi-browser suggestion only (no forced redirect), html lang switches, hreflang en/hi/x-default. Owner-entered names/address/licence/pharmacist/medicine names stay exact in both languages, never translated.";
+    "BILINGUAL mandatory: complete Hindi (Devanagari) + English for every UI string (hero, services, licence/pharmacist labels, stock, search placeholder, chips, open/closed in Asia/Kolkata, enquiry, FAQ, footer disclaimer, title/meta). EN | \u0939\u093f\u0928\u094d\u0926\u0940 header toggle, localStorage sbp_public_lang, ?lang=hi shareable, default English, Hindi-browser suggestion only (no forced redirect), html lang switches, hreflang en/hi/x-default. Owner-entered names/address/licence/pharmacist/medicine names stay exact in both languages, never translated.";
 }
 /* ── Guardrail repair (mirrors lib/pharmacy-builder.js) ─────────────
  * An AI draft that drops mandatory licence/pharmacist/stock/disclaimer
@@ -277,50 +277,210 @@ function stripBannedClaims(html: string, body: any): { html: string; removed: st
   }
   return { html: out, removed };
 }
-function complianceBlockHtml(body: any): string {
+/* AI website quality gate (mirrors lib/pharmacy-builder.js): broken
+   design / invented stock / mojibake / missing Hindi toggle or IST
+   status must never be recorded or published. Hindi/rupee/middle-dot
+   below are \uXXXX escapes so copy-paste deploy cannot mojibake. */
+const THEME_COLORS: Record<string, any> = {
+  "teal-medical": { navy: "#06283d", teal: "#0a7c72", accent: "#14d9b0", mint: "#e6f6f1", line: "#d7e8e4", ink: "#0a2233", hero: "linear-gradient(125deg,#041c2c 0%,#06283d 38%,#0a4d5c 72%,#0a7c72 115%)" },
+  "midnight-tech": { navy: "#070b1e", teal: "#2563eb", accent: "#22d3ee", mint: "#131c3f", line: "#24305e", ink: "#eef2ff", hero: "linear-gradient(125deg,#04061a 0%,#0a1030 42%,#14225c 74%,#0e7490 118%)" },
+  "emerald-fresh": { navy: "#04301e", teal: "#059669", accent: "#a3e635", mint: "#e7fbf2", line: "#d3ecdd", ink: "#0a2a1c", hero: "linear-gradient(125deg,#02240f 0%,#04301e 40%,#065f46 75%,#059669 115%)" },
+  "royal-indigo": { navy: "#1e1b4b", teal: "#4f46e5", accent: "#c084fc", mint: "#eef0ff", line: "#dedbf3", ink: "#1c1a3a", hero: "linear-gradient(125deg,#120f38 0%,#1e1b4b 40%,#3730a3 74%,#7c3aed 118%)" },
+};
+function themeOf(body: any) {
+  const raw = String(body?.pharmacy?.theme || "").toLowerCase();
+  const alias: Record<string, string> = { teal: "teal-medical", navy: "midnight-tech", blue: "midnight-tech", green: "emerald-fresh", indigo: "royal-indigo" };
+  return THEME_COLORS[raw] || THEME_COLORS[alias[raw]] || THEME_COLORS["teal-medical"];
+}
+const MOJIBAKE_RE = /\u00e0\u00a4|\u00e0\u00a5|\u00e2\u201a\u00b9|\u00c2\u00b7|\u00c3[\u0080-\u00bf]|\ufffd/;
+function visibleText(html: string): string {
+  return String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+}
+function stockMentions(html: string) {
+  const nodes = String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ").split(/<[^>]+>/)
+    .map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const out: { name: string; strength: string; mrp: number }[] = [];
+  nodes.forEach((node, i) => {
+    const m = node.match(/MRP[:\s]*(?:\u20b9|Rs\.?)?\s*([0-9]+(?:\.[0-9]+)?)/i);
+    if (!m) return;
+    for (let j = i; j >= Math.max(0, i - 3); j--) {
+      const nm = nodes[j].match(/^([A-Z][A-Za-z][A-Za-z ]*?)\s+(\d+(?:\.\d+)?\s*(?:mg|ml|g|mcg|K|IU))\b/);
+      if (nm) { out.push({ name: nm[1].trim(), strength: nm[2].replace(/\s+/g, ""), mrp: parseFloat(m[1]) }); break; }
+    }
+  });
+  return out;
+}
+function qualityIssues(html: string, body: any): { code: string; label: string }[] {
+  if (!pharmacySubtypeOf(body)) return [];
+  const text = String(html || ""), vis = visibleText(text), issues: { code: string; label: string }[] = [];
+  const theme = themeOf(body);
+  const add = (code: string, label: string) => issues.push({ code, label });
+  if (MOJIBAKE_RE.test(text)) add("quality_mojibake", "mojibake/broken encoding text");
+  if (/\[MISSING[^\]]*\]/i.test(vis)) add("quality_missing_placeholder", "visible [MISSING: ...] placeholder");
+  if (/book (a )?(consultation|appointment)|schedule (a )?(consultation|appointment)/i.test(vis)) add("quality_book_consultation", "Book Consultation/appointment CTA");
+  if (/no gallery (images|photos)( provided)?|no images provided/i.test(vis)) add("quality_gallery_empty", "empty Gallery section text");
+  const css = (text.match(/<style[^>]*>([\s\S]*?)<\/style>/gi) || []).join(" ");
+  let heroWhite = false, heroDark = false;
+  const ruleRe = /([^{}]*)\{([^}]*)\}/g; let rm: RegExpExecArray | null;
+  while ((rm = ruleRe.exec(css))) {
+    const sel = rm[1], ruleBody = rm[2];
+    const whiteText = /color\s*:\s*(#fff\b|#ffffff|white|rgba\(\s*255)/i.test(ruleBody);
+    const darkBg = /background[^;]*(linear-gradient|#0[0-9a-f]{5}|#1[0-9a-f]{5}|navy|teal)/i.test(ruleBody) &&
+      !/background[^;]*:\s*(#fff\b|#ffffff|white|#f[0-9a-f]{5})/i.test(ruleBody);
+    if (/hero/i.test(sel)) { if (whiteText) heroWhite = true; if (darkBg) heroDark = true; }
+    if (/(^|,|\s)h1\b/i.test(sel) && whiteText) heroWhite = true;
+  }
+  if (heroWhite && !heroDark && !text.includes("sbp-quality-theme")) add("quality_hero_contrast", "white hero text without dark hero background");
+  const rows = body.pharmacy_snapshot?.rows || [];
+  if (rows.length) {
+    for (const men of stockMentions(text)) {
+      const row = rows.find((r: any) => String(r.brand || "").toLowerCase() === men.name.toLowerCase() ||
+        String(r.brand || "").toLowerCase().indexOf(men.name.toLowerCase()) === 0);
+      if (!row) add("quality_invented_stock", "invented medicine not in stock: " + men.name);
+      else if (Math.abs((parseFloat(row.mrp) || 0) - men.mrp) > 0.01) add("quality_wrong_mrp", "wrong MRP for " + men.name);
+    }
+  }
+  const lower = text.toLowerCase();
+  if (!lower.includes(theme.navy) && !lower.includes(theme.teal) && !lower.includes(theme.accent)) add("quality_theme_not_applied", "chosen theme colours not used");
+  if (!/data-lang=["']hi["']|sbp_public_lang/.test(text)) add("quality_hindi_toggle_missing", "Hindi/English toggle missing");
+  if (!/Asia\/Kolkata/.test(text) || !/(Open Now|Closed)/.test(vis)) add("quality_open_status_missing", "live IST Open/Closed status missing");
+  const p = body.pharmacy || {};
+  if (text.includes('id="sbp-compliance"') && /Trust (&amp;|&) Credentials|Licence Holder/i.test(vis) &&
+      p.licences?.[0]?.number && text.split(String(p.licences[0].number)).length - 1 >= 2) {
+    add("quality_duplicate_sections", "duplicate licence/stock sections");
+  }
+  return issues;
+}
+function repairQuality(html: string, body: any): { html: string; repaired: string[] } {
+  const p = body.pharmacy || {}, theme = themeOf(body);
+  let out = String(html || ""); const repaired: string[] = [];
+  const issues = qualityIssues(out, body);
+  const has = (c: string) => issues.some((i) => i.code === c);
+  if (has("quality_duplicate_sections") || (has("quality_mojibake") && out.includes('id="sbp-compliance"'))) {
+    out = out.replace(/<section id="sbp-compliance"[\s\S]*?<\/section>/i, "");
+    repaired.push("quality:removed_raw_compliance_block");
+  }
+  if (MOJIBAKE_RE.test(out)) {
+    out = out.replace(/[^<>]+/g, (node) => MOJIBAKE_RE.test(node) ? "" : node);
+    repaired.push("quality:stripped_mojibake");
+  }
+  if (/\[MISSING[^\]]*\]/i.test(out)) {
+    const maps = p.mapsUrl || (p.premisesAddress
+      ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(((p.storeName || "") + " " + p.premisesAddress).trim()) : "");
+    out = out.replace(/<a\b[^>]*>\s*\[MISSING[^\]]*\]\s*<\/a>/gi, maps ? '<a href="' + escHtml(maps) + '" target="_blank" rel="noopener">Get Directions</a>' : "");
+    out = out.replace(/\[MISSING:\s*maps link\]/gi, maps ? "Get Directions" : "");
+    out = out.replace(/\s*\[MISSING[^\]]*\]\s*/gi, " ");
+    repaired.push("quality:missing_placeholder_removed");
+  }
+  if (/book (a )?(consultation|appointment)/i.test(out)) {
+    const wa = String(p.whatsapp || p.phone || "").replace(/\D/g, "").slice(-10);
+    out = out.replace(/book (a )?(consultation|appointment)/gi, "WhatsApp Enquiry");
+    if (wa) out = out.replace(/href="[^"]*(consult|appointment|book)[^"]*"/gi, 'href="https://wa.me/91' + wa + '" target="_blank" rel="noopener"');
+    repaired.push("quality:consultation_cta_replaced");
+  }
+  if (/no gallery (images|photos)/i.test(out)) {
+    out = out.replace(/<section\b[^>]*>(?:(?!<\/section>)[\s\S])*?no gallery (?:images|photos)(?:(?!<\/section>)[\s\S])*?<\/section>/gi, "");
+    out = out.replace(/[^<>]*no gallery (images|photos)( provided)?\.?[^<>]*/gi, "");
+    repaired.push("quality:empty_gallery_removed");
+  }
+  const rows = body.pharmacy_snapshot?.rows || [];
+  if (rows.length && has("quality_invented_stock")) {
+    out = out.replace(/<section\b[^>]*>(?:(?!<\/section>)[\s\S])*?(?:Weekly (?:Medicine )?Stock|MRP)(?:(?!<\/section>)[\s\S])*?<\/section>/gi,
+      (sec) => qualityIssues(sec, body).some((i) => i.code === "quality_invented_stock") ? "" : sec);
+    repaired.push("quality:invented_stock_section_removed");
+  }
+  if (rows.length && has("quality_wrong_mrp")) {
+    for (const men of stockMentions(out)) {
+      const row = rows.find((r: any) => String(r.brand || "").toLowerCase().indexOf(men.name.toLowerCase()) === 0);
+      if (row && Math.abs((parseFloat(row.mrp) || 0) - men.mrp) > 0.01) {
+        const re = new RegExp("(MRP[:\\s]*(?:\\u20b9|Rs\\.?)?\\s*)" + String(men.mrp).replace(".", "\\.") + "\\b", "i");
+        out = out.replace(re, "$1" + (parseFloat(row.mrp) || 0));
+        repaired.push("quality:mrp_corrected_" + men.name.toLowerCase());
+      }
+    }
+  }
+  if ((has("quality_theme_not_applied") || has("quality_hero_contrast")) && !out.includes("sbp-quality-theme")) {
+    const style = '<style id="sbp-quality-theme">' +
+      '.hero,[class*="hero"]{background:' + theme.hero + ' !important;color:#ffffff !important}' +
+      '.hero h1,.hero h2,.hero p,[class*="hero"] h1,[class*="hero"] p{color:#ffffff !important}' +
+      'header{border-bottom:3px solid ' + theme.teal + '}' +
+      '.btn,button[class*="cta"],a[class*="cta"]{background:' + theme.teal + ' !important;color:#ffffff !important}' +
+      '#sbp-compliance img{max-width:140px !important;width:140px;height:auto;border-radius:14px}</style>';
+    out = /<\/head>/i.test(out) ? out.replace(/<\/head>/i, style + "</head>") : style + out;
+    repaired.push("quality:theme_override_applied");
+  }
+  return { html: out, repaired };
+}
+function complianceBlockHtml(body: any, onlyCodes?: string[]): string {
   const sub = pharmacySubtypeOf(body), hospital = sub === "pharmacy_hospital";
   const p = body.pharmacy || {}, ph = (p.pharmacists || [])[0] || {};
+  const theme = themeOf(body);
   const snap = body.pharmacy_snapshot || {}, rows = snap.rows || [];
-  const inr = (n: any) => "₹" + (parseFloat(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const want = (code: string) => !onlyCodes || onlyCodes.indexOf(code) >= 0;
+  const inr = (n: any) => "\u20b9" + (parseFloat(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const lic = (p.licences || []).filter((l: any) => l.number).map((l: any) =>
     "<li>Drug Licence Form " + escHtml(l.form) + ": <b>" + escHtml(l.number) + "</b>" +
     (l.validUntil ? " (valid until " + escHtml(l.validUntil) + ")" : "") + "</li>").join("");
   const stock = rows.length
-    ? "<ul>" + rows.map((r: any) =>
-        "<li><b>" + escHtml(String(r.brand || "") + (r.strength ? " " + r.strength : "")) + "</b>" +
-        (r.pack ? " · " + escHtml(r.pack) : "") + " · MRP " + inr(r.mrp) +
-        " · " + escHtml(r.schedule || "OTC") + " · " + (r.inStock ? "In Stock" : "Out of Stock") +
-        (hospital && (r.ptr || r.ptc) ? " · PTR " + inr(r.ptr) + " · PTC " + inr(r.ptc) : "") + "</li>").join("") + "</ul>" +
-      (snap.publishedAt ? "<p>Stock updated " + escHtml(String(snap.publishedAt).slice(0, 10)) + "</p>" : "")
+    ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px">' + rows.map((r: any) =>
+        '<div style="background:#ffffff;border:1px solid ' + theme.line + ';border-radius:14px;padding:12px 14px"><b>' +
+        escHtml(String(r.brand || "") + (r.strength ? " " + r.strength : "")) + "</b>" +
+        (r.pack ? '<div style="opacity:.75;font-size:13px">' + escHtml(r.pack) + "</div>" : "") +
+        "<div>MRP " + inr(r.mrp) + " \u00b7 " + escHtml(r.schedule || "OTC") + " \u00b7 " + (r.inStock ? "In Stock" : "Out of Stock") +
+        (hospital && (r.ptr || r.ptc) ? " \u00b7 PTR " + inr(r.ptr) + " \u00b7 PTC " + inr(r.ptc) : "") + "</div></div>").join("") + "</div>" +
+      (snap.publishedAt ? '<p style="opacity:.75">Stock updated ' + escHtml(String(snap.publishedAt).slice(0, 10)) + "</p>" : "")
     : "<p>Stock list will be updated weekly. Please call the store to confirm medicine availability.</p>";
-  return '<section id="sbp-compliance" style="max-width:960px;margin:24px auto;padding:20px;font-family:system-ui,sans-serif;line-height:1.55">' +
-    "<h2>Licence and Pharmacist / लाइसेंस और फार्मासिस्ट</h2>" +
-    (p.storeName ? "<p><b>" + escHtml(p.storeName) + "</b></p>" : "") +
-    (p.licenceHolder ? "<p>Licence holder: " + escHtml(p.licenceHolder) + "</p>" : "") +
-    (p.premisesAddress ? "<p>Licensed premises: " + escHtml(p.premisesAddress) + "</p>" : "") +
-    (lic ? "<ul>" + lic + "</ul>" : "") +
-    (ph.name ? "<p>Registered Pharmacist: <b>" + escHtml(ph.name) + "</b>" +
-      (ph.qualification ? ", " + escHtml(ph.qualification) : "") +
-      (ph.registrationNumber ? " · Registration No: " + escHtml(ph.registrationNumber) : "") + "</p>" : "") +
-    (ph.photoUrl && ph.consent === true ? '<p><img src="' + escHtml(ph.photoUrl) + '" alt="' + escHtml(ph.name || "Registered Pharmacist") + '" style="max-width:160px;border-radius:12px"></p>' : "") +
-    (p.phone ? "<p>Phone: " + escHtml(p.phone) + (p.openingHours ? " · Hours: " + escHtml(p.openingHours) : "") + "</p>" : "") +
-    "<h3>Weekly medicine stock list / साप्ताहिक दवा स्टॉक सूची</h3>" + stock +
-    "<p>This page displays licence, pharmacist and stock information for transparency. It is not an online medicine store. " +
-    "Prescription medicines are supplied only against a valid prescription, by or under the supervision of a registered pharmacist.</p>" +
-    "<p>यह पेज पारदर्शिता के लिए लाइसेंस, फार्मासिस्ट और स्टॉक की जानकारी दिखाता है। यह ऑनलाइन दवा दुकान नहीं है। " +
-    "प्रिस्क्रिप्शन दवाएं केवल वैध पर्चे पर, पंजीकृत फार्मासिस्ट की देखरेख में दी जाती हैं।</p></section>";
+  const parts: string[] = [];
+  if (want("missing_licence_20") || want("missing_licence_21") || want("missing_licence_20b") ||
+      want("missing_licence_21b") || want("missing_licence_holder") || want("missing_premises_address")) {
+    parts.push('<h2 style="margin:0 0 10px">Licence and Pharmacist / \u0932\u093e\u0907\u0938\u0947\u0902\u0938 \u0914\u0930 \u092b\u093e\u0930\u094d\u092e\u093e\u0938\u093f\u0938\u094d\u091f</h2>' +
+      (p.storeName ? "<p><b>" + escHtml(p.storeName) + "</b></p>" : "") +
+      (p.licenceHolder ? "<p>Licence holder: " + escHtml(p.licenceHolder) + "</p>" : "") +
+      (p.premisesAddress ? "<p>Licensed premises: " + escHtml(p.premisesAddress) + "</p>" : "") +
+      (lic ? "<ul>" + lic + "</ul>" : ""));
+  }
+  if (want("missing_pharmacist_name") || want("missing_pharmacist_registration") || want("missing_pharmacist_photo")) {
+    parts.push('<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">' +
+      (ph.photoUrl && ph.consent === true ? '<img src="' + escHtml(ph.photoUrl) + '" alt="' + escHtml(ph.name || "Registered Pharmacist") + '" style="width:140px;max-width:140px;height:auto;border-radius:14px;object-fit:cover">' : "") +
+      "<div>" + (ph.name ? '<p style="margin:0">Registered Pharmacist: <b>' + escHtml(ph.name) + "</b>" +
+        (ph.qualification ? ", " + escHtml(ph.qualification) : "") +
+        (ph.registrationNumber ? " \u00b7 Registration No: " + escHtml(ph.registrationNumber) : "") + "</p>" : "") +
+      (p.phone ? '<p style="margin:6px 0 0">Phone: ' + escHtml(p.phone) + (p.openingHours ? " \u00b7 Hours: " + escHtml(p.openingHours) : "") + "</p>" : "") +
+      "</div></div>");
+  }
+  if (want("missing_stock_list")) {
+    parts.push("<h3>Weekly medicine stock list / \u0938\u093e\u092a\u094d\u0924\u093e\u0939\u093f\u0915 \u0926\u0935\u093e \u0938\u094d\u091f\u0949\u0915 \u0938\u0942\u091a\u0940</h3>" + stock);
+  }
+  if (want("missing_disclaimer")) {
+    parts.push("<p>This page displays licence, pharmacist and stock information for transparency. It is not an online medicine store. " +
+      "Prescription medicines are supplied only against a valid prescription, by or under the supervision of a registered pharmacist.</p>" +
+      "<p>\u092f\u0939 \u092a\u0947\u091c \u092a\u093e\u0930\u0926\u0930\u094d\u0936\u093f\u0924\u093e \u0915\u0947 \u0932\u093f\u090f \u0932\u093e\u0907\u0938\u0947\u0902\u0938, \u092b\u093e\u0930\u094d\u092e\u093e\u0938\u093f\u0938\u094d\u091f \u0914\u0930 \u0938\u094d\u091f\u0949\u0915 \u0915\u0940 \u091c\u093e\u0928\u0915\u093e\u0930\u0940 \u0926\u093f\u0916\u093e\u0924\u093e \u0939\u0948\u0964 \u092f\u0939 \u0911\u0928\u0932\u093e\u0907\u0928 \u0926\u0935\u093e \u0926\u0941\u0915\u093e\u0928 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964 " +
+      "\u092a\u094d\u0930\u093f\u0938\u094d\u0915\u094d\u0930\u093f\u092a\u094d\u0936\u0928 \u0926\u0935\u093e\u090f\u0902 \u0915\u0947\u0935\u0932 \u0935\u0948\u0927 \u092a\u0930\u094d\u091a\u0947 \u092a\u0930, \u092a\u0902\u091c\u0940\u0915\u0943\u0924 \u092b\u093e\u0930\u094d\u092e\u093e\u0938\u093f\u0938\u094d\u091f \u0915\u0940 \u0926\u0947\u0916\u0930\u0947\u0916 \u092e\u0947\u0902 \u0926\u0940 \u091c\u093e\u0924\u0940 \u0939\u0948\u0902\u0964</p>");
+  }
+  if (!parts.length) return "";
+  return '<section id="sbp-compliance" style="max-width:1080px;margin:28px auto;padding:26px;border-radius:22px;' +
+    "background:linear-gradient(160deg," + theme.mint + ",#ffffff);border:1px solid " + theme.line + ";" +
+    "box-shadow:0 18px 44px rgba(6,40,61,.12);font-family:system-ui,sans-serif;line-height:1.55;color:" + theme.ink + '">' +
+    parts.join("") + "</section>";
 }
 function repairGeneratedHtml(html: string, body: any) {
-  const before = guardrailIssues(html, body);
+  const before = guardrailIssues(html, body).concat(qualityIssues(html, body));
   const stripped = stripBannedClaims(html, body);
   let out = stripped.html; const repaired = [...stripped.removed];
+  const q = repairQuality(out, body);
+  out = q.html; repaired.push(...q.repaired);
   const mid = guardrailIssues(out, body);
-  if (mid.some((i) => i.code.startsWith("missing_")) && !out.includes('id="sbp-compliance"')) {
-    const block = complianceBlockHtml(body);
-    out = /<\/body>/i.test(out) ? out.replace(/<\/body>/i, block + "</body>") : out + block;
-    for (const i of mid) if (i.code.startsWith("missing_")) repaired.push("injected:" + i.code);
+  const missing = mid.filter((i) => i.code.startsWith("missing_"));
+  if (missing.length && !out.includes('id="sbp-compliance"')) {
+    const block = complianceBlockHtml(body, missing.map((i) => i.code));
+    if (block) {
+      out = /<\/body>/i.test(out) ? out.replace(/<\/body>/i, block + "</body>") : out + block;
+      for (const i of missing) repaired.push("injected:" + i.code);
+    }
   }
-  const after = guardrailIssues(out, body);
+  const after = guardrailIssues(out, body).concat(qualityIssues(out, body));
   return { html: out, issuesBefore: before, issuesAfter: after, repaired, ok: after.length === 0 };
 }
 
@@ -641,7 +801,7 @@ Deno.serve(async (req) => {
       phone:           shopPhoneNormalized,
       pharmacy_data:   body.pharmacy ? JSON.stringify(body.pharmacy) : "",
     }) + templateDirectionBlock(body) + pharmacyPromptBlock(body) +
-      "\n\nBILINGUAL (mandatory, all shop types): generate complete Hindi (Devanagari, simple proper Hindi) + English versions of every UI string — headings, buttons, services labels, search/enquiry labels, open/closed status, footer, title and meta description. Prominent EN | हिंदी header toggle; save choice in localStorage sbp_public_lang; ?lang=hi shareable link; default English; Hindi browser only shows a हिंदी में देखें suggestion, never forced redirect; html lang switches en/hi; hreflang en/hi/x-default alternate links. Owner-entered shop name, address, prices, service/product names stay exactly as entered in both languages — never translate proper nouns or numbers.";
+      "\n\nBILINGUAL (mandatory, all shop types): generate complete Hindi (Devanagari, simple proper Hindi) + English versions of every UI string — headings, buttons, services labels, search/enquiry labels, open/closed status, footer, title and meta description. Prominent EN | \u0939\u093f\u0928\u094d\u0926\u0940 header toggle; save choice in localStorage sbp_public_lang; ?lang=hi shareable link; default English; Hindi browser only shows a हिंदी में देखें suggestion, never forced redirect; html lang switches en/hi; hreflang en/hi/x-default alternate links. Owner-entered shop name, address, prices, service/product names stay exactly as entered in both languages — never translate proper nouns or numbers.";
 
     // 3+4. Call provider; if its key is missing or the call fails, try
     // the other provider before giving up (client template fallback is
@@ -691,7 +851,7 @@ Deno.serve(async (req) => {
             ". Regenerate the complete page fixing exactly these: include the exact licence numbers, " +
             "pharmacist name/registration/photo, licence holder, premises address, weekly stock list and " +
             "footer disclaimer from the entered data above; remove any online-sale, prescription-free or " +
-            "government-approval claim; retail sites must not show PTR/PTC.";
+            "government-approval claim; retail sites must not show PTR/PTC. QUALITY: readable hero contrast (white text only on dark hero), chosen theme colours, no Book Consultation, no [MISSING] placeholders, no empty Gallery section, exact stock medicines/MRPs only, Hindi toggle and live Asia/Kolkata Open/Closed header mandatory.";
           const key = await getApiKey(providerUsed);
           if (key) {
             const retry = providerUsed === "groq"
@@ -712,7 +872,8 @@ Deno.serve(async (req) => {
         }
       }
       if (!rep.ok) {
-        throw new Error("pharmacy_guardrail_failed: " +
+        const qualityOnly = rep.issuesAfter.every((i) => i.code.startsWith("quality_"));
+        throw new Error((qualityOnly ? "pharmacy_quality_failed: " : "pharmacy_guardrail_failed: ") +
           rep.issuesAfter.map((i) => i.code + " (" + i.label + ")").join("; "));
       }
       result = { ...result, html: rep.html };
