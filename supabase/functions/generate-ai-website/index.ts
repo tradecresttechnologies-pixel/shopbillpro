@@ -100,6 +100,8 @@ function fillTemplate(tpl: string, p: Record<string, string>): string {
  * online-sale / government-approval claims. */
 const PHARMACY_SUBTYPES: Record<string, string> = {
   pharmacy: "pharmacy_retail", pharmacy_retail: "pharmacy_retail",
+  medical_store: "pharmacy_retail", wholesale_pharmacy: "pharmacy_wholesale",
+  retail_wholesale_pharmacy: "pharmacy_retail_wholesale",
   hospital_pharmacy: "pharmacy_hospital", pharmacy_hospital: "pharmacy_hospital",
   pharmacy_wholesale: "pharmacy_wholesale",
   pharmacy_retail_wholesale: "pharmacy_retail_wholesale",
@@ -158,7 +160,11 @@ function pharmacyHtmlErrors(html: string, body: any): string[] {
   const sub = pharmacySubtypeOf(body);
   if (!sub) return [];
   const errors: string[] = [];
-  const cleaned = html.replace(/not an online medicine store/gi, "");
+  const cleaned = html
+    .replace(/not an online medicine store/gi, "")
+    .replace(/can i order medicines online[^<]*/gi, "")
+    .replace(/\bOTC\b[\s\S]{0,160}?without (a )?prescription/gi, "OTC")
+    .replace(/[^<>]*do not need a prescription[^<>]*/gi, "");
   if (/fsda[\s-]*approved|government[\s-]*approved|approved by (the )?(fsda|government|drug)/i.test(cleaned)) {
     errors.push("forbidden government/FSDA approval claim");
   }
@@ -188,6 +194,7 @@ async function callClaude(prompt: string, apiKey: string): Promise<{ html: strin
   if (!apiKey) throw new Error("anthropic_api_key_missing");
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {
+    signal: AbortSignal.timeout(50000),
     method: "POST",
     headers: {
       "x-api-key": apiKey,
@@ -228,6 +235,7 @@ async function callGroq(prompt: string, apiKey: string): Promise<{ html: string;
   if (!apiKey) throw new Error("groq_api_key_missing");
 
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    signal: AbortSignal.timeout(50000),
     method: "POST",
     headers: {
       "Authorization": `Bearer ${apiKey}`,
@@ -468,23 +476,35 @@ Deno.serve(async (req) => {
       // v3.10: real values resolved from state, not from form body
       shop_slug:       shopSlugVal,
       phone:           shopPhoneNormalized,
+      pharmacy_data:   body.pharmacy ? JSON.stringify(body.pharmacy) : "",
     }) + pharmacyPromptBlock(body);
 
-    // 3. Fetch the right API key — handles 'claude' OR 'anthropic' OR 'groq'
-    const apiKey = await getApiKey(providerUsed);
-    if (!apiKey) {
-      const { keyName } = vaultKeyFor(providerUsed);
-      throw new Error(`${keyName}_not_configured`);
+    // 3+4. Call provider; if its key is missing or the call fails, try
+    // the other provider before giving up (client template fallback is
+    // the last resort, not the first).
+    const primary = providerUsed.toLowerCase() === "groq" ? "groq" : "claude";
+    const order = [primary, primary === "groq" ? "claude" : "groq"];
+    let result: { html: string; in_tokens: number; out_tokens: number } | null = null;
+    let lastErr: Error | null = null;
+    for (const prov of order) {
+      const key = await getApiKey(prov);
+      if (!key) {
+        const { keyName } = vaultKeyFor(prov);
+        lastErr = new Error(`${keyName}_not_configured`);
+        console.warn(`[generate] ${prov} key not configured, trying next provider`);
+        continue;
+      }
+      try {
+        result = prov === "groq" ? await callGroq(filledPrompt, key)
+                                 : await callClaude(filledPrompt, key);
+        providerUsed = prov;
+        break;
+      } catch (e) {
+        lastErr = e instanceof Error ? e : new Error(String(e));
+        console.warn(`[generate] ${prov} failed: ${lastErr.message}; trying next provider`);
+      }
     }
-
-    // 4. Call provider
-    const p = providerUsed.toLowerCase();
-    let result;
-    if (p === "groq") {
-      result = await callGroq(filledPrompt, apiKey);
-    } else {
-      result = await callClaude(filledPrompt, apiKey);
-    }
+    if (!result) throw lastErr ?? new Error("ai_provider_unavailable");
 
     // 4b. Pharmacy guardrail: never record non-compliant generated HTML.
     const htmlErrors = pharmacyHtmlErrors(result.html, body);
@@ -567,8 +587,9 @@ Deno.serve(async (req) => {
       }
     } catch (_logErr) { /* swallow */ }
 
+    const code = msg.split(":")[0].trim().replace(/\s+/g, "_") || "generation_failed";
     return new Response(
-      JSON.stringify({ ok: false, error: "generation_failed", message: msg }),
+      JSON.stringify({ ok: false, error: code, message: msg }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

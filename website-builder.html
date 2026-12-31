@@ -1435,6 +1435,7 @@ body{
 <script src="lib/sector-taxonomy.js"></script>
 <script src="lib/pharmacy-core.js"></script>
 <script src="lib/pharmacy-builder.js"></script>
+<script src="lib/builder-generate.js"></script>
 <script src="lib/pharmacy-data.js?v=1"></script>
 
 <script>
@@ -2695,6 +2696,63 @@ async function handleSaveAll(){
   }
 }
 
+
+// ── Template fallback: AI fail ho to bhi website banegi ──────────
+// Pharmacy: premium pharmacy-public design, entered licence/pharmacist
+// data only (validateGeneratedHtml re-checked). Generic: template from
+// entered identity/services/gallery. Recorded via template RPC (no AI
+// quota burn); pre-migration-121 DBs fall back to the AI record RPC.
+async function generateTemplateFallback(payload, explained){
+  try {
+    const gen = window.SBPBuilderGenerate;
+    if (!gen) return { ok:false, error:'template builder not loaded' };
+    let html;
+    if (isPharmacyBuilder()){
+      const api = pharmacyApi();
+      const profile = collectPharmacyProfile();
+      const snapshot = collectPharmacySnapshot(profile);
+      let css = '';
+      try { css = await (await fetch('lib/pharmacy-public.css')).text(); } catch(_){}
+      html = api.renderPreviewHtml(profile, snapshot, {
+        inlineCss: css || undefined,
+        cssHref: 'lib/pharmacy-public.css',
+        place: { area: builderFieldValue('c-area'), city: builderFieldValue('c-city') }
+      });
+      const guard = api.validateGeneratedHtml(html, profile);
+      if (guard.length) return { ok:false, error: guard[0] };
+    } else {
+      html = gen.buildTemplateHtml({
+        shopName: payload.shop_name, headline: payload.headline,
+        description: payload.description, about: $('about').value.trim(),
+        colorPrimaryHex: payload.color_primary_hex, colorAccentHex: payload.color_accent_hex,
+        phone: $('c-phone').value.trim(), whatsapp: $('c-whatsapp').value.trim(),
+        email: $('c-email').value.trim(), address: $('c-address').value.trim(),
+        hours: $('c-hours').value.trim(), mapsUrl: builderFieldValue('google-business-url'),
+        services: (typeof _services !== 'undefined' ? _services : [])
+          .map(x => (x && (x.name || x.title)) || x).filter(Boolean),
+        gallery: _gallery
+      });
+    }
+    const recordPayload = {
+      page_slug: 'home', generated_html: html,
+      design_style: payload.design_style, color_primary: payload.color_primary,
+      color_primary_hex: payload.color_primary_hex, color_accent: payload.color_accent,
+      color_accent_hex: payload.color_accent_hex, headline: payload.headline,
+      description: payload.description, business_type: payload.business_type,
+      provider: 'template', fallback_reason: explained ? explained.code : ''
+    };
+    let r = await _sb.rpc('sbp_record_template_website_generation', { p_payload: recordPayload });
+    if (r.error && /function|schema cache|not find/i.test(r.error.message || '')){
+      r = await _sb.rpc('sbp_record_ai_website_generation', { p_payload: recordPayload });
+    }
+    if (r.error) return { ok:false, error: r.error.message };
+    if (!r.data || !r.data.ok) return { ok:false, error: (r.data && (r.data.reason || r.data.error)) || 'record failed' };
+    return { ok:true, slug: r.data.slug };
+  } catch(e){
+    return { ok:false, error: (e && e.message) || String(e) };
+  }
+}
+
 // ── Generate AI website ─────────────────────────────────────────
 async function handleGenerate(){
   // Validate required fields
@@ -2722,7 +2780,7 @@ async function handleGenerate(){
     color_primary_hex: _design.color_primary_hex,
     color_accent:      _design.color_accent.toLowerCase(),
     color_accent_hex:  _design.color_accent_hex,
-    business_subtype:  builderFieldValue('business-subtype'),
+    business_subtype:  isPharmacyBuilder() ? pharmacySubtypeSlug() : builderFieldValue('business-subtype'),
     vertical_spec:     isPharmacyBuilder()
       ? pharmacyApi().buildAiPromptSpec(collectPharmacyProfile(), collectPharmacySnapshot(collectPharmacyProfile()))
       : (window.SBPVerticalSpec ? window.SBPVerticalSpec($('business-type').value) : ''),
@@ -2732,14 +2790,26 @@ async function handleGenerate(){
 
   try {
     const { data, error } = await _sb.functions.invoke('generate-ai-website', { body: payload });
-    if (error){ toast('Generation failed: ' + error.message, 'e'); return; }
-    if (!data || !data.ok){
-      const reason = (data && (data.error || data.reason)) || 'unknown';
-      toast('Generation failed: ' + reason, 'e');
-      return;
+    if (error || !data || !data.ok){
+      // Real reason lives in error.context (supabase-js hides it behind
+      // "non-2xx"); explain plainly, then never dead-end: build the
+      // premium template site from entered data and record that.
+      const gen = window.SBPBuilderGenerate;
+      const explained = gen
+        ? await gen.parseInvokeError(error, data)
+        : { plain: (data && (data.message || data.error)) || 'AI generation failed.', code: 'generation_failed' };
+      console.warn('[builder] AI generation failed:', explained);
+      const fb = await generateTemplateFallback(payload, explained);
+      if (!fb.ok){
+        toast('Generation failed: ' + explained.plain + ' (code: ' + explained.code + ')' +
+          (fb.error ? ' Template fallback also failed: ' + fb.error : ''), 'e');
+        return;
+      }
+      toast('AI generation unavailable: ' + explained.plain +
+        ' Premium template website generated from your details instead. Click Push Live to publish.');
+    } else {
+      toast('Website generated! Click Push Live to publish.');
     }
-
-    toast('Website generated! Click Push Live to publish.');
     await loadWebsiteState();
 
     // Force-show Push Live immediately after generation.
