@@ -94,6 +94,7 @@ eq(P.filterStock(snap2.rows,{q:'sun'}).length,1,'search matches manufacturer');
 eq(P.filterStock(snap2.rows,{chip:'in'}).length,1,'in-stock chip (only m1 has batches)');
 ok(P.openStatus('8:00 AM – 10:00 PM, all days',new Date('2026-12-29T11:00:00')).open,'open at 11 AM');
 ok(!P.openStatus('8:00 AM – 10:00 PM, all days',new Date('2026-12-29T23:30:00')).open,'closed at 11:30 PM');
-ok(P.openStatus('24 hours').known===false,'unparseable hours stay unknown');
+ok(P.openStatus('24 hours').open===true,'24 hours always open');
+ok(P.openStatus('whenever').known===false,'unparseable hours stay unknown');
 
 console.log('pharmacy: '+n+' assertions passed');

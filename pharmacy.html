@@ -157,7 +157,7 @@ function renderNav(){ document.getElementById('storeTitle').textContent = state.
 function head(t,sub){ return '<h2 class="ph-h">'+esc(t)+'</h2><p class="ph-sub">'+esc(sub)+'</p>'; }
 
 function viewDashboard(){
-  var c = P.complianceChecklist(state.profile);
+  var c = P.complianceChecklist(state.profile, state.snapshot);
   var alerts = P.stockAlerts(state.medicines, state.batches);
   var weekly = P.weeklyStatus(state.snapshot);
   var today = new Date().toISOString().slice(0,10);
@@ -226,7 +226,7 @@ function formData(form){
 }
 
 function viewProfile(){
-  var p=state.profile, ph=p.pharmacists[0]||{}, c=P.complianceChecklist(p);
+  var p=state.profile, ph=p.pharmacists[0]||{}, c=P.complianceChecklist(p, state.snapshot);
   var lic=function(form){ return p.licences.filter(function(l){return l.form===form;})[0]||{}; };
   var html=head('Profile and Compliance','Mandatory licence and pharmacist details. These appear on your public page.');
   html+='<div id="profileMsg"></div><form id="profileForm"><div class="ph-card"><div class="ph-form">'
@@ -1069,8 +1069,7 @@ function bindCart(){
         var saleLive={billNo:'PH-'+(state.billSeq++),date:new Date().toISOString().slice(0,10),
           licenceNo:licLive,items:cart,total:cart.reduce(function(s,i){return s+i.qty*i.price;},0)};
         var saleRes=await DATA.recordSale(SHOP_ID, saleLive,
-          {pharmacistId:(P.primaryPharmacist(state.profile)||{}).id,
-           pharmacistName:(P.primaryPharmacist(state.profile)||{}).name||''});
+          {pharmacistId:(P.primaryPharmacist(state.profile)||{}).id});
         cart=[]; await reloadLive(); render();
         var saved=state.sales.filter(function(x){return x.billNo===saleLive.billNo;})[0];
         if(saved) saved.licenceNo=licLive;
@@ -1114,7 +1113,7 @@ function registerRows(kind){
     sale.items.forEach(function(i){
       var rx=i.prescription||{}, batch=i.allocations.map(function(a){return a.batchNo;}).join(', '),
           exp=i.allocations.map(function(a){return String(a.expiry).slice(0,7);}).join(', ');
-      var base=[++serial,sale.date,sale.billNo,rx.prescriberName||'',rx.prescriberAddress||'',rx.patientName||'',rx.patientAddress||'',i.brand,i.manufacturer||'',i.qty,batch,exp,rx.pharmacistName||(P.primaryPharmacist(state.profile)||{}).name||'',P.retentionUntil(kind,sale.date)];
+      var base=[++serial,sale.date,sale.billNo,rx.prescriberName||'',rx.prescriberAddress||'',rx.patientName||'',rx.patientAddress||'',i.brand,i.manufacturer||'',i.qty,batch,exp,rx.pharmacistName||'',P.retentionUntil(kind,sale.date)];
       if(kind==='prescription' && P.RX_SCHEDULES.indexOf(i.schedule)>=0) rows.push(base);
       if(kind==='h1' && i.schedule==='H1') rows.push(base);
       if(kind==='x' && i.schedule==='X') rows.push(base.concat([rx.duplicateRetained?'Yes':'No']));
@@ -1219,7 +1218,8 @@ function viewPublic(){
     +'<p class="ph-sub">One click publishes current sellable stock from billing. '+(P.isHospital(state.profile)
       ? 'Hospital pharmacy: manufacturer, generic, PTR and PTC are shown.'
       : 'Retail store: medicine, generic, manufacturer and MRP are shown. Purchase price is never shown.')+'</p>'
-    +'<div class="ph-actions"><button class="ph-btn" id="publishBtn">Publish Stock Now</button>'
+    +'<p class="ph-sub"><strong>'+esc(weekly.published ? P.stockUpdatedLabel(state.snapshot)+' · '+(state.snapshot.rows||[]).length+' medicines published' : 'Stock list not published yet')+'</strong></p>'
+    +'<div class="ph-actions"><button class="ph-btn" id="publishBtn">'+(weekly.published?'Republish Stock Now':'Publish Stock Now')+'</button>'
     +'<a class="ph-btn secondary" href="'+esc(publicUrl())+'" target="_blank" rel="noopener">Open Public Page</a></div>'
     +'<p class="ph-sub" style="margin-top:12px">Public page address:<br><strong>'+esc(publicUrl())+'</strong></p></div>';
   html+='<div class="ph-card" style="margin-top:16px"><div class="k">Counter QR Poster (A4)</div>'
@@ -1257,7 +1257,7 @@ function bindPublic(){
       FB.toast('Complete the profile first — publishing is blocked.', 'error', 4600);
       document.getElementById('pubMsg').innerHTML='<div class="ph-alert a-bad"><strong>Complete the profile first:</strong><br>'+errors.map(esc).join('<br>')+'</div>'; return;
     }
-    state.snapshot=P.publicSnapshot(state.profile,state.medicines,state.batches);
+    state.snapshot=P.publicSnapshot(state.profile,state.medicines,state.batches,new Date(),{onlyInStock:true});
     if(isLive()){
       try{
         await DATA.publish(SHOP_ID, state.profile, state.snapshot, USER&&USER.id);
@@ -1447,7 +1447,7 @@ if(MODE==='live'){
 try{
   var autoDecision=P.autoPublishDecision(state.profile,state.snapshot);
   if(autoDecision.shouldPublish){
-    state.snapshot=P.publicSnapshot(state.profile,state.medicines,state.batches);
+    state.snapshot=P.publicSnapshot(state.profile,state.medicines,state.batches,new Date(),{onlyInStock:true});
     if(isLive()){
       await DATA.publish(SHOP_ID,state.profile,state.snapshot,USER&&USER.id);
       await reloadLive();

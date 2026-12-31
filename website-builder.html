@@ -2556,7 +2556,7 @@ function updatePharmacyMeter(){
   const weekly = api.weeklyStatus(snapshot);
   $('ph-stock-status').textContent = snapshot && snapshot.rows.length
     ? snapshot.rows.length + ' medicines · ' + weekly.label + (weekly.stale ? ' — publish fresh stock from Pharmacy billing.' : '')
-    : 'No stock list yet. Publish from Pharmacy billing, or paste CSV / manual stock above.';
+    : 'No sellable stock yet. Add medicines in Drug Database — Push Live publishes current stock automatically.';
 }
 function pharmacyPublishErrors(){
   const api = pharmacyApi();
@@ -2766,6 +2766,7 @@ async function handleGenerate(){
 
   // Save everything first (stops here if validation blocked the save)
   if (await handleSaveAll() === false) return;
+  await refreshPharmacyLiveSnapshot();
 
   // Single-page generation — one call to Edge Function generates the whole site.
   loadingOn('ShopBill Pro AI is building your website…\nTakes 15–30 seconds');
@@ -2834,20 +2835,57 @@ async function handleGenerate(){
   }
 }
 
+
+/* Pharmacy: Push Live also publishes CURRENT sellable billing stock.
+   Refresh live snapshot -> publish public snapshot -> regenerate the
+   template site with that stock baked in, so the public page never
+   shows an empty stock list just because Publish Stock was not
+   tapped separately. Throws with a plain reason on failure. */
+async function publishPharmacyStockAndRegenerate(){
+  if (!isPharmacyBuilder() || !_shopId) return null;
+  if (!window.SBPPharmacyData) throw new Error('Pharmacy data module missing — stock could not be published.');
+  const data = window.SBPPharmacyData.create(_sb);
+  const res = await data.publishLiveStock(_shopId, _user && _user.id);
+  if (res.snapshot) _pharmacySnapshot = res.snapshot;
+  const payload = {
+    design_style: _design.design_style, color_primary: _design.color_primary.toLowerCase(),
+    color_primary_hex: _design.color_primary_hex, color_accent: _design.color_accent.toLowerCase(),
+    color_accent_hex: _design.color_accent_hex,
+    headline: $('headline').value.trim(), description: $('description').value.trim(),
+    business_type: $('business-type').value, shop_name: $('shop-name').value.trim()
+  };
+  const fb = await generateTemplateFallback(payload, { code: 'stock_publish_refresh' });
+  if (!fb.ok) throw new Error('Stock published (' + res.count + ' medicines) but website refresh failed: ' + fb.error);
+  updatePharmacyMeter();
+  return res.count;
+}
+async function refreshPharmacyLiveSnapshot(){
+  if (!isPharmacyBuilder() || !_shopId || !window.SBPPharmacyData) return;
+  try {
+    const db = await window.SBPPharmacyData.create(_sb).loadProfileForBuilder(_shopId);
+    if (db && db.snapshot) _pharmacySnapshot = db.snapshot;
+  } catch(e){ console.warn('live stock refresh failed', e); }
+}
+
 // -- Publish / Live flow --
 async function handlePushLive(){
   if (blockIfPharmacyIncomplete('publish website')) return;
   if (!_websiteState || !_websiteState.has_ai_draft){ toast('Generate your website first','w'); return; }
   loadingOn('Publishing...');
   try {
+    let stockCount = null;
+    if (isPharmacyBuilder()){
+      stockCount = await publishPharmacyStockAndRegenerate();
+    }
     const { data, error } = await _sb.rpc('sbp_set_ai_website_published', { p_published: true });
     if (error){ toast('Failed: '+error.message,'e'); return; }
     if (!data || !data.ok){ toast('Failed: '+(data&&data.error||'?'),'e'); return; }
     _websiteState.ai_published = true;
     if (data.slug) _websiteState.slug = data.slug;
     updatePublishButton(); updatePreview();
-    toast('Website is now live!','s');
-  } finally { loadingOff(); }
+    toast(stockCount != null ? 'Website is now live with ' + stockCount + ' medicines in stock list!' : 'Website is now live!','s');
+  } catch(e){ toast('Publish failed: ' + ((e && e.message) || e), 'e'); }
+  finally { loadingOff(); }
 }
 async function handleUnpublish(){
   loadingOn('Unpublishing...');

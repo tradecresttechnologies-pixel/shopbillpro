@@ -120,7 +120,7 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
   var phList=(p.pharmacists||[]).filter(function(x){return x.name&&x.consent;})
     .sort(function(a,b){return (b.isPrimary?1:0)-(a.isPrimary?1:0);});
   var ph=phList[0]||(p.pharmacists||[])[0]||{};
-  var weekly=P.weeklyStatus(snap), openSt=P.openStatus(p.openingHours);
+  var weekly=P.weeklyStatus(snap);
   var phone=digits(p.phone), wa=digits(p.whatsapp||p.phone);
   var maps=p.mapsUrl||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.storeName+' '+p.premisesAddress));
   document.title=p.storeName+' — Licence, Pharmacist and Stock';
@@ -143,8 +143,9 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
   }
   function render(){
     document.documentElement.lang=lang;
+    var openSt=P.openStatus(p.openingHours);
     var statusHtml=openSt.known
-      ? '<span class="pp-dot '+(openSt.open?'open':'closed')+'"></span>'+esc(openSt.open?t('openNow'):t('closedNow'))+'<em class="pp-hours-txt"> · '+esc(p.openingHours)+'</em>'
+      ? '<span class="pp-dot '+(openSt.open?'open':'closed')+'" id="ppOpenDot"></span><span id="ppOpenStatus">'+esc(openSt.label)+'</span><em class="pp-hours-txt"> · '+esc(p.openingHours)+'</em>'
       : '<span class="pp-dot"></span>'+esc(p.openingHours);
     var html=''
     /* Sticky top bar */
@@ -226,7 +227,7 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
     +'<div class="pp-stock"><div class="pp-stock-head">'
     +'<div class="pp-fresh'+(weekly.stale?' stale':'')+'"><div class="pp-ic">'+ICON.clock+'</div><div>'
     +'<b>'+esc(snap?(weekly.stale?t('stale'):t('fresh')):t('notPublished'))
-    +(snap?' · '+esc(new Date(snap.publishedAt).toLocaleString(lang==='hi'?'hi-IN':'en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})):'')
+    +(snap?' · '+esc(new Date(snap.publishedAt).toLocaleString(lang==='hi'?'hi-IN':'en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})+' IST'):'')
     +'</b><span>'+esc(weekly.stale&&snap?t('staleSub'):t('freshSub'))+'</span></div></div>'
     +'<div class="pp-search">'+ICON.search+'<input id="stockSearch" type="search" value="'+esc(query)+'" placeholder="'+esc(t('searchPh'))+'" aria-label="'+esc(t('searchPh'))+'"></div>'
     +'<div class="pp-chips" id="stockChips"></div></div>'
@@ -366,6 +367,13 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
   }
   /* Brief skeleton, then render (also lets fonts/layout settle). */
   setTimeout(render, snap?250:60);
+  if(!window._ppOpenTimer) window._ppOpenTimer=setInterval(function(){
+    var el=document.getElementById('ppOpenStatus'); if(!el) return;
+    var st=P.openStatus(p.openingHours); if(!st.known) return;
+    el.textContent=st.label;
+    var dot=document.getElementById('ppOpenDot');
+    if(dot) dot.className='pp-dot '+(st.open?'open':'closed');
+  },60000);
 }
 }
 (async function boot(){
