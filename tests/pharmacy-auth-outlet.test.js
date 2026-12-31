@@ -15,7 +15,7 @@ const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 ok(sameSet(W.visibleSidebarCodes('pharmacist', true),
   ['dashboard','billing','bills','customers','drug_db','stock',
    'pharmacy_purchase','pharmacy_ai_stock','expiry_alerts','prescriptions',
-   'pharmacy_registers','reports']), 'pharmacist codes exact');
+   'pharmacy_registers','pharmacy_reports','reports']), 'pharmacist codes exact');
 ok(sameSet(W.visibleSidebarCodes('cashier', true),
   ['dashboard','billing','bills','customers','stock','drug_db',
    'expiry_alerts','prescriptions']), 'cashier codes exact');
@@ -34,7 +34,7 @@ ok(sameSet(W.visibleSidebarCodes('housekeeper', true), ['dashboard']),
 /* ---- cashier blocked actions ---- */
 ['pharmacy_purchase','purchase','pharmacy_ai_stock','ai_stock_apply',
  'pharmacy_profile','profile','pharmacy_public','public',
- 'pharmacy_registers','registers','reports','settings','team',
+ 'pharmacy_registers','registers','pharmacy_reports','reports','settings','team',
  'authorized_users','authorized','supplier','marketing','subscription',
  'audit_log','cash_register','website','wa_center','loyalty','support']
  .forEach(a => ok(!W.roleCan('cashier', a), 'cashier blocked: ' + a));

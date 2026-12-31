@@ -40,6 +40,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
+<script src="lib/sbp-swr.js?v=pharmacy-reports-20261231"></script>
+<script src="lib/pharmacy-reports.js?v=pharmacy-reports-20261231"></script>
 <script src="conversion.js"></script>
 
 
@@ -408,6 +410,27 @@ html[lang="hi"] .lang-en{display:none!important}
 }
 /* End drawer CSS */
 
+
+/* Pharmacy Reports hub */
+.phr-chips{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0 12px}
+.phr-chips::-webkit-scrollbar{display:none}
+.phr-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--bord);border-radius:var(--rs);background:var(--surf)}
+.phr-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+.phr-table th{background:var(--surf2);color:var(--t2);font-size:10px;text-transform:uppercase;letter-spacing:.4px;text-align:left;padding:10px 12px;border-bottom:1px solid var(--bord)}
+.phr-table td{padding:9px 12px;border-bottom:1px solid var(--bord);color:var(--text)}
+.phr-table tr:last-child td{border-bottom:none}
+.phr-table tr.phr-total td{font-weight:800;background:rgba(245,166,35,.07)}
+.phr-note{font-size:12px;color:var(--t2);line-height:1.6;margin-bottom:12px}
+.phr-note a{color:var(--acc);font-weight:700}
+.phr-sub{font-family:var(--font-h);font-size:13px;font-weight:800;margin:16px 0 8px}
+.phr-empty{padding:22px 14px;text-align:center;color:var(--t2);font-size:13px;background:var(--surf);border:1px solid var(--bord);border-radius:var(--rs)}
+.phr-actions{display:flex;gap:8px;margin-top:14px}
+.phr-actions .btn-pri{flex:1}
+.phr-print-btn{background:linear-gradient(135deg,#6366F1,#4F46E5)}
+.phr-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:var(--surf2);color:var(--t2)}
+.phr-badge.ok{background:rgba(16,185,129,.15);color:var(--acc3)}
+.phr-badge.warn{background:rgba(245,158,11,.16);color:#D97706}
+.phr-badge.bad{background:rgba(239,68,68,.15);color:var(--acc2)}
 </style>
 <link rel="stylesheet" href="fix.css">
 </head>
@@ -425,7 +448,7 @@ html[lang="hi"] .lang-en{display:none!important}
     </div>
     <div class="tb-r">
       <div class="ic-btn" onclick="toggleTheme()" id="theme-btn">☀️</div>
-      <div class="ic-btn" onclick="_printReport(({dayclose:'Day Close',sales:'Sales Report',daily:'Daily Report',gst:'GST Summary',gstr1:'GSTR-1',gstr3b:'GSTR-3B',pl:'P&L Statement',payments:'Payments',customers:'Top Customers',items:'Top Items',voids:'Voids',insights:'Smart Insights',forecast:'Forecast'})[_curTab]||'Report')" title="Print">🖨️</div>
+      <div class="ic-btn" onclick="_printReport(({dayclose:'Day Close',sales:'Sales Report',daily:'Daily Report',gst:'GST Summary',gstr1:'GSTR-1',gstr3b:'GSTR-3B',pl:'P&L Statement',payments:'Payments',customers:'Top Customers',items:'Top Items',voids:'Voids',insights:'Smart Insights',forecast:'Forecast',pharmacy:'Pharmacy Reports'})[_curTab]||'Report')" title="Print">🖨️</div>
       <div class="ic-btn" onclick="exportReport()" title="Export CSV">📤</div>
       <!-- 022D Link Wiring: Audit Log entry point -->
       <div class="ic-btn" onclick="window.location.href='audit-log.html'" title="Audit Log — who did what">🔒</div>
@@ -446,6 +469,7 @@ html[lang="hi"] .lang-en{display:none!important}
     <div class="sub-tab"    id="tab-items"   onclick="showTab('items')">📦 Items</div>
     <div class="sub-tab"    id="tab-voids"   onclick="showTab('voids')">🚫 Voids</div>
     <div class="sub-tab"    id="tab-insights" onclick="showTab('insights')">🧠 Insights <span style="font-size:9px;background:linear-gradient(135deg,#F5A623,#FF8A00);color:#fff;border-radius:8px;padding:1px 5px;margin-left:3px">PRO</span></div>
+    <div class="sub-tab"    id="tab-pharmacy" onclick="showTab('pharmacy')" style="display:none">💊 Pharmacy</div>
     <div class="sub-tab"    id="tab-forecast" onclick="showTab('forecast')">🔮 Forecast <span style="font-size:9px;background:linear-gradient(135deg,#F59E0B,#EF4444);color:#fff;border-radius:8px;padding:1px 5px;margin-left:3px">BIZ</span></div>
   </div>
 
@@ -454,6 +478,7 @@ html[lang="hi"] .lang-en{display:none!important}
     <div class="chip" onclick="setPeriod('today',this)"><span class="lang-en">Today</span><span class="lang-hi">आज</span></div>
     <div class="chip on" onclick="setPeriod('month',this)"><span class="lang-en">This Month</span><span class="lang-hi">इस महीने</span></div>
     <div class="chip" onclick="setPeriod('week',this)"><span class="lang-en">This Week</span><span class="lang-hi">इस सप्ताह</span></div>
+    <div class="chip" onclick="setPeriod('30d',this)">Last 30 Days</div>
     <div class="chip" onclick="setPeriod('quarter',this)">Quarter</div>
     <div class="chip" onclick="setPeriod('year',this)">This Year</div>
     <div class="chip" onclick="setPeriod('all',this)">All Time</div>
@@ -565,6 +590,7 @@ function _filterByPeriod(bills){
   switch(_curPeriod){
     case 'today':   return bills.filter(b=>(b.invoice_date||b.created_at||'').startsWith(today));
     case 'week':{const w=sbpFmt(new Date(now-7*86400000));return bills.filter(b=>(b.invoice_date||b.created_at||'')>=w)}
+    case '30d':{const w=sbpFmt(new Date(now-29*86400000));return bills.filter(b=>(b.invoice_date||b.created_at||'')>=w)}
     case 'month':   return bills.filter(b=>(b.invoice_date||b.created_at||'').startsWith(today.substring(0,7)));
     case 'quarter':{const q=sbpFmt(new Date(now-90*86400000));return bills.filter(b=>(b.invoice_date||b.created_at||'')>=q)}
     case 'year':    return bills.filter(b=>(b.invoice_date||b.created_at||'').startsWith(today.substring(0,4)));
@@ -583,7 +609,7 @@ function _filterByPeriod(bills){
 function showTab(tab){
   _curTab=tab;
   document.querySelectorAll('.sub-tab').forEach(t=>t.classList.remove('on'));
-  document.getElementById('tab-'+tab).classList.add('on');
+  const _tabEl=document.getElementById('tab-'+tab); if(_tabEl) _tabEl.classList.add('on');
   renderTab(tab);
 }
 
@@ -602,6 +628,7 @@ function renderTab(tab){
     case 'voids':    renderVoidsReport();break;
     case 'insights': renderInsights();break;
     case 'forecast': renderForecast();break;
+    case 'pharmacy': renderPharmacyReports();break;
   }
 }
 
@@ -1144,6 +1171,7 @@ function exportTopItems(){
 }
 
 function exportReport(){
+  if(_curTab==='pharmacy'&&window.PharmacyReports){ _phrExportCsv(); return; }
   const bills=_filterByPeriod(_bills);
   const rows=['Invoice No,Date,Customer,Subtotal,GST,Grand Total,Paid,Balance,Status'];
   bills.forEach(b=>rows.push([b.invoice_no,b.invoice_date,b.customer_name,b.subtotal||0,b.gst_amount||0,b.grand_total||0,b.paid_amount||0,b.balance_due||0,b.status||''].join(',')));
@@ -1512,6 +1540,312 @@ function exportPayments(){
   toast('📤 Payments exported','s');
 }
 
+/* ════════════════════════════════════════════════════════════════
+   PHARMACY REPORTS HUB (2026-12-31) — pharmacy shops only.
+   Pure math in lib/pharmacy-reports.js; this block only loads rows,
+   maps them, and renders. Period chips above drive the date range
+   (Today / This Week = last 7 days / Last 30 Days / This Month /
+   Custom). Role gate: owner/manager/pharmacist only — cashier and
+   viewer never see profit, purchase or GST figures here.
+   ════════════════════════════════════════════════════════════════ */
+let _phrData=null,_phrView='daybook',_phrRegKind='h1',_phrLoading=false;
+const _PHR_VIEWS=[['daybook','Day Book'],['gst','GST Summary'],['purchases','Purchase Register'],
+  ['stock','Stock Report'],['expiry','Expiry & Returns'],['lowstock','Low Stock / Reorder'],
+  ['profit','Profit by Medicine'],['registers','Registers'],['outstanding','Outstanding']];
+
+function _phrIsPharmacyShop(){
+  const s=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+  return !!(window.PharmacyReports&&PharmacyReports.isPharmacyShopType(s.shop_type||s.type||''));
+}
+function _phrRole(){ return (localStorage.getItem('sbp_role')||'').toLowerCase(); }
+function _phrRange(){
+  return PharmacyReports.rangeForPeriod(_curPeriod,todayISO(),_customFrom,_customTo);
+}
+function _phrMoney(n){ return '₹'+(parseFloat(n)||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function _phrQty(n){ const v=parseFloat(n)||0; return Number.isInteger(v)?String(v):v.toFixed(3).replace(/0+$/,'').replace(/\.$/,''); }
+
+async function _phrFetch(){
+  const sid=_shopId||localStorage.getItem('sbp_shop_id');
+  if(!sid) throw new Error('Shop not loaded yet. Reload the page.');
+  const q=(t)=>_sb.from(t).select('*').eq('shop_id',sid);
+  const [meds,batches,purs,purItems,register,pharms,insp,sups,custs]=await Promise.all([
+    q('pharmacy_medicines'),q('pharmacy_batches'),q('pharmacy_purchases'),
+    q('pharmacy_purchase_items'),q('pharmacy_sales_register'),
+    q('pharmacy_pharmacists'),q('pharmacy_inspections'),
+    q('suppliers'),q('customers')]);
+  const must=(r,what)=>{ if(r.error) throw new Error(what+': '+(r.error.message||r.error)); return r.data||[]; };
+  const medicines=must(meds,'Load medicines failed').map(m=>({
+    id:m.id,brand:m.brand||m.name||'',schedule:m.schedule||'OTC',
+    subcategory:m.category||'',category:m.category||'',mrp:parseFloat(m.mrp)||0,
+    gstRate:parseFloat(m.gst_rate)||0,hsn:m.hsn_code||'',
+    reorderLevel:parseFloat(m.reorder_level)||0,ptr:0}));
+  const medById={}; medicines.forEach(m=>{medById[m.id]=m;});
+  const batchRows=must(batches,'Load batches failed').map(b=>({
+    id:b.id,medicineId:b.medicine_id,batchNo:b.batch_number||'',
+    expiry:(b.expiry_date||'').slice(0,10),qty:parseFloat(b.quantity_on_hand)||0,
+    cost:parseFloat(b.purchase_price)||0,supplier:b.supplier_name||'',status:b.status||''}));
+  /* Medicine PTR = first known batch purchase price (no PTR column). */
+  batchRows.forEach(b=>{ const m=medById[b.medicineId];
+    if(m&&!m.ptr&&b.cost>0) m.ptr=b.cost; });
+  const purById={}; must(purs,'Load purchases failed').forEach(p=>{purById[p.id]=p;});
+  const purchases=must(purItems,'Load purchase items failed').map(i=>{
+    const p=purById[i.purchase_id]||{};
+    return {date:(p.purchase_date||'').slice(0,10),supplier:p.supplier_name||'',
+      supplierLicence:p.supplier_licence_number||'',supplierGstin:p.supplier_gstin||'',
+      invoiceNo:p.invoice_number||'',status:p.status||'',
+      medicineId:i.medicine_id,medicineName:(medById[i.medicine_id]||{}).brand||'',
+      batchNo:i.batch_number||'',expiry:(i.expiry_date||'').slice(0,10),
+      qty:parseFloat(i.quantity)||0,ptr:parseFloat(i.unit_cost)||0,
+      gstRate:parseFloat(i.gst_rate)||0,
+      amount:i.line_total!=null?parseFloat(i.line_total):null};});
+  const registerRows=must(register,'Load sales register failed').map(r=>({
+    date:(r.dispensed_at||'').slice(0,10),billNo:r.bill_number||'',
+    registerType:r.register_type||'',schedule:r.schedule||'',
+    medicineId:r.medicine_id,medicineName:r.medicine_name||'',
+    manufacturer:r.manufacturer||'',batchId:r.batch_id,batchNo:r.batch_number||'',
+    expiry:(r.expiry_date||'').slice(0,10),qty:parseFloat(r.quantity)||0,
+    unitPrice:parseFloat(r.unit_price)||0,total:parseFloat(r.total_amount)||0,
+    patientName:r.patient_name||'',patientAddress:r.patient_address||'',
+    prescriberName:r.prescriber_name||'',prescriberAddress:r.prescriber_address||'',
+    pharmacistName:r.pharmacist_name||'',isVoid:r.is_void===true}));
+  const pharmacists=(pharms.error?[]:(pharms.data||[])).map(p=>({
+    name:p.full_name||'',registrationNumber:p.registration_number||'',
+    isPrimary:p.is_primary===true||p.is_pharmacist_in_charge===true}));
+  const inspections=(insp.error?[]:(insp.data||[])).map(r=>({
+    date:(r.inspection_date||'').slice(0,10),inspectorName:r.inspector_name||'',
+    designation:r.inspector_designation||'',remarks:r.remarks||'',
+    actionTaken:r.action_taken||''}));
+  const lastPurBySupplier={};
+  purchases.forEach(p=>{ if(p.supplier&&(!lastPurBySupplier[p.supplier]||p.date>lastPurBySupplier[p.supplier])) lastPurBySupplier[p.supplier]=p.date; });
+  const suppliers=(sups.error?[]:(sups.data||[])).map(s=>({
+    name:s.name||'',balance:parseFloat(s.balance)||0,
+    lastDate:lastPurBySupplier[s.name]||''}));
+  const lastBillByCustomer={};
+  (_bills||[]).forEach(b=>{ const d=(b.invoice_date||b.created_at||'').slice(0,10);
+    if(b.customer_name&&(!lastBillByCustomer[b.customer_name]||d>lastBillByCustomer[b.customer_name])) lastBillByCustomer[b.customer_name]=d; });
+  const customers=(custs.error?[]:(custs.data||[])).map(c=>({
+    name:c.name||'',balance:parseFloat(c.balance)||0,
+    lastDate:lastBillByCustomer[c.name]||''}));
+  return {medicines,batches:batchRows,purchases,register:registerRows,
+    pharmacists,inspections,suppliers,customers};
+}
+function _phrBills(){
+  const hsnByName={};
+  ((_phrData&&_phrData.medicines)||[]).forEach(m=>{ if(m.hsn) hsnByName[m.brand.toLowerCase()]=m.hsn; });
+  return (_bills||[]).map(b=>({
+    date:(b.invoice_date||b.created_at||'').slice(0,10),
+    invoiceNo:b.invoice_no||'',customerName:b.customer_name||'',
+    customerGstin:b.customer_gstin||b.custGSTIN||'',
+    paymentMode:b.payment_mode||'Cash',status:b.status||'',
+    grandTotal:parseFloat(b.grand_total)||0,paidAmount:parseFloat(b.paid_amount)||0,
+    balanceDue:parseFloat(b.balance_due)||0,
+    discount:parseFloat(b.discount||b.discount_amount)||0,
+    gstAmount:parseFloat(b.gst_amount)||0,
+    taxableAmount:parseFloat(b.taxable_amount||b.subtotal)||0,
+    supplyType:b.supply_type||'intra',
+    items:_billItems(b).map(it=>({name:_itName(it),qty:_itQty(it),
+      rateExGst:_itRate(it),gstRate:_itGSTRate(it),
+      lineTotal:_itLineTotal(it),gstAmount:_itGSTAmt(it),
+      hsn:it.hsn_code||it.hsn||hsnByName[_itName(it).toLowerCase()]||''}))}));
+}
+function _phrTable(headers,rows,totalRow,emptyText){
+  if(!rows.length) return '<div class="phr-empty">'+escHtml(emptyText||'No data for this period.')+'</div>';
+  let h='<div class="phr-wrap"><table class="phr-table"><thead><tr>'
+    +headers.map(x=>'<th>'+escHtml(x)+'</th>').join('')+'</tr></thead><tbody>'
+    +rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('');
+  if(totalRow) h+='<tr class="phr-total">'+totalRow.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
+  return h+'</tbody></table></div>';
+}
+function _phrSection(title,note,bodyHtml,csvName){
+  return '<div class="sec"><div class="sec-t">'+escHtml(title)+'</div>'
+    +(note?'<div class="phr-note">'+escHtml(note)+'</div>':'')+bodyHtml
+    +'<div class="phr-actions"><button class="btn-pri" onclick="_phrExportCsv()">Export CSV</button>'
+    +'<button class="btn-pri phr-print-btn" onclick="_printReport(\'Pharmacy — '+escHtml(title)+'\')">Print</button></div></div>';
+}
+let _phrCsv={name:'pharmacy-report.csv',headers:[],rows:[]};
+function _phrSetCsv(name,headers,rows){ _phrCsv={name,headers,rows}; }
+function _phrExportCsv(){
+  const csv=PharmacyReports.toCsv(_phrCsv.headers,_phrCsv.rows);
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=_phrCsv.name;a.click();
+  toast('Pharmacy report exported','s');
+}
+function _phrFlagBadge(flag,days){
+  if(flag==='expired') return '<span class="phr-badge bad">Expired</span>';
+  if(flag==='near30') return '<span class="phr-badge warn">Expires in '+days+' days</span>';
+  if(flag==='near90') return '<span class="phr-badge warn">Near expiry ('+days+' days)</span>';
+  if(flag==='unknown') return '<span class="phr-badge">Expiry not entered</span>';
+  return '<span class="phr-badge ok">OK</span>';
+}
+
+function renderPharmacyReports(){
+  const el=document.getElementById('report-content');
+  if(!window.PharmacyReports){ el.innerHTML='<div class="phr-empty">Pharmacy reports module could not load. Reload the page.</div>'; return; }
+  if(!PharmacyReports.canViewPharmacyReports(_phrRole())){
+    el.innerHTML='<div style="padding:14px"><div class="sec"><div class="sec-t">Pharmacy Reports</div>'
+      +'<div class="phr-note">Pharmacy reports (profit, purchases and GST) are available to the owner, manager and pharmacist only. Your role does not have access to this section.</div></div><div class="spacer"></div></div>';
+    return;
+  }
+  const chips='<div class="phr-chips">'+_PHR_VIEWS.map(v=>
+    '<button class="chip'+(_phrView===v[0]?' on':'')+'" onclick="_phrSetView(\''+v[0]+'\')">'+v[1]+'</button>').join('')+'</div>';
+  if(!_phrData){
+    el.innerHTML='<div style="padding:14px">'+chips
+      +((window.SbpSwr)?SbpSwr.skeletonRows(5):'<div class="loader"><div class="spinner"></div></div>')
+      +'<div class="spacer"></div></div>';
+    _phrLoad();
+    return;
+  }
+  const range=_phrRange(), today=todayISO(), d=_phrData;
+  let body='';
+  if(_phrView==='daybook'){
+    const r=PharmacyReports.dayBook(_phrBills(),range);
+    _phrSetCsv('pharmacy-day-book.csv',
+      ['Date','Bills','Gross Sales','Discount','Net Sales','GST Collected','Cash','UPI','Card','Other','Net Collected','Khata Outstanding Added'],
+      r.rows.map(x=>[x.date,x.billCount,x.grossSales,x.discount,x.netSales,x.gstCollected,x.cash,x.upi,x.card,x.other,x.netCollected,x.outstandingAdded]));
+    body=_phrSection('Daily Sales / Day Book','Cash, UPI and card show amount collected. Khata shows new outstanding added that day.',
+      _phrTable(['Date','Bills','Gross','Discount','Net Sales','GST','Cash','UPI','Card','Collected','Khata Added'],
+        r.rows.map(x=>[escHtml(x.date),x.billCount,_phrMoney(x.grossSales),_phrMoney(x.discount),_phrMoney(x.netSales),_phrMoney(x.gstCollected),_phrMoney(x.cash),_phrMoney(x.upi),_phrMoney(x.card),_phrMoney(x.netCollected),_phrMoney(x.outstandingAdded)]),
+        ['Total',r.totals.billCount,_phrMoney(r.totals.grossSales),_phrMoney(r.totals.discount),_phrMoney(r.totals.netSales),_phrMoney(r.totals.gstCollected),_phrMoney(r.totals.cash),_phrMoney(r.totals.upi),_phrMoney(r.totals.card),_phrMoney(r.totals.netCollected),_phrMoney(r.totals.outstandingAdded)],
+        'No bills in this period.'));
+  }else if(_phrView==='gst'){
+    const r=PharmacyReports.gstSummary(_phrBills(),range);
+    _phrSetCsv('pharmacy-gst-summary.csv',['GST Rate %','Taxable','CGST','SGST','IGST','Total GST'],
+      r.rateRows.map(x=>[x.rate,x.taxable,x.cgst,x.sgst,x.igst,x.totalGst]));
+    let inner=_phrTable(['GST Rate','Taxable','CGST','SGST','IGST','Total GST'],
+      r.rateRows.map(x=>[x.rate+'%',_phrMoney(x.taxable),_phrMoney(x.cgst),_phrMoney(x.sgst),_phrMoney(x.igst),_phrMoney(x.totalGst)]),
+      ['Total',_phrMoney(r.totals.taxable),_phrMoney(r.totals.cgst),_phrMoney(r.totals.sgst),_phrMoney(r.totals.igst),_phrMoney(r.totals.totalGst)],
+      'No GST sales in this period.');
+    inner+='<div class="phr-sub">B2B / B2C Split</div>'
+      +_phrTable(['Type','Bills','Taxable','GST','Total'],[
+        ['B2B (customer GSTIN entered)',r.b2b.billCount,_phrMoney(r.b2b.taxable),_phrMoney(r.b2b.gst),_phrMoney(r.b2b.total)],
+        ['B2C (no customer GSTIN)',r.b2c.billCount,_phrMoney(r.b2c.taxable),_phrMoney(r.b2c.gst),_phrMoney(r.b2c.total)]],null,'');
+    inner+='<div class="phr-sub">HSN Summary</div>'
+      +(r.hasHsn?_phrTable(['HSN','Qty','Taxable','GST'],
+          r.hsnRows.map(x=>[escHtml(x.hsn),_phrQty(x.qty),_phrMoney(x.taxable),_phrMoney(x.gst)]),null,'')
+        :'<div class="phr-empty">HSN code is not entered for these medicines, so an HSN summary cannot be prepared. Add HSN codes to medicine records to enable this section.</div>');
+    if(r.billsWithoutItems) inner+='<div class="phr-note">'+r.billsWithoutItems+' bill(s) in this period have no item lines loaded, so their GST is in the B2B/B2C split but not in the rate table.</div>';
+    body=_phrSection('GST Summary',r.note,inner);
+  }else if(_phrView==='purchases'){
+    const r=PharmacyReports.purchaseRegister(d.purchases,range);
+    _phrSetCsv('pharmacy-purchase-register.csv',
+      ['Date','Supplier','Supplier Licence','Supplier GSTIN','Invoice No','Medicine','Batch','Expiry','Qty','PTR','Amount','GST Rate %','Estimated Input GST'],
+      r.rows.map(x=>[x.date,x.supplier,x.supplierLicence,x.supplierGstin,x.invoiceNo,x.medicine,x.batchNo,x.expiry,x.qty,x.ptr,x.amount,x.gstRate,x.inputGstEst]));
+    body=_phrSection('Purchase Register','Estimated input GST treats PTR as GST-inclusive. Supplier licence and GSTIN show only when entered.',
+      _phrTable(['Date','Supplier','Licence','GSTIN','Invoice','Medicine','Batch','Expiry','Qty','PTR','Amount','Est. Input GST'],
+        r.rows.map(x=>[escHtml(x.date),escHtml(x.supplier),escHtml(x.supplierLicence||'Not entered'),escHtml(x.supplierGstin||'Not entered'),escHtml(x.invoiceNo||'—'),escHtml(x.medicine),escHtml(x.batchNo),escHtml(x.expiry),_phrQty(x.qty),_phrMoney(x.ptr),_phrMoney(x.amount),_phrMoney(x.inputGstEst)]),
+        ['Total','','','','','', '', '',_phrQty(r.totals.qty),'',_phrMoney(r.totals.amount),_phrMoney(r.totals.inputGstEst)],
+        'No purchases in this period.'));
+  }else if(_phrView==='stock'){
+    const r=PharmacyReports.stockReport(d.medicines,d.batches,today);
+    _phrSetCsv('pharmacy-stock-report.csv',
+      ['Medicine','Schedule','Subcategory','Batch','Expiry','Qty','MRP','PTR','MRP Value','Purchase Value','Status'],
+      r.rows.map(x=>[x.medicine,x.schedule,x.subcategory,x.batchNo,x.expiry,x.qty,x.mrp,x.ptr,x.mrpValue,x.purchaseValue,x.flag]));
+    body=_phrSection('Stock Report','Batch-wise stock value. Near-expiry flags: 30 days and 90 days (expiry month-end).',
+      _phrTable(['Medicine','Schedule','Subcategory','Batch','Expiry','Qty','MRP Value','Purchase Value','Status'],
+        r.rows.map(x=>['<strong>'+escHtml(x.medicine)+'</strong>',escHtml(x.schedule),escHtml(x.subcategory||'—'),escHtml(x.batchNo),escHtml(x.expiry),_phrQty(x.qty),_phrMoney(x.mrpValue),_phrMoney(x.purchaseValue),_phrFlagBadge(x.flag,x.daysToExpiry)]),
+        ['Total ('+r.totals.batches+' batches)','','','','',_phrQty(r.totals.qty),_phrMoney(r.totals.mrpValue),_phrMoney(r.totals.purchaseValue),''],
+        'No stock batches with quantity.'));
+  }else if(_phrView==='expiry'){
+    const r=PharmacyReports.expiryReport(d.medicines,d.batches,d.purchases,today);
+    _phrSetCsv('pharmacy-expiry-report.csv',
+      ['Status','Medicine','Batch','Expiry','Qty','Purchase Value','Supplier'],
+      r.expired.concat(r.near30,r.near90).map(x=>[x.flag,x.medicine,x.batchNo,x.expiry,x.qty,x.purchaseValue,x.supplier]));
+    const tbl=(rows,empty)=>_phrTable(['Medicine','Batch','Expiry','Qty','Purchase Value','Supplier'],
+      rows.map(x=>['<strong>'+escHtml(x.medicine)+'</strong>',escHtml(x.batchNo),escHtml(x.expiry),_phrQty(x.qty),_phrMoney(x.purchaseValue),escHtml(x.supplier||'Not entered')]),null,empty);
+    let inner='<div class="phr-sub">Expired — Loss '+_phrMoney(r.expiredLoss)+'</div>'+tbl(r.expired,'No expired batches.')
+      +'<div class="phr-sub">Expiring Within 30 Days — '+_phrMoney(r.near30Value)+'</div>'+tbl(r.near30,'Nothing expiring within 30 days.')
+      +'<div class="phr-sub">Expiring in 31–90 Days — '+_phrMoney(r.near90Value)+'</div>'+tbl(r.near90,'Nothing expiring in 31–90 days.')
+      +'<div class="phr-sub">Supplier Returns</div>'
+      +(r.returns.length?_phrTable(['Date','Supplier','Invoice','Medicine','Batch','Qty','Amount'],
+          r.returns.map(x=>[escHtml(x.date),escHtml(x.supplier),escHtml(x.invoiceNo||'—'),escHtml(x.medicine),escHtml(x.batchNo),_phrQty(x.qty),_phrMoney(x.amount)]),null,'')
+        :'<div class="phr-empty">'+escHtml(r.returnsNote)+'</div>');
+    body=_phrSection('Expiry & Returns','Expired stock is not for sale. Move near-expiry stock first or arrange supplier return in time.',inner);
+  }else if(_phrView==='lowstock'){
+    const r=PharmacyReports.lowStockReport(d.medicines,d.batches,d.purchases,today,10);
+    _phrSetCsv('pharmacy-low-stock.csv',
+      ['Medicine','Schedule','Subcategory','Sellable Qty','Reorder Threshold','Suggested Reorder Qty','Last Supplier'],
+      r.rows.map(x=>[x.medicine,x.schedule,x.subcategory,x.sellableQty,x.threshold,x.suggestedReorder,x.lastSupplier]));
+    body=_phrSection('Low Stock / Reorder','Sellable quantity excludes expired batches. Threshold is the medicine reorder level, or '+r.defaultThreshold+' when not set. Suggested reorder is a simple guide, not a purchase order.',
+      _phrTable(['Medicine','Schedule','Subcategory','Sellable Qty','Threshold','Suggested Reorder','Last Supplier'],
+        r.rows.map(x=>['<strong>'+escHtml(x.medicine)+'</strong>',escHtml(x.schedule),escHtml(x.subcategory||'—'),_phrQty(x.sellableQty),_phrQty(x.threshold),_phrQty(x.suggestedReorder),escHtml(x.lastSupplier||'Not entered')]),
+        null,'No medicine is at or below its reorder threshold.'));
+  }else if(_phrView==='profit'){
+    const r=PharmacyReports.profitReport(d.register,d.medicines,d.batches,range);
+    _phrSetCsv('pharmacy-profit-by-medicine.csv',
+      ['Medicine','Schedule','Qty Sold','Sales Value ex-GST','Purchase Cost','Gross Profit','Margin %'],
+      r.rows.map(x=>[x.medicine,x.schedule,x.qtySold,x.salesExGst,x.purchaseCost,x.grossProfit,x.marginPct]));
+    let inner=_phrTable(['Medicine','Schedule','Qty Sold','Sales ex-GST','Purchase Cost','Gross Profit','Margin'],
+      r.rows.map(x=>['<strong>'+escHtml(x.medicine)+'</strong>',escHtml(x.schedule),_phrQty(x.qtySold),_phrMoney(x.salesExGst),_phrMoney(x.purchaseCost),_phrMoney(x.grossProfit),x.marginPct.toFixed(1)+'%']),
+      ['Total','',_phrQty(r.totals.qtySold),_phrMoney(r.totals.salesExGst),_phrMoney(r.totals.purchaseCost),_phrMoney(r.totals.grossProfit),r.totals.marginPct.toFixed(1)+'%'],
+      'No pharmacy sales in this period.');
+    if(r.costUnknownRows) inner+='<div class="phr-note">'+r.costUnknownRows+' sale line(s) have no purchase cost recorded, so profit for those lines is overstated. Enter purchase PTR for accurate profit.</div>';
+    body=_phrSection('Profit by Medicine',r.note+' Cost is the sold batch purchase price (PTR).',inner);
+  }else if(_phrView==='registers'){
+    const kinds=[['prescription','Prescription'],['h1','Schedule H1'],['x','Schedule X'],['c','Schedule C']];
+    const r=PharmacyReports.registerReport(d.register,_phrRegKind,range,d.pharmacists);
+    _phrSetCsv('pharmacy-'+_phrRegKind+'-register.csv',
+      ['Serial','Date','Bill','Prescriber','Prescriber Address','Patient','Patient Address','Medicine','Manufacturer','Qty','Batch','Expiry','Pharmacist'],
+      r.rows.map(x=>[x.serial,x.date,x.billNo,x.prescriber,x.prescriberAddress,x.patient,x.patientAddress,x.medicine,x.manufacturer,x.qty,x.batchNo,x.expiry,x.pharmacist]));
+    let inner='<div class="phr-chips">'+kinds.map(k=>
+      '<button class="chip'+(_phrRegKind===k[0]?' on':'')+'" onclick="_phrSetRegKind(\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div>'
+      +'<div class="phr-note">Full registers with print: <a href="pharmacy.html#registers">Registers</a> · <a href="pharmacy.html#prescriptions">Prescriptions</a>. Inspection Book (Form 35) is maintained in Registers.</div>'
+      +_phrTable(['Serial','Date','Bill','Prescriber','Patient','Medicine','Qty','Batch','Expiry','Pharmacist'],
+        r.rows.map(x=>[x.serial,escHtml(x.date),escHtml(x.billNo),escHtml(x.prescriber||'—'),escHtml(x.patient||'—'),'<strong>'+escHtml(x.medicine)+'</strong>',_phrQty(x.qty),escHtml(x.batchNo),escHtml(x.expiry),escHtml(x.pharmacist||'Not entered')]),
+        null,'No entries in this register for the selected period.');
+    inner+='<div class="phr-sub">Inspection Book (Form 35) — '+d.inspections.length+' entries</div>'
+      +_phrTable(['Date','Inspector','Designation','Remarks','Action Taken'],
+        d.inspections.map(x=>[escHtml(x.date),escHtml(x.inspectorName),escHtml(x.designation||'—'),escHtml(x.remarks||'—'),escHtml(x.actionTaken||'—')]),
+        null,'No inspection entries yet. Add them in pharmacy Registers.');
+    body=_phrSection(r.label,'Date-filtered view for the selected period. Keep H1 register 3 years; prescription and Schedule X records at least 2 years.',inner);
+  }else if(_phrView==='outstanding'){
+    const r=PharmacyReports.outstandingReport(d.suppliers,d.customers);
+    _phrSetCsv('pharmacy-outstanding.csv',['Type','Name','Balance','Last Bill / Purchase Date'],
+      r.suppliers.map(x=>['Supplier payable',x.name,x.balance,x.lastDate])
+        .concat(r.customers.map(x=>['Customer khata',x.name,x.balance,x.lastDate])));
+    let inner='<div class="phr-sub">Supplier Outstanding — Total '+_phrMoney(r.supplierTotal)+'</div>'
+      +_phrTable(['Supplier','Balance Payable','Last Purchase Date'],
+        r.suppliers.map(x=>['<strong>'+escHtml(x.name)+'</strong>',_phrMoney(x.balance),escHtml(x.lastDate||'—')]),
+        null,'No supplier outstanding.')
+      +'<div class="phr-sub">Customer Khata Outstanding — Total '+_phrMoney(r.customerTotal)+'</div>'
+      +_phrTable(['Customer','Balance Due','Last Bill Date'],
+        r.customers.map(x=>['<strong>'+escHtml(x.name)+'</strong>',_phrMoney(x.balance),escHtml(x.lastDate||'—')]),
+        null,'No customer khata outstanding.');
+    body=_phrSection('Outstanding','Supplier payable from the supplier ledger; customer khata from customer balances.',inner);
+  }
+  el.innerHTML='<div style="padding:14px">'+chips+body+'<div class="spacer"></div></div>';
+}
+function _phrSetView(v){ _phrView=v; renderPharmacyReports(); }
+function _phrSetRegKind(k){ _phrRegKind=k; renderPharmacyReports(); }
+async function _phrLoad(){
+  if(_phrLoading) return;
+  _phrLoading=true;
+  const sid=_shopId||localStorage.getItem('sbp_shop_id');
+  try{
+    if(window.SbpSwr){
+      await SbpSwr.swr({storage:localStorage,base:'sbp_pharm_reports',shopId:sid,
+        ttlMs:60000,emptyIsMiss:false,
+        retryLabel:'Could not update pharmacy reports — showing saved data',
+        onSkeleton:function(){},
+        onData:function(data){ _phrData=data;
+          if(_curTab==='pharmacy') renderPharmacyReports(); },
+        fetcher:_phrFetch,
+        onError:function(e,info){ if(!info.hasCache) _phrLoadError(e); }});
+    }else{
+      _phrData=await _phrFetch();
+      if(_curTab==='pharmacy') renderPharmacyReports();
+    }
+  }catch(e){ if(!_phrData) _phrLoadError(e); }
+  _phrLoading=false;
+}
+function _phrLoadError(e){
+  const el=document.getElementById('report-content');
+  if(_curTab!=='pharmacy'||!el) return;
+  el.innerHTML='<div style="padding:14px"><div class="sec"><div class="sec-t">Pharmacy Reports</div>'
+    +'<div class="phr-note">Could not load pharmacy data: '+escHtml(e&&e.message?e.message:e)+'</div>'
+    +'<div class="phr-actions"><button class="btn-pri" onclick="_phrData=null;renderPharmacyReports()">Retry</button></div></div><div class="spacer"></div></div>';
+}
+
 async function init(){
   if(_theme==='light'){document.documentElement.setAttribute('data-theme','light');document.getElementById('theme-btn').textContent='🌙'}
   // STEP 1: Render immediately from local data — no network wait
@@ -1522,7 +1856,12 @@ async function init(){
   _custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
   try{
     const params=new URLSearchParams(window.location.search);
+    if(_phrIsPharmacyShop()){
+      const _pt=document.getElementById('tab-pharmacy');
+      if(_pt) _pt.style.display='';
+    }
     if(params.get('tab')==='gst') showTab('gst');
+    else if(params.get('tab')==='pharmacy'&&_phrIsPharmacyShop()) showTab('pharmacy');
     else renderSales();
   }catch(e){
     document.getElementById('report-content').innerHTML='<div style="padding:40px;text-align:center;color:var(--t2)">📊 No data yet — create some bills first!</div>';

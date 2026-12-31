@@ -1069,7 +1069,8 @@ function bindCart(){
         var saleLive={billNo:'PH-'+(state.billSeq++),date:new Date().toISOString().slice(0,10),
           licenceNo:licLive,items:cart,total:cart.reduce(function(s,i){return s+i.qty*i.price;},0)};
         var saleRes=await DATA.recordSale(SHOP_ID, saleLive,
-          {pharmacistId:(P.primaryPharmacist(state.profile)||{}).id});
+          {pharmacistId:(P.primaryPharmacist(state.profile)||{}).id,
+           pharmacistName:(P.primaryPharmacist(state.profile)||{}).name||''});
         cart=[]; await reloadLive(); render();
         var saved=state.sales.filter(function(x){return x.billNo===saleLive.billNo;})[0];
         if(saved) saved.licenceNo=licLive;
@@ -1113,7 +1114,7 @@ function registerRows(kind){
     sale.items.forEach(function(i){
       var rx=i.prescription||{}, batch=i.allocations.map(function(a){return a.batchNo;}).join(', '),
           exp=i.allocations.map(function(a){return String(a.expiry).slice(0,7);}).join(', ');
-      var base=[++serial,sale.date,sale.billNo,rx.prescriberName||'',rx.prescriberAddress||'',rx.patientName||'',rx.patientAddress||'',i.brand,i.manufacturer||'',i.qty,batch,exp,rx.pharmacistName||'',P.retentionUntil(kind,sale.date)];
+      var base=[++serial,sale.date,sale.billNo,rx.prescriberName||'',rx.prescriberAddress||'',rx.patientName||'',rx.patientAddress||'',i.brand,i.manufacturer||'',i.qty,batch,exp,rx.pharmacistName||(P.primaryPharmacist(state.profile)||{}).name||'',P.retentionUntil(kind,sale.date)];
       if(kind==='prescription' && P.RX_SCHEDULES.indexOf(i.schedule)>=0) rows.push(base);
       if(kind==='h1' && i.schedule==='H1') rows.push(base);
       if(kind==='x' && i.schedule==='X') rows.push(base.concat([rx.duplicateRetained?'Yes':'No']));

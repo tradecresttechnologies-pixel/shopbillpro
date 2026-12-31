@@ -1049,13 +1049,15 @@ function _pharmApplyPosData(data){
   window._pharmMedicines=(data&&data.medicines)||[];
   window._pharmBatches=(data&&data.batches)||[];
   window._pharmPharmacistId=(data&&data.pharmacistId)||null;
+  window._pharmPharmacistName=(data&&data.pharmacistName)||'';
   _pharmMergeLoaded();
   if(document.getElementById('pos-grid')) renderPOS(document.getElementById('pos-search-inp')?.value||'');
 }
 function _pharmPersistPosCache(){
   if(window.SbpSwr&&_shopId) SbpSwr.write(localStorage,'sbp_pharm_pos',_shopId,
     {medicines:window._pharmMedicines||[],batches:window._pharmBatches||[],
-     pharmacistId:window._pharmPharmacistId||null});
+     pharmacistId:window._pharmPharmacistId||null,
+     pharmacistName:window._pharmPharmacistName||''});
 }
 async function _pharmLoadIntoPOS(force){
   if(!_pharmShop()) return;
@@ -3542,7 +3544,7 @@ async function retryPendingSync(btn){
         if(reg.error||!(reg.data||[]).length){
           const PD=window.PharmacyData||window.SBPPharmacyData;
           await PD.create(_sb).recordSale(_shopId,sale,
-            {pharmacistId:bill._pharmPharmacistId||window._pharmPharmacistId||null,skipBridge:true});
+            {pharmacistId:bill._pharmPharmacistId||window._pharmPharmacistId||null,pharmacistName:window._pharmPharmacistName||'',skipBridge:true});
         }
       }
       cached=cached.map(b=>String(b.id)===String(bill.id)
@@ -3733,7 +3735,7 @@ async function confirmPOSCheckout(){
           const PD=window.PharmacyData||window.SBPPharmacyData;
           const _pharmRes=await PD.create(_sb).recordSale(_shopId,
             PharmacyWire.saleFromCoreBill({invoiceNo:invNo,date:todayISO(),customerName:custName,customerWa:custWA,paymentMode:_pcoPayMethod,paidAmount:paid,discount:billDisc},_pharmBuilt.saleItems),
-            {pharmacistId:window._pharmPharmacistId||null,skipBridge:true});
+            {pharmacistId:window._pharmPharmacistId||null,pharmacistName:window._pharmPharmacistName||'',skipBridge:true});
           // Reflect batch deduction locally so the next bill sees true stock.
           (_pharmBuilt.saleItems||[]).forEach(si=>{
             (si.allocations||[]).forEach(a=>{
