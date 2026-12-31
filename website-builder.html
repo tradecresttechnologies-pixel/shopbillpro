@@ -1340,6 +1340,7 @@ body{
           <div class="gen-stat-box"><div class="gen-stat-v" id="gen-photos">0</div><div class="gen-stat-l">Photos</div></div>
         </div>
         <div class="gen-divider"></div>
+        <div id="ai-status" role="status" style="font-size:12.5px;line-height:1.5;color:var(--muted);margin-bottom:12px"></div>
         <div style="display:flex;gap:8px;margin-bottom:0">
           <button type="button" class="btn btn-sm" style="flex-shrink:0;padding:11px 14px" onclick="handleSaveAll()">&#128190; <span class="lang-en">Save</span></button>
           <button type="button" class="gen-btn" id="generate-btn" onclick="handleGenerate()">
@@ -1374,13 +1375,18 @@ body{
       </div>
     </div>
     <div class="preview-pane" id="preview-pane-body">
-      <iframe class="preview-frame" id="preview-iframe" style="display:none"></iframe>
+      <iframe class="preview-frame" id="preview-iframe" title="Website live preview" style="display:none"></iframe>
       <div class="preview-empty" id="preview-empty">
         <div class="preview-empty-em">✨</div>
         <div>
           <span class="lang-en">Generate to see your website here</span>
           <span class="lang-hi">वेबसाइट यहाँ दिखेगी</span>
         </div>
+      </div>
+      <div class="preview-empty" id="preview-blocked" style="display:none">
+        <div class="preview-empty-em">&#128064;</div>
+        <div>Preview could not load here.<br>Your website is ready &mdash; open it in a new tab to see it.</div>
+        <a id="preview-blocked-link" href="#" target="_blank" rel="noopener" style="color:var(--acc);font-weight:600;margin-top:8px">Open website in new tab &rarr;</a>
       </div>
     </div>
     <div class="preview-foot" id="preview-foot" style="display:none">
@@ -1436,6 +1442,7 @@ body{
 <script src="lib/pharmacy-core.js"></script>
 <script src="lib/pharmacy-builder.js"></script>
 <script src="lib/builder-generate.js"></script>
+<script src="lib/builder-preview.js"></script>
 <script src="lib/pharmacy-data.js?v=1"></script>
 
 <script>
@@ -1464,6 +1471,8 @@ let _doctors  = [];              // F4: healthcare macro repeating group
 let _amenities = [];             // v4.8c: selected amenity names
 let _editingSvcId = null;
 let _previewMode = 'desktop';
+let _lastGeneratedHtml = '';   // just-generated HTML for instant srcdoc preview
+let _previewWatchTimer = null;
 let _pharmacyTheme = 'teal';
 let _pharmacySnapshot = null;
 
@@ -2580,7 +2589,11 @@ function pharmacyPreview(){
     place: { area: builderFieldValue('c-area'), city: builderFieldValue('c-city') }
   });
   const iframe = $('preview-iframe'), empty = $('preview-empty'), foot = $('preview-foot');
-  iframe.srcdoc = html; iframe.style.display = 'block';
+  _lastGeneratedHtml = html;
+  if (window.SBPBuilderPreview) window.SBPBuilderPreview.applyPreview(iframe, { mode:'srcdoc', html: html });
+  else iframe.srcdoc = html;
+  iframe.style.display = 'block';
+  hidePreviewBlocked();
   if (empty) empty.style.display = 'none';
   if (foot) foot.style.display = 'flex';
   $('preview-slug-display').textContent = 'Pharmacy website preview';
@@ -2747,7 +2760,7 @@ async function generateTemplateFallback(payload, explained){
     }
     if (r.error) return { ok:false, error: r.error.message };
     if (!r.data || !r.data.ok) return { ok:false, error: (r.data && (r.data.reason || r.data.error)) || 'record failed' };
-    return { ok:true, slug: r.data.slug };
+    return { ok:true, slug: r.data.slug, html: html };
   } catch(e){
     return { ok:false, error: (e && e.message) || String(e) };
   }
@@ -2806,9 +2819,13 @@ async function handleGenerate(){
           (fb.error ? ' Template fallback also failed: ' + fb.error : ''), 'e');
         return;
       }
+      _lastGeneratedHtml = fb.html || _lastGeneratedHtml;
+      setAiStatus(explained);
       toast('AI generation unavailable: ' + explained.plain +
         ' Premium template website generated from your details instead. Click Push Live to publish.');
     } else {
+      _lastGeneratedHtml = '';
+      setAiStatus({ ok: true });
       toast('Website generated! Click Push Live to publish.');
     }
     await loadWebsiteState();
@@ -2856,6 +2873,7 @@ async function publishPharmacyStockAndRegenerate(){
   };
   const fb = await generateTemplateFallback(payload, { code: 'stock_publish_refresh' });
   if (!fb.ok) throw new Error('Stock published (' + res.count + ' medicines) but website refresh failed: ' + fb.error);
+  if (fb.html) _lastGeneratedHtml = fb.html;
   updatePharmacyMeter();
   return res.count;
 }
@@ -2983,42 +3001,101 @@ function setPreviewMode(mode){
   $('preview-pane-body').classList.toggle('mobile', mode === 'mobile');
 }
 
+function hidePreviewBlocked(){
+  const b = $('preview-blocked'); if (b) b.style.display = 'none';
+}
+function showPreviewBlocked(linkHref){
+  const iframe = $('preview-iframe'), empty = $('preview-empty'), b = $('preview-blocked');
+  if (iframe) iframe.style.display = 'none';
+  if (empty) empty.style.display = 'none';
+  if (b) b.style.display = 'flex';
+  const link = $('preview-blocked-link');
+  if (link && linkHref) link.href = linkHref;
+  const foot = $('preview-foot'); if (foot) foot.style.display = 'flex';
+}
+/* Owner-safe AI status line (no provider/key details; support code kept).
+   Persisted per shop so reopening the builder still explains template mode. */
+function setAiStatus(input){
+  const el = $('ai-status'); if (!el || !window.SBPBuilderPreview) return;
+  const st = window.SBPBuilderPreview.aiStatus(input);
+  el.textContent = st.text;
+  el.style.color = st.tone === 'ok' ? 'var(--ok)' : (st.tone === 'warn' ? 'var(--warn)' : 'var(--muted)');
+  try {
+    if (_shopId && input) localStorage.setItem('sbp_ai_status_' + _shopId, JSON.stringify(input.ok ? { ok:true } : { code: st.code }));
+  } catch(_){}
+}
+function restoreAiStatus(){
+  let saved = null;
+  try { if (_shopId) saved = JSON.parse(localStorage.getItem('sbp_ai_status_' + _shopId) || 'null'); } catch(_){}
+  setAiStatus(saved);
+}
+/* Saved draft HTML lets the preview render via srcdoc even before
+   Push Live (unpublished /s/ may not resolve) and even if framing
+   /s/ is blocked. Owner's own row only; failure is silent. */
+async function loadDraftHtml(){
+  try {
+    if (!_shopId) return;
+    const { data, error } = await _sb.from('sbp_shop_websites')
+      .select('ai_generated_html, slug, ai_published')
+      .eq('shop_id', _shopId).maybeSingle();
+    if (error || !data) return;
+    if (!_websiteState) _websiteState = { ok:true };
+    if (data.ai_generated_html) {
+      _websiteState.ai_html = data.ai_generated_html;
+      _websiteState.has_ai_draft = true;
+    }
+    if (!_websiteState.slug && data.slug) _websiteState.slug = data.slug;
+    if (data.ai_published) _websiteState.ai_published = true;
+  } catch(e){ console.warn('draft html load:', e); }
+}
+
 function updatePreview(){
   const iframe = $('preview-iframe');
   const empty  = $('preview-empty');
   const foot   = $('preview-foot');
+  const api = window.SBPBuilderPreview;
+  const plan = api ? api.planPreview(_websiteState, _lastGeneratedHtml)
+                   : { mode:'empty', slug:'', linkHref:'', label:'' };
 
-  // Show preview if draft exists OR site is published (both prove HTML exists)
-  const canPreview = _websiteState && (_websiteState.has_ai_draft || _websiteState.ai_published);
-  if (!canPreview){
+  if (plan.mode === 'empty'){
     if(iframe) iframe.style.display = 'none';
     if(empty)  empty.style.display  = 'flex';
     if(foot)   foot.style.display   = 'none';
+    hidePreviewBlocked();
     return;
   }
 
-  const slug = _websiteState.slug || '';
+  hidePreviewBlocked();
+  if (api) api.applyPreview(iframe, plan);
+  if(iframe) iframe.style.display = 'block';
+  if(empty)  empty.style.display  = 'none';
+  if(foot)   foot.style.display   = 'flex';
+  const disp = $('preview-slug-display');
+  const link = $('preview-link');
+  if(disp) disp.textContent = plan.label || 'Draft preview';
+  if(link && plan.linkHref) link.href = plan.linkHref;
 
-  // Always load preview via /s/slug (works whether published or not,
-  // since we just published via sbp_record_ai_website_generation which
-  // sets the HTML in the DB — the public page always resolves).
-  if (slug){
-    if(iframe) {
-      iframe.src = '/s/' + slug + '?t=' + Date.now();
-      iframe.style.display = 'block';
-    }
-    if(empty)  empty.style.display  = 'none';
-    if(foot)   foot.style.display   = 'flex';
-    const disp = $('preview-slug-display');
-    const link = $('preview-link');
-    if(disp) disp.textContent = '/s/' + slug;
-    if(link) link.href = '/s/' + slug;
-  } else if (_websiteState.ai_html){
-    if(iframe) { iframe.srcdoc = _websiteState.ai_html; iframe.style.display = 'block'; }
-    if(empty)  empty.style.display  = 'none';
-    if(foot)   foot.style.display   = 'flex';
-    const disp = $('preview-slug-display');
-    if(disp) disp.innerHTML = '<span class="lang-en">Draft</span>';
+  // src-mode fallback: if the browser still refuses to frame /s/
+  // (CSP/header change), show a plain message + Open in new tab
+  // instead of a grey broken box.
+  if (_previewWatchTimer) { clearTimeout(_previewWatchTimer); _previewWatchTimer = null; }
+  if (plan.mode === 'src' && iframe){
+    const requested = plan.src, href = plan.linkHref;
+    iframe.onload = function(){
+      let loadedHref = '', readable = true;
+      try { loadedHref = iframe.contentWindow.location.href; }
+      catch(e){ readable = false; }
+      if (api && api.isFrameBlocked(requested, loadedHref, readable)) showPreviewBlocked(href);
+    };
+    _previewWatchTimer = setTimeout(function(){
+      let loadedHref = '', readable = true;
+      try { loadedHref = iframe.contentWindow.location.href; }
+      catch(e){ readable = false; }
+      if (iframe.dataset.previewMode === 'src' && api &&
+          api.isFrameBlocked(requested, loadedHref, readable)) showPreviewBlocked(href);
+    }, 6000);
+  } else if (iframe) {
+    iframe.onload = null;
   }
 }
 
@@ -3080,6 +3157,8 @@ async function loadWebsiteState(){
           }
         }
       }
+      await loadDraftHtml();
+      restoreAiStatus();
       updatePublishButton();
       updatePreview();
     }

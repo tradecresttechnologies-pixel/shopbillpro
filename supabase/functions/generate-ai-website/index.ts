@@ -55,6 +55,11 @@ function vaultKeyFor(provider: string): { keyName: string; envFallback: string }
 
 async function getApiKey(provider: string): Promise<string> {
   const { keyName, envFallback } = vaultKeyFor(provider);
+  // Edge Function Secret (GROQ_API_KEY / ANTHROPIC_API_KEY) wins over
+  // Vault: support rotates a rejected key in Dashboard > Edge
+  // Functions > Secrets, and a stale Vault copy must not silently
+  // override the fresh secret (2026-12-31 ai_key_invalid loop).
+  if (envFallback && envFallback.length > 10) return envFallback;
   if (sbAdmin) {
     try {
       const { data, error } = await sbAdmin.rpc("_internal_get_ai_secret", { p_key: keyName });
