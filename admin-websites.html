@@ -567,7 +567,7 @@ async function grantQuota(){
     p_admin_token: token(), p_shop_id: _currentShopId, p_bonus_count: n, p_reason: reason
   });
   if (error || !data?.ok){ toast('Failed: ' + (error?.message || data?.error), true); return; }
-  toast(`Granted ${n} bonus generations ✓ (used: ${esc(data.previous_used)} → ${esc(data.new_used)})`);
+  toast(`Granted ${n} bonus generations ✓ (bonus total: ${esc(data.bonus_total ?? n)})`);
   loadList();
 }
 

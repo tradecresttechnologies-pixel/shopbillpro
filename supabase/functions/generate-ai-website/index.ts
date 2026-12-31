@@ -352,7 +352,7 @@ Deno.serve(async (req) => {
     // 1. Pre-flight quota check
     const stateResp = await sb.rpc("sbp_get_website_builder_state");
     if (stateResp.error) throw new Error("state_rpc_failed: " + stateResp.error.message);
-    const state = stateResp.data as { ok: boolean; shop?: { id?: string }; tier?: { can_generate?: boolean; block_reason?: string } };
+    const state = stateResp.data as { ok: boolean; shop?: { id?: string }; tier?: { can_generate?: boolean; block_reason?: string; used_this_month?: number; monthly_limit?: number; remaining?: number; reset_date?: string } };
     if (!state?.ok) {
       return new Response(JSON.stringify({ ok: false, error: "no_shop" }), {
         status: 400,
@@ -360,8 +360,14 @@ Deno.serve(async (req) => {
       });
     }
     if (!state.tier?.can_generate) {
+      // Quota counts SUCCESSFUL AI generations only (record RPC runs
+      // after provider success); this pre-flight check itself and any
+      // provider/key failure never consume quota. Template fallback
+      // on the client is never quota-blocked.
       return new Response(
-        JSON.stringify({ ok: false, error: "quota_exhausted", reason: state.tier?.block_reason }),
+        JSON.stringify({ ok: false, error: "quota_exhausted", reason: state.tier?.block_reason,
+          used: state.tier?.used_this_month ?? null, limit: state.tier?.monthly_limit ?? null,
+          remaining: 0, reset_date: state.tier?.reset_date ?? null }),
         { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

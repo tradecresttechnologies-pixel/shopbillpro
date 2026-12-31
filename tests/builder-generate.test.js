@@ -21,7 +21,7 @@ e = G.explainGenerationError({ message: 'claude_api_error: 401 invalid x-api-key
 eq(e.code, 'ai_key_invalid', '401 code');
 e = G.explainGenerationError({ error: 'quota_exhausted', reason: 'Monthly limit reached' });
 eq(e.code, 'quota_exhausted', 'quota code');
-ok(/Monthly limit/.test(e.plain), 'quota reason kept');
+ok(/template website can still be generated and published/.test(e.plain), 'quota message: template publishable, no dead end');
 e = G.explainGenerationError({ message: 'pharmacy_guardrail_failed: missing Drug Licence Form 20 number' });
 eq(e.code, 'pharmacy_guardrail_failed', 'guardrail code');
 e = G.explainGenerationError({ error: 'pharmacy_fields_missing', errors: ['Pharmacist consent is required.'] });

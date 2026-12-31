@@ -2714,7 +2714,7 @@ async function handleSaveAll(){
 // Pharmacy: premium pharmacy-public design, entered licence/pharmacist
 // data only (validateGeneratedHtml re-checked). Generic: template from
 // entered identity/services/gallery. Recorded via template RPC (no AI
-// quota burn); pre-migration-121 DBs fall back to the AI record RPC.
+// quota burn); pre-migration-121 DBs save directly (never the AI RPC).
 async function generateTemplateFallback(payload, explained){
   try {
     const gen = window.SBPBuilderGenerate;
@@ -2756,7 +2756,30 @@ async function generateTemplateFallback(payload, explained){
     };
     let r = await _sb.rpc('sbp_record_template_website_generation', { p_payload: recordPayload });
     if (r.error && /function|schema cache|not find/i.test(r.error.message || '')){
-      r = await _sb.rpc('sbp_record_ai_website_generation', { p_payload: recordPayload });
+      /* Pre-migration-121 DB: save the template DIRECTLY as the shop
+         owner. NEVER via sbp_record_ai_website_generation — that RPC
+         burns AI quota and is blocked when quota is exhausted, which
+         is exactly how template fallbacks ate the monthly AI limit
+         (2026-12-31) and then dead-ended. Direct save touches no
+         quota counter. */
+      const upd = await _sb.from('sbp_shop_websites').update({
+        ai_generated_html: html, ai_provider: 'template',
+        ai_design_style: payload.design_style, ai_color_primary: payload.color_primary,
+        ai_color_primary_hex: payload.color_primary_hex, ai_color_accent: payload.color_accent,
+        ai_color_accent_hex: payload.color_accent_hex, ai_headline: payload.headline,
+        ai_description: payload.description, ai_business_type: payload.business_type,
+        ai_last_generated_at: new Date().toISOString(), updated_at: new Date().toISOString()
+      }).eq('shop_id', _shopId).select('slug').maybeSingle();
+      if (upd.error) return { ok:false, error: upd.error.message };
+      if (!upd.data) return { ok:false, error: 'website row not found — tap Save first, then Generate again' };
+      try {
+        await _sb.from('sbp_website_pages').upsert({
+          shop_id: _shopId, page_slug: 'home', page_label: 'Home',
+          generated_html: html, generated_at: new Date().toISOString(),
+          display_order: 0, is_active: true, updated_at: new Date().toISOString()
+        }, { onConflict: 'shop_id,page_slug' });
+      } catch(_){ /* legacy column above is the publish source */ }
+      return { ok:true, slug: upd.data.slug, html: html };
     }
     if (r.error) return { ok:false, error: r.error.message };
     if (!r.data || !r.data.ok) return { ok:false, error: (r.data && (r.data.reason || r.data.error)) || 'record failed' };
@@ -2781,6 +2804,9 @@ async function handleGenerate(){
   if (await handleSaveAll() === false) return;
   await refreshPharmacyLiveSnapshot();
 
+  // Latest attempt only: clear any stale status (e.g. an old
+  // ai_key_invalid from before the key was fixed) before trying again.
+  setAiStatus({ checking: true });
   // Single-page generation — one call to Edge Function generates the whole site.
   loadingOn('ShopBill Pro AI is building your website…\nTakes 15–30 seconds');
 
@@ -2815,6 +2841,7 @@ async function handleGenerate(){
       console.warn('[builder] AI generation failed:', explained);
       const fb = await generateTemplateFallback(payload, explained);
       if (!fb.ok){
+        setAiStatus(explained);
         toast('Generation failed: ' + explained.plain + ' (code: ' + explained.code + ')' +
           (fb.error ? ' Template fallback also failed: ' + fb.error : ''), 'e');
         return;
@@ -2846,6 +2873,7 @@ async function handleGenerate(){
 
     const _eb = $('gen-btn-text-en'); if (_eb) _eb.textContent = 'Regenerate Website';
   } catch(e){
+    setAiStatus({ code: 'generation_failed' });
     toast('Generation error: ' + (e.message || e), 'e');
   } finally {
     loadingOff();
@@ -3021,13 +3049,20 @@ function setAiStatus(input){
   el.textContent = st.text;
   el.style.color = st.tone === 'ok' ? 'var(--ok)' : (st.tone === 'warn' ? 'var(--warn)' : 'var(--muted)');
   try {
-    if (_shopId && input) localStorage.setItem('sbp_ai_status_' + _shopId, JSON.stringify(input.ok ? { ok:true } : { code: st.code }));
+    if (!_shopId) return;
+    if (!input || input.checking) localStorage.removeItem('sbp_ai_status_' + _shopId);
+    else localStorage.setItem('sbp_ai_status_' + _shopId, JSON.stringify(
+      input.ok ? { ok:true, ts: Date.now() }
+               : { code: st.code, resetDate: st.resetDate || '', ts: Date.now() }));
   } catch(_){}
 }
 function restoreAiStatus(){
   let saved = null;
   try { if (_shopId) saved = JSON.parse(localStorage.getItem('sbp_ai_status_' + _shopId) || 'null'); } catch(_){}
-  setAiStatus(saved);
+  const api = window.SBPBuilderPreview;
+  const fresh = api && api.resolveSavedAiStatus ? api.resolveSavedAiStatus(saved) : null;
+  if (saved && !fresh) { try { localStorage.removeItem('sbp_ai_status_' + _shopId); } catch(_){} }
+  setAiStatus(fresh);
 }
 /* Saved draft HTML lets the preview render via srcdoc even before
    Push Live (unpublished /s/ may not resolve) and even if framing
