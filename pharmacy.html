@@ -387,7 +387,7 @@ function viewMedicines(){
     + '</div><div class="ph-actions"><button class="ph-btn" type="submit">Add Medicine</button></div></form></div>';
   html+=aiStockCardHtml();
   html+='<div class="ph-card" style="margin-top:16px"><div class="k">Import Stock CSV (Marg / Busy / Vyapar)</div>'
-    + '<p class="ph-sub">Columns are matched automatically: Item Name, Generic, Company, Batch, Expiry, Quantity, MRP, PTR. Review the preview before importing.</p>'
+    + '<p class="ph-sub">Columns are matched automatically: Item Name, Generic, Company, Batch, Expiry, Quantity, MRP, PTR, Schedule (OTC/H/H1/X). Review the preview before importing — medicines without a schedule are imported as OTC and flagged.</p>'
     + '<input type="file" id="csvFile" accept=".csv,text/csv"><div id="csvPreview"></div></div>';
   html+='<div class="ph-card" style="margin-top:16px"><div class="k">Drug Database — Search Medicines</div><input id="drugSearch" type="search" placeholder="Search brand, generic, manufacturer, schedule..." style="width:100%;margin-top:10px;padding:11px 12px;border:1px solid var(--bord,#ddd);border-radius:10px;background:transparent;color:inherit">'
     + '<label style="display:inline-block;margin:10px 16px 0 0"><input type="checkbox" id="coldOnly" style="width:auto"> Cold-chain only</label>'
@@ -399,7 +399,11 @@ function viewMedicines(){
         return '<tr data-cold="'+(m.coldChain?'1':'0')+'" data-dpco="'+(num(m.dpcoPrice)>0?'1':'0')+'" data-search="'+esc((m.brand+' '+m.generic+' '+m.manufacturer+' '+m.schedule+(m.coldChain?' cold chain refrigerated':'')).toLowerCase())+'"><td><strong>'+esc(m.brand)+'</strong>'
           +(m.coldChain?' <span class="ph-tag t-info">Cold Chain — Refrigerated</span>':'')
           +'<br><span style="color:var(--muted)">'+esc(m.generic)+' '+esc(m.strength)+' · '+esc(m.manufacturer)+'</span></td>'
-          +'<td>'+scheduleTag(m.schedule)+'</td><td>'+inr(m.mrp)+(num(m.dpcoPrice)>0?'<br><span style="color:var(--muted)">DPCO ceiling: '+inr(m.dpcoPrice)+'</span>':'')+'</td><td><strong>'+qty+'</strong></td>'
+          +'<td>'+(roleCan('pharmacy_purchase')
+            ? '<select data-med-schedule="'+esc(m.id)+'" data-med-brand="'+esc(m.brand)+'" title="Change schedule" style="width:auto;padding:6px 8px;border:1px solid var(--bord,#ddd);border-radius:8px;background:transparent;color:inherit">'
+              +P.SCHEDULES.map(function(x){return '<option value="'+x+'"'+(m.schedule===x?' selected':'')+'>'+x+'</option>';}).join('')+'</select>'
+            : scheduleTag(m.schedule))
+          +'</td><td>'+inr(m.mrp)+(num(m.dpcoPrice)>0?'<br><span style="color:var(--muted)">DPCO ceiling: '+inr(m.dpcoPrice)+'</span>':'')+'</td><td><strong>'+qty+'</strong></td>'
           +'<td>'+bs.map(function(b){return esc(b.batchNo)+' · exp '+esc(String(b.expiry).slice(0,7))+' · '+b.qty+(P.isExpired(b)?' <span class="ph-tag t-bad">Expired — Not for Sale</span>':'');}).join('<br>')+'</td>'
           +'<td>'+(qty<=num(m.reorderLevel||10)?'<span class="ph-tag t-warn">Low Stock</span>':'<span class="ph-tag t-ok">In Stock</span>')+'</td></tr>';
       }).join('')+'</table></div>';
@@ -453,6 +457,21 @@ function bindMedicines(){
     if(num(d.qty)>0) state.batches.push({id:'b'+Date.now(),medicineId:id,batchNo:d.batchNo||'—',expiry:P.normalizeExpiry(d.expiry),qty:num(d.qty),cost:num(d.ptr)});
     save(); render(); FB.toast('Medicine saved — ' + d.brand);
   };
+  document.querySelectorAll('[data-med-schedule]').forEach(function(sel){
+    sel.onchange=async function(){
+      var medId=sel.dataset.medSchedule, brand=sel.dataset.medBrand, next=sel.value;
+      var cur=(state.medicines.filter(function(m){return m.id===medId;})[0]||{}).schedule||'OTC';
+      if(P.RX_SCHEDULES.indexOf(cur)>=0 && next==='OTC' &&
+         !confirm(brand+' is Schedule '+cur+'. Changing to OTC means it can be billed without a prescription. Continue?')){
+        sel.value=cur; return;
+      }
+      try{
+        if(isLive()){ await DATA.updateMedicineSchedule(SHOP_ID, medId, next); await reloadLive(); }
+        else { state.medicines.forEach(function(m){ if(m.id===medId) m.schedule=next; }); save(); }
+        render(); FB.toast('Schedule updated — '+brand+' is now Schedule '+next+'.');
+      }catch(err){ sel.value=cur; FB.toast('Schedule could not be updated. '+(err&&err.message?err.message:'Please try again.'), 'error', 5200); }
+    };
+  });
   var file=document.getElementById('csvFile');
   if(file) file.onchange=function(){
     var f=file.files[0]; if(!f) return;
@@ -460,8 +479,16 @@ function bindMedicines(){
       var res=P.importStockCSV(text); csvPending=res.items;
       document.getElementById('csvPreview').innerHTML =
         (res.errors.length?'<div class="ph-alert a-warn">'+res.errors.map(esc).join('<br>')+'</div>':'')
-        + '<p><strong>'+res.items.length+' medicines found.</strong> '+res.items.slice(0,5).map(function(i){return esc(i.brand);}).join(', ')+(res.items.length>5?'…':'')+'</p>'
-        + '<button class="ph-btn" id="csvImport">Import '+res.items.length+' Medicines</button>';
+        + ((res.warnings||[]).length?'<div class="ph-alert a-warn"><strong>Schedule check:</strong><br>'+res.warnings.map(esc).join('<br>')+'</div>':'')
+        + '<p><strong>'+res.items.length+' medicines found.</strong> Check the schedule of every medicine before importing.</p>'
+        + '<div style="overflow-x:auto;max-height:320px;overflow-y:auto"><table class="ph"><tr><th>Medicine</th><th>Schedule</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>MRP</th></tr>'
+        + res.items.map(function(i){
+            return '<tr><td><strong>'+esc(i.brand)+'</strong>'+(i.generic?'<br><span style="color:var(--muted)">'+esc(i.generic)+'</span>':'')+'</td>'
+              +'<td>'+scheduleTag(i.schedule)+(i.scheduleWarning?' <span class="ph-tag t-warn" title="'+esc(i.scheduleWarning)+'">Check</span>':'')+'</td>'
+              +'<td>'+esc(i.batchNo||'—')+'</td><td>'+esc(String(i.expiry||'').slice(0,7))+'</td><td>'+i.qty+'</td><td>'+inr(i.mrp)+'</td></tr>';
+          }).join('')
+        + '</table></div>'
+        + '<div class="ph-actions"><button class="ph-btn" id="csvImport">Import '+res.items.length+' Medicines</button></div>';
       document.getElementById('csvImport').onclick=async function(){
         if(isLive()){
           try{ await DATA.importMedicines(SHOP_ID, csvPending); await reloadLive(); render();
