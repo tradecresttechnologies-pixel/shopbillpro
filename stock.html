@@ -49,6 +49,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
 <script src="lib/pharmacy-wire.js"></script>
+<script src="lib/sbp-swr.js?v=1"></script>
 <script src="conversion.js"></script>
 <script src="scanner.js"></script>
 
@@ -998,6 +999,17 @@ async function loadPharmacyStock(){
   if(banner)banner.style.display='block';
   const si=document.getElementById('stock-search');
   if(si)si.placeholder='Search medicine brand, generic, barcode or product...';
+  /* Cached POS medicines render instantly; fresh replaces in place. */
+  if(window.SbpSwr){
+    const c=SbpSwr.read(localStorage,'sbp_pharm_pos',_shopId);
+    if(c&&c.data&&c.data.medicines&&c.data.medicines.length){
+      const items=window.PharmacyWire.medicinesToPosItems(c.data.medicines,c.data.batches||[]);
+      items.forEach(it=>{it.low_stock_alert=(it._medicine&&Number(it._medicine.reorderLevel))||10;});
+      _products=window.PharmacyWire.mergePosItems(_products,items);
+      _filtered=[..._products]; buildCatChips(); applyFilter();
+    }
+    SbpSwr.showUpdating();
+  }
   try{
     const [m,b]=await Promise.all([
       _sb.from('pharmacy_medicines').select('id,brand,strength,generic,manufacturer,barcode,schedule,mrp,selling_price,gst_rate,reorder_level').eq('shop_id',_shopId),
@@ -1014,7 +1026,11 @@ async function loadPharmacyStock(){
     _products=window.PharmacyWire.mergePosItems(_products,items);
     _filtered=[..._products];
     buildCatChips();applyFilter();
-  }catch(e){console.warn(e)}
+    if(window.SbpSwr)SbpSwr.write(localStorage,'sbp_pharm_pos',_shopId,
+      {medicines:medicines,batches:batches,pharmacistId:null});
+  }catch(e){console.warn(e);
+    if(window.SbpSwr)SbpSwr.showRetry('Could not update medicines — showing saved stock',()=>loadPharmacyStock());}
+  finally{if(window.SbpSwr)SbpSwr.hideUpdating();}
 }
 
 // ── Init ──
@@ -1033,6 +1049,7 @@ async function init(){
   buildCatChips();
   renderStock(_products);
 
+  const _pharmP=loadPharmacyStock(); /* parallel with products below */
   /* v8.2 — Cloud-for-everyone: read products from cloud regardless of plan. */
   if(_online&&_shopId){
     try{
@@ -1048,8 +1065,7 @@ async function init(){
     }catch(e){console.warn(e)}
   }
 
-  // Pharmacy shops: medicines join the same stock list (sellable FEFO qty).
-  await loadPharmacyStock();
+  await _pharmP;
 
   // Low stock alert
   const lowCount=_products.filter(p=>{const s=parseFloat(p.stock_qty||0),l=parseFloat(p.low_stock_alert||10);return s<=l}).length;

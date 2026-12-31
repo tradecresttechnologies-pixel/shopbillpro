@@ -23,6 +23,7 @@ try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:
 <script src="lib/pharmacy-data.js?v=3" charset="utf-8"></script>
 <script src="lib/pharmacy-wire.js?v=2" charset="utf-8"></script>
 <script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
+<script src="lib/sbp-swr.js?v=1" charset="utf-8"></script>
 <script src="lib/bill-calc.js"></script>
 </head><body>
 <div id="app">
@@ -127,6 +128,14 @@ function showErr(id,e){
 }
 async function reloadLive(){
   state = await DATA.loadAll(SHOP_ID, SHOP||{});
+  /* SWR cache: next open renders this instantly, fresh replaces it. */
+  if(window.SbpSwr&&SHOP_ID) SbpSwr.write(localStorage,'sbp_pharmacy_state',SHOP_ID,state);
+  /* POS cache stays in sync with drug-database edits made here. */
+  if(window.SbpSwr&&SHOP_ID) SbpSwr.write(localStorage,'sbp_pharm_pos',SHOP_ID,
+    {medicines:state.medicines||[],batches:state.batches||[],
+     pharmacistId:(function(){var phs=(state.profile&&state.profile.pharmacists)||[];
+       var prim=phs.filter(function(x){return x.isPrimary;})[0]||phs[0];
+       return prim?prim.id:null;})()});
   // Keep core shop cache in sync with the synced identity, so other
   // pages (Settings, sidebar, billing header) show the same name/data.
   if(state.shop && state.shop.id){
@@ -1385,14 +1394,36 @@ window.addEventListener('hashchange',function(){
       var d=window.innerWidth>=1024; if(d!==wasDesktop){ wasDesktop=d; renderSidebar(); } },150); });
   }
   if(localStorage.getItem('sbp_theme')==='light')document.getElementById('theme-btn').textContent='🌙';
-  document.getElementById('main').innerHTML='<div class="ph-card"><p class="ph-sub">Loading pharmacy data…</p></div>';
+  /* Professional loading: skeleton cards first time; cached state
+     renders instantly below and fresh data replaces it in place. */
+  document.getElementById('main').innerHTML='<div class="ph-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px">'
+    +(window.SbpSwr?SbpSwr.skeletonCards(6):'')+'</div>'
+    +(window.SbpSwr?SbpSwr.skeletonRows(3):'');
   try{
 DATA = (window._sb && D) ? D.create(window._sb) : null;
 var ctx = DATA ? await DATA.detectContext(location.search, localStorage)
                : {mode:'demo',shopId:null,shop:{},user:null};
 MODE=ctx.mode; SHOP_ID=ctx.shopId; SHOP=ctx.shop; USER=ctx.user;
 if(MODE==='live'){
-  await reloadLive();
+  var _cachedState=window.SbpSwr?SbpSwr.read(localStorage,'sbp_pharmacy_state',SHOP_ID):null;
+  if(_cachedState&&_cachedState.data&&_cachedState.data.profile){
+    state=_cachedState.data;
+    state.prescriptions=state.prescriptions||[]; state.inspections=state.inspections||[];
+    document.getElementById('modeBadge').textContent='Live mode — data saved in database'+(SHOP&&SHOP.name?' · '+SHOP.name:'');
+    render(); /* old data on screen instantly, never blank */
+  }
+  if(window.SbpSwr) SbpSwr.showUpdating();
+  try{ await reloadLive(); }
+  catch(loadErr){
+    if(window.SbpSwr) SbpSwr.hideUpdating();
+    if(_cachedState&&_cachedState.data){
+      /* Keep old data, small retry notice — never wipe the screen. */
+      if(window.SbpSwr) SbpSwr.showRetry('Could not update — showing saved data',
+        function(){ location.reload(); });
+      render();
+    } else throw loadErr;
+  }
+  if(window.SbpSwr) SbpSwr.hideUpdating();
   document.getElementById('modeBadge').textContent='Live mode — data saved in database'+(SHOP&&SHOP.name?' · '+SHOP.name:'');
 } else {
   /* One-time migration: pre-scoping demo state lived in the global key.

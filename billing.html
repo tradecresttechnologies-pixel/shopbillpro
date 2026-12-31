@@ -52,6 +52,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-swr.js?v=1"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
 <script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
@@ -1040,38 +1041,54 @@ function _pharmMergeLoaded(){
   _posItems=PharmacyWire.mergePosItems(_posItems,
     PharmacyWire.medicinesToPosItems(window._pharmMedicines,window._pharmBatches||[]));
 }
-async function _pharmLoadIntoPOS(){
+/* Stale-while-revalidate POS medicines (2026-12-31): cached medicines
+   render instantly, fresh stock replaces them in place behind the
+   "Updating…" pill. First-ever load shows skeleton cards. Fetch is
+   loadPosData (3 queries), not loadAll (13). Cache is per-shop. */
+function _pharmApplyPosData(data){
+  window._pharmMedicines=(data&&data.medicines)||[];
+  window._pharmBatches=(data&&data.batches)||[];
+  window._pharmPharmacistId=(data&&data.pharmacistId)||null;
+  _pharmMergeLoaded();
+  if(document.getElementById('pos-grid')) renderPOS(document.getElementById('pos-search-inp')?.value||'');
+}
+function _pharmPersistPosCache(){
+  if(window.SbpSwr&&_shopId) SbpSwr.write(localStorage,'sbp_pharm_pos',_shopId,
+    {medicines:window._pharmMedicines||[],batches:window._pharmBatches||[],
+     pharmacistId:window._pharmPharmacistId||null});
+}
+async function _pharmLoadIntoPOS(force){
   if(!_pharmShop()) return;
-  if(!_sb||!_shopId){ window._pharmLoaded=true; return; }
+  const sid=_shopId||localStorage.getItem('sbp_shop_id');
+  if(!_sb||!sid){ window._pharmLoaded=true; return; }
+  _shopId=_shopId||sid;
   window._pharmLoading=true;
   try{
-    if(!window._pharmMedicines){
-      if(!window._pharmLoadPromise){
-        window._pharmLoadPromise=(async()=>{
+    if(window.SbpSwr){
+      await SbpSwr.swr({storage:localStorage,base:'sbp_pharm_pos',shopId:sid,
+        ttlMs:60000,force:!!force,emptyIsMiss:false,
+        retryLabel:'Could not update medicines — showing saved stock',
+        onSkeleton:function(){ window._pharmLoaded=false;
+          const g=document.getElementById('pos-grid');
+          if(g&&!_posItems.length) g.innerHTML=SbpSwr.skeletonCards(8); },
+        onData:function(data){ _pharmApplyPosData(data); },
+        fetcher:async function(){
           const PD=window.PharmacyData||window.SBPPharmacyData;
           if(!PD) throw new Error('Pharmacy module not loaded');
-          const data=await PD.create(_sb).loadAll(_shopId,_shop);
-          window._pharmMedicines=data.medicines||[];
-          window._pharmBatches=data.batches||[];
-          window._pharmProfile=data.profile||null;
-          const phs=(window._pharmProfile&&window._pharmProfile.pharmacists)||[];
-          const prim=phs.find(x=>x.isPrimary)||phs[0]||null;
-          window._pharmPharmacistId=prim?prim.id:null;
-        })();
-      }
-      await window._pharmLoadPromise;
+          return PD.create(_sb).loadPosData(sid);
+        },
+        onError:function(e,info){ console.warn('Pharmacy medicines load failed:',e);
+          if(!info.hasCache&&!window._pharmLoadWarned){ window._pharmLoadWarned=true;
+            toast('Warning: medicines could not be loaded — POS shows regular products only. '+(e.message||e),'e',6000); } }
+      });
+    }else{
+      const PD=window.PharmacyData||window.SBPPharmacyData;
+      _pharmApplyPosData(await PD.create(_sb).loadPosData(sid));
     }
-    _pharmMergeLoaded();
     window._pharmLoaded=true; window._pharmLoading=false;
-    if(document.getElementById('pos-grid')) renderPOS(document.getElementById('pos-search-inp')?.value||'');
   }catch(e){
     window._pharmLoaded=true; window._pharmLoading=false;
-    window._pharmLoadPromise=null;
     console.warn('Pharmacy medicines load failed:',e);
-    if(!window._pharmLoadWarned){
-      window._pharmLoadWarned=true;
-      toast('Warning: medicines could not be loaded — POS shows regular products only. '+(e.message||e),'e',6000);
-    }
   }
 }
 function _pharmRxContainer(){
@@ -1190,7 +1207,7 @@ function switchMode(mode){
     // UI switches first; a data/render error must never leave a dead tab.
     try{
       _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
-      if(window._pharmLoaded&&window._pharmMedicines) _pharmMergeLoaded(); else _pharmLoadIntoPOS();
+      if(window._pharmMedicines) _pharmMergeLoaded(); _pharmLoadIntoPOS();
       renderPOS(); _renderPendingSyncBanner();
     }catch(e){ console.warn('POS render failed:',e); }
   }
@@ -3070,7 +3087,7 @@ function renderPOS(filter=''){
     if(filter||_posCat!=='all'||_posSched!=='all'){
       grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">🔍</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">No matching items</div><div style="font-size:12px;color:var(--t2)">Try another name, generic, manufacturer or barcode.</div></div>`;
     }else if(_pharmShop()&&!window._pharmLoaded){
-      grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">💊</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">Loading medicines…</div><div style="font-size:12px;color:var(--t2)">Medicines from your Drug Database will appear here automatically.</div></div>`;
+      grid.innerHTML=(window.SbpSwr?SbpSwr.skeletonCards(8):'<div class="pos-empty" style="grid-column:1/-1">Medicines will appear here</div>');
     }else if(_pharmShop()){
       grid.innerHTML=`<div class="pos-empty" style="grid-column:1/-1"><div style="font-size:44px;margin-bottom:12px">💊</div><div style="font-family:var(--font-h);font-size:15px;font-weight:700;margin-bottom:6px">No medicines yet</div><div style="font-size:12px;color:var(--t2);margin-bottom:14px">Add a medicine with batch, expiry and quantity — it will appear here in POS automatically.</div><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="pos-empty-btn" onclick="window.location.href='pharmacy.html#medicines'">Add Medicine</button><button class="pos-empty-btn ghost" onclick="window.location.href='pharmacy.html#medicines'">AI Stock Update — Photo</button></div></div>`;
     }else{
@@ -3724,7 +3741,7 @@ async function confirmPOSCheckout(){
               if(b) b.qty=Math.max(0,(parseFloat(b.qty)||0)-(parseFloat(a.qty)||0));
             });
           });
-          _pharmMergeLoaded();
+          _pharmMergeLoaded(); _pharmPersistPosCache();
           if(_pharmRes&&_pharmRes.warning) toast('Warning: '+_pharmRes.warning,'e',6000);
         }catch(e){
           console.error('Pharmacy register failed after bill save:',e);

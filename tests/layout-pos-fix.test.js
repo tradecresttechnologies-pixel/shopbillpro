@@ -46,12 +46,12 @@ ok(items[1].searchText.includes('azithromycin') && items[1].searchText.includes(
 // 3. Race/loading/empty states in billing POS
 ok(billing.includes('window._pharmLoading=true'), 'loading flag set while medicines fetch');
 ok(billing.includes('window._pharmLoaded=true'), 'loaded flag set after fetch (success and failure)');
-ok(billing.includes('Loading medicines'), 'pharmacy POS shows loading, not false empty');
+ok(billing.includes('skeletonCards(8)'), 'pharmacy POS shows skeleton, not false empty');
 ok(billing.includes('No medicines yet'), 'pharmacy empty state says medicines');
 ok(billing.includes('Add Medicine') && billing.includes('AI Stock Update — Photo'),
    'pharmacy empty state buttons to Drug Database / AI Stock');
-ok(billing.includes("if(window._pharmLoaded&&window._pharmMedicines) _pharmMergeLoaded(); else _pharmLoadIntoPOS();"),
-   'entering POS merges loaded medicines or starts load — never wipes them');
+ok(billing.includes("if(window._pharmMedicines) _pharmMergeLoaded(); _pharmLoadIntoPOS();"),
+   'entering POS merges cached medicines instantly + SWR refresh — never wipes them');
 ok(billing.includes('No matching items'), 'search with no match is distinct from empty shop');
 ok(billing.includes('out-of-stock') && billing.includes('Out of stock'),
    'zero-stock medicine shown disabled/out-of-stock like retail');

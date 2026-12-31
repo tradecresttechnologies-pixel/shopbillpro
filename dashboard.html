@@ -50,6 +50,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-swr.js?v=1"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
 <script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <script src="conversion.js"></script>
@@ -897,18 +898,14 @@ html,body{height:100%;overflow:hidden}
         <div class="sec-t"><span class="lang-en">Recent Bills</span><span class="lang-hi">हाल के बिल</span><span class="hi">हाल के बिल</span></div>
         <button class="sec-link" onclick="goTo('bills.html')">View All ›</button>
       </div>
-      <div id="recent-bills-list">
-        <div class="loader"><div class="spinner"></div></div>
-      </div>
+      <div id="recent-bills-list"></div>
 
       <!-- Outstanding Customers -->
       <div class="sec-hd" style="margin-top:6px">
         <div class="sec-t"><span class="lang-en">Outstanding Customers</span><span class="lang-hi">बकाया ग्राहक</span><span class="hi">बकाया ग्राहक</span></div>
         <button class="sec-link" onclick="goTo('customers.html')">View All ›</button>
       </div>
-      <div id="outstanding-custs-list">
-        <div class="loader"><div class="spinner"></div></div>
-      </div>
+      <div id="outstanding-custs-list"></div>
 
       <div class="spacer"></div>
     </div>
@@ -1146,12 +1143,21 @@ async function loadDashboard() {
   const cachedCusts = SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
   _bills = cachedBills;
   _custs = cachedCusts;
+  if(!cachedBills.length&&window.SbpSwr){
+    const rb=document.getElementById('recent-bills-list');
+    const oc=document.getElementById('outstanding-custs-list');
+    if(rb)rb.innerHTML=SbpSwr.skeletonRows(4);
+    if(oc)oc.innerHTML=SbpSwr.skeletonRows(3);
+  }
   renderStats(_bills, _custs);
-  renderRecentBills(_bills.slice(0, 5));
-  renderOutstandingCusts(_custs);
+  if(cachedBills.length){ /* skeleton stays until fresh arrives */
+    renderRecentBills(_bills.slice(0, 5));
+    renderOutstandingCusts(_custs);
+  }
 
   // Then fetch fresh from Supabase
   if (_online && _shopId) {
+    if(window.SbpSwr) SbpSwr.showUpdating();
     try {
       // SBP-02/04: fetch ALL bills for this outlet (no limit truncation),
       // merge only unsynced local_ rows of this outlet.
@@ -1182,8 +1188,29 @@ async function loadDashboard() {
       renderOutstandingCusts(_custs);
     } catch (err) {
       console.warn('Dashboard load error:', err.message);
-    }
+      if(window.SbpSwr&&cachedBills.length)
+        SbpSwr.showRetry('Could not update — showing saved data',()=>loadDashboard());
+    } finally { if(window.SbpSwr) SbpSwr.hideUpdating(); }
   }
+  /* Idle prefetch: pharmacy POS medicines into SWR cache so Billing
+     POS opens instantly with stock already on screen. */
+  try{
+    const _t=String((_shop&&(_shop.shop_type||_shop.business_type))||'').toLowerCase();
+    if(_online&&_shopId&&(_t.indexOf('pharmacy')>=0||_t==='medical_store')){
+      const idle=window.requestIdleCallback||function(f){setTimeout(f,1200);};
+      idle(function(){
+        const sc=document.createElement('script'); sc.src='lib/pharmacy-data.js';
+        sc.onload=function(){ try{
+          const PD=window.PharmacyData||window.SBPPharmacyData;
+          if(PD&&window.SbpSwr) SbpSwr.dedupe('sbp_pharm_pos_'+_shopId,
+            ()=>PD.create(_sb).loadPosData(_shopId))
+            .then(d=>SbpSwr.write(localStorage,'sbp_pharm_pos',_shopId,d))
+            .catch(function(){});
+        }catch(e){} };
+        document.head.appendChild(sc);
+      });
+    }
+  }catch(e){}
 }
 
 // ══ Render Stats ══

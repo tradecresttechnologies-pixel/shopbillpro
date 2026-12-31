@@ -125,7 +125,7 @@ console.log('pharmacy-data: ' + n + ' assertions passed');
     pharmacy_profiles: [], pharmacy_licences: [], pharmacy_pharmacists: [],
     pharmacy_medicines: [], pharmacy_batches: [], pharmacy_purchases: [],
     pharmacy_purchase_items: [], pharmacy_prescriptions: [],
-    pharmacy_sales_register: [], pharmacy_public_snapshots: [], pharmacy_publish_log: [],
+    pharmacy_sales_register: [], pharmacy_public_snapshots: [], pharmacy_publish_log: [], pharmacy_inspections: [],
     shops: [{ id: SHOP, name: 'Old Core Name' }]
   };
   let seq = 0;
@@ -145,7 +145,7 @@ console.log('pharmacy-data: ' + n + ' assertions passed');
       const r = await new Promise(res => b.then(res));
       return { data: (r.data || [])[0] || null, error: r.error };
     };
-    b.then = resolve => {
+    b.then = (resolve, reject) => {
       let data;
       if (b.op === 'insert') {
         const items = Array.isArray(b.payload) ? b.payload : [b.payload];
@@ -160,7 +160,7 @@ console.log('pharmacy-data: ' + n + ' assertions passed');
       } else if (b.op === 'delete') {
         tables[table] = tables[table].filter(r => !rows().includes(r)); data = [];
       } else data = rows();
-      resolve({ data, error: null });
+      return Promise.resolve({ data, error: null }).then(resolve, reject);
     };
     return b;
   }

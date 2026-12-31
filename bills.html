@@ -61,6 +61,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-swr.js?v=1"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
 <script src="lib/pharmacy-wire.js?v=pharm-void-20261231"></script>
 <script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
@@ -1584,8 +1585,9 @@ async function init(){
   }catch(_){}
   // Force clear any stale content before rendering
   const _bl=document.getElementById('bills-list');
-  if(_bl&&_bl.querySelector('.spinner'))_bl.innerHTML='';
-  applyFilters();
+  if(_bl&&!_bills.length&&window.SbpSwr)_bl.innerHTML=SbpSwr.skeletonRows(6);
+  else if(_bl&&_bl.querySelector('.spinner'))_bl.innerHTML='';
+  if(_bills.length)applyFilters();
 
   // ── Handle URL params + sessionStorage backup ──
   const params = new URLSearchParams(window.location.search);
@@ -1625,13 +1627,16 @@ async function init(){
         window.location.href='index.html';return;
       }
       if(navigator.onLine&&_shopId){ // SBP-02: sync all plans, correctness not a paid gate
+        if(window.SbpSwr)SbpSwr.showUpdating();
         try{
           // Batch 021.5 — bill_items(*) so kind/product_id/booking_id/unit/
           // qty_unit_label come through. Previous explicit list missed `kind`
           // so ROOM/SERVICE badges never rendered after the cache refresh.
           const data=await SbpCache.fetchAllBills(_sb,_shopId);
           if(data){_bills=SbpCache.mergeBills(data,SbpCache.readCache(localStorage,'sbp_bills',_shopId),_shopId);SbpCache.writeCache(localStorage,'sbp_bills',_shopId,_bills);applyFilters();}
-        }catch(e){console.warn('Supabase fetch failed:',e)}
+        }catch(e){console.warn('Supabase fetch failed:',e);
+          if(window.SbpSwr&&_bills.length)SbpSwr.showRetry('Could not update — showing saved bills',()=>location.reload());}
+        finally{if(window.SbpSwr)SbpSwr.hideUpdating();}
       }
     }
     // No session = no redirect — page already showing local data above.

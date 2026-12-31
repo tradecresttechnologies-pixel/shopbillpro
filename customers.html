@@ -49,6 +49,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-swr.js?v=1"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
 <script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
@@ -1932,7 +1933,11 @@ async function init(){
   _custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
   _bills=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
   _expenses=SbpCache.readCache(localStorage,'sbp_expenses',localStorage.getItem('sbp_shop_id'));
-  applyFilters();
+  if(!_custs.length&&window.SbpSwr){
+    const cl=document.getElementById('cust-list')||document.getElementById('customers-list');
+    if(cl)cl.innerHTML=SbpSwr.skeletonRows(6);
+  }
+  if(_custs.length)applyFilters();
 
   // Check URL params
   const params=new URLSearchParams(window.location.search);
@@ -1942,6 +1947,7 @@ async function init(){
   // Fetch fresh from Supabase
   /* v8.2 — Cloud-for-everyone: read customers/bills/expenses from cloud regardless of plan. */
   if(_online&&_shopId){
+    if(window.SbpSwr)SbpSwr.showUpdating();
     try{
       const[custRes,billRes,expRes]=await Promise.all([
         _sb.from('customers').select('*').eq('shop_id',_shopId).order('name'),
@@ -1958,7 +1964,9 @@ async function init(){
       applyFilters();
       if(_currentView==='ledger')renderLedger(_ledgerFilter);
       await backfillCustomersFromBills();
-    }catch(err){console.warn('Load error:',err.message)}
+    }catch(err){console.warn('Load error:',err.message);
+      if(window.SbpSwr&&_custs.length)SbpSwr.showRetry('Could not update — showing saved data',()=>location.reload());}
+    finally{if(window.SbpSwr)SbpSwr.hideUpdating();}
   } else {
     // Offline — try backfill from local data
     await backfillCustomersFromBills();

@@ -35,6 +35,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
+<script src="lib/sbp-swr.js?v=1"></script>
 <script src="lib/profile-sync.js?v=1" charset="utf-8"></script>
 <script src="conversion.js"></script>
 
@@ -1613,19 +1614,26 @@ function fillShopForm(){
 // partial/stale). Non-blank DB values win over cache; cache fills gaps.
 async function refreshShopProfile(){
   if(!navigator.onLine||!_shopId)return;
+  /* Cached profile already painted; fresh replaces in place.
+     Shop + pharmacy profile fetch in parallel (was sequential). */
+  if(window.SbpSwr)SbpSwr.showUpdating();
   try{
-    const {data:shopRow}=await _sb.from('shops').select('*').eq('id',_shopId).maybeSingle();
+    const [shopRes,pharmRes]=await Promise.all([
+      _sb.from('shops').select('*').eq('id',_shopId).maybeSingle(),
+      _sb.from('pharmacy_profiles').select('*').eq('shop_id',_shopId).maybeSingle()
+        .then(r=>r,()=>({data:null}))
+    ]);
+    const shopRow=shopRes&&shopRes.data;
     if(shopRow){
       const merged={..._shop};
       Object.keys(shopRow).forEach(k=>{if(shopRow[k]!==null&&shopRow[k]!=='')merged[k]=shopRow[k]});
       _shop=merged;
       localStorage.setItem('sbp_shop',JSON.stringify(_shop));
     }
-  }catch(e){console.warn('[settings] shop refresh failed:',e)}
-  try{
-    const {data:pharm}=await _sb.from('pharmacy_profiles').select('*').eq('shop_id',_shopId).maybeSingle();
-    if(pharm)_pharmacyProfile=pharm;
-  }catch(e){/* non-pharmacy shop / table absent: core only */}
+    if(pharmRes&&pharmRes.data)_pharmacyProfile=pharmRes.data;
+  }catch(e){console.warn('[settings] shop refresh failed:',e);
+    if(window.SbpSwr)SbpSwr.showRetry('Could not update — showing saved details',()=>refreshShopProfile());}
+  finally{if(window.SbpSwr)SbpSwr.hideUpdating();}
 }
 
 async function saveShopSettings(){
