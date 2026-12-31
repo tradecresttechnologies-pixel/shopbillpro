@@ -30,6 +30,13 @@ const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
 const ANTHROPIC_ENV_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
 const GROQ_ENV_KEY      = Deno.env.get("GROQ_API_KEY") ?? "";
+// Groq production models (console.groq.com/docs/models, checked
+// 2026-12-31): llama-3.3-70b-versatile moved to Enterprise-only
+// (2026-08-16) -> model_not_found on Developer accounts. Default
+// openai/gpt-oss-120b, fallback openai/gpt-oss-20b. Override either
+// via Edge Function secrets GROQ_MODEL / GROQ_FALLBACK_MODEL.
+const GROQ_MODEL = Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-120b";
+const GROQ_FALLBACK_MODEL = Deno.env.get("GROQ_FALLBACK_MODEL") ?? "openai/gpt-oss-20b";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -216,7 +223,8 @@ async function callClaude(prompt: string, apiKey: string): Promise<{ html: strin
 
   if (!res.ok) {
     const txt = await res.text();
-    throw new Error(`claude_api_error: ${res.status} ${txt.slice(0, 200)}`);
+    console.error("claude error", res.status, txt.slice(0, 300));
+    throw new Error(`claude_api_error: ${res.status}`);
   }
 
   const data = await res.json();
@@ -237,9 +245,11 @@ async function callClaude(prompt: string, apiKey: string): Promise<{ html: strin
   };
 }
 
-async function callGroq(prompt: string, apiKey: string): Promise<{ html: string; in_tokens: number; out_tokens: number }> {
-  if (!apiKey) throw new Error("groq_api_key_missing");
+function isModelNotFound(status: number, txt: string): boolean {
+  return status === 404 || /model_not_found|does not exist|do not have access to it/i.test(txt);
+}
 
+async function callGroqModel(prompt: string, apiKey: string, model: string) {
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     signal: AbortSignal.timeout(50000),
     method: "POST",
@@ -248,15 +258,35 @@ async function callGroq(prompt: string, apiKey: string): Promise<{ html: string;
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
+      model,
       messages: [{ role: "user", content: prompt }],
-      max_tokens: 8192,
+      max_tokens: 16384,
+      reasoning_effort: "low",
     }),
   });
-
   if (!res.ok) {
     const txt = await res.text();
-    throw new Error(`groq_api_error: ${res.status} ${txt.slice(0, 200)}`);
+    // Raw provider JSON stays in server logs only — owner toast gets
+    // a plain-English support code, never provider internals.
+    console.error("groq error", model, res.status, txt.slice(0, 300));
+    if (isModelNotFound(res.status, txt)) throw new Error("groq_model_not_found");
+    if (res.status === 401 || res.status === 403) throw new Error("groq_api_error: 401");
+    if (res.status === 429) throw new Error("groq_api_error: 429 rate limit");
+    throw new Error(`groq_api_error: ${res.status}`);
+  }
+  return res;
+}
+
+async function callGroq(prompt: string, apiKey: string): Promise<{ html: string; in_tokens: number; out_tokens: number }> {
+  if (!apiKey) throw new Error("groq_api_key_missing");
+  let res: Response;
+  try {
+    res = await callGroqModel(prompt, apiKey, GROQ_MODEL);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg !== "groq_model_not_found" || GROQ_FALLBACK_MODEL === GROQ_MODEL) throw e;
+    console.error("groq model fallback", GROQ_MODEL, "->", GROQ_FALLBACK_MODEL);
+    res = await callGroqModel(prompt, apiKey, GROQ_FALLBACK_MODEL);
   }
 
   const data = await res.json();

@@ -10,10 +10,11 @@
 // Key: Groq key fetched server-side exactly like generate-ai-website
 //      (Vault RPC _internal_get_ai_secret 'groq_api_key', env fallback
 //      GROQ_API_KEY). The key never reaches the client.
-// Model: env PHARMACY_AI_VISION_MODEL, default Groq Llama 4 Scout.
-//        NOTE: one source reports this route retired Jul 2026 — if scans
-//        start failing with a model error, set PHARMACY_AI_VISION_MODEL
-//        in Supabase Edge Function secrets to a current Groq vision model.
+// Model: env PHARMACY_AI_VISION_MODEL, default qwen/qwen3.8-27b —
+//        the only self-serve vision model on Groq (Preview) per
+//        console.groq.com/docs/models checked 2026-12-31; the old
+//        Llama 4 Scout default retired. Preview may be discontinued
+//        at short notice: override via secret if scans model-error.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -22,7 +23,7 @@ const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const GROQ_ENV_KEY = Deno.env.get("GROQ_API_KEY") ?? "";
 const VISION_MODEL = Deno.env.get("PHARMACY_AI_VISION_MODEL") ??
-  "meta-llama/llama-4-scout-17b-16e-instruct";
+  "qwen/qwen3.8-27b";
 const DAILY_LIMIT = Math.max(1, parseInt(Deno.env.get("PHARMACY_AI_DAILY_LIMIT") ?? "10", 10) || 10);
 const MAX_IMAGES = 5;
 const MAX_IMAGE_CHARS = 2_800_000; // ~2 MB binary as base64 data URL
@@ -282,11 +283,12 @@ Deno.serve(async (req) => {
     if (!groqRes.ok) {
       const txt = (await groqRes.text()).slice(0, 300);
       console.error("groq vision error:", groqRes.status, txt);
-      const modelHint = /model/i.test(txt)
-        ? " Admin: set PHARMACY_AI_VISION_MODEL in Edge Function secrets to a current Groq vision model (the default may have retired)."
-        : "";
-      return json({ ok: false, error: "ai_scan_failed",
-        message: "AI could not read this photo. Try a clearer, closer photo, or use CSV/manual import." + modelHint }, 502);
+      const modelGone = groqRes.status === 404 || /model_not_found|does not exist|do not have access/i.test(txt);
+      return json({ ok: false,
+        error: modelGone ? "ai_model_unavailable" : "ai_scan_failed",
+        message: modelGone
+          ? "AI photo reading is unavailable right now. Please contact ShopBillPro support. CSV and manual import still work. (Support code: ai_model_unavailable)"
+          : "AI could not read this photo. Try a clearer, closer photo, or use CSV/manual import." }, 502);
     }
     const groqData = await groqRes.json();
     const text = groqData?.choices?.[0]?.message?.content ?? "";

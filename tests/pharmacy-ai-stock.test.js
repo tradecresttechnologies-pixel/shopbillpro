@@ -117,7 +117,7 @@ ok(!/getPublicUrl/.test(dataSrc.slice(dataSrc.indexOf('scanAiStock'), dataSrc.in
 
 // 9. Edge function + migration + UI source checks
 const edge = fs.readFileSync('supabase/functions/pharmacy-ai-stock/index.ts', 'utf8');
-ok(/PHARMACY_AI_VISION_MODEL/.test(edge) && /llama-4-scout/.test(edge), 'env-configurable vision model');
+ok(/PHARMACY_AI_VISION_MODEL/.test(edge) && /qwen\/qwen3.8-27b/.test(edge), 'env-configurable vision model');
 ok(/_internal_get_ai_secret/.test(edge) && /groq_api_key/.test(edge), 'groq key server-side via vault');
 ok(/business_plan_required/.test(edge) && /499 Business/.test(edge), 'server plan gate');
 ok(/quota_exhausted/.test(edge) && /migration_116_missing/.test(edge), 'quota + migration errors honest');

@@ -209,7 +209,7 @@ async function generateWithGroq(prompt) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "mixtral-8x7b-32768",
+      model: Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-120b",
       messages: [
         {
           role: "user",
@@ -222,7 +222,7 @@ async function generateWithGroq(prompt) {
 
   const data = await response.json();
 
-  if (data.error) throw new Error(data.error.message);
+  if (data.error) { console.error("groq error", JSON.stringify(data.error).slice(0,300)); throw new Error(/model/i.test(data.error.code||data.error.message||"") ? "groq_model_not_found" : "groq_api_error"); }
 
   let html = data.choices[0].message.content;
 
