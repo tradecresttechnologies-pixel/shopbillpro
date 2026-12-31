@@ -92,7 +92,7 @@ ok(!html.includes('data-en="Open Now"'), 'template does not hardcode Open Now');
 ok(html.includes('Paracetamol 650mg') && html.includes('Azithromycin 500mg'), 'stock rows in template');
 ok(!html.includes('ORS Powder'), 'expired stock not in template');
 ok(html.includes('id="stockSearch"'), 'stock search present');
-ok(/Stock updated .* IST/.test(html), 'template IST stock timestamp');
+ok(/Stock updated<\/span> · .* IST/.test(html), 'template IST stock timestamp');
 
 // Wiring: Push Live publishes stock; data layer live snapshot + hooks
 const builder = read('website-builder.html');

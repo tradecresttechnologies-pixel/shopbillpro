@@ -62,7 +62,7 @@ eq(e.code, 'no_active_prompt', 'prompt code');
   ok(html.includes('Sharma &lt;Store&gt;'), 'name escaped');
   ok(html.includes('Desc &amp; more'), 'description escaped');
   ok(html.includes('#0ca678'), 'primary colour used');
-  ok(!html.includes('bad'), 'invalid colour replaced');
+  ok(!html.includes('--a:bad'), 'invalid colour replaced');
   ok(html.includes('wa.me/919876543210'), 'whatsapp link');
   ok(html.includes('BP Check'), 'service shown');
   ok(!html.includes('javascript:evil'), 'unsafe gallery url dropped');

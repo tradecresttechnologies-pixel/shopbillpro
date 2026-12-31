@@ -154,7 +154,8 @@ function pharmacyPromptBlock(body: any): string {
     "Never claim government/FSDA approval. This is an information page, NOT an online medicine store: no order/buy online, cart or checkout. " +
     "Schedule H, H1 and X medicines only against a valid doctor prescription, by or under the registered pharmacist; never suggest substitution. " +
     (hospital ? "Hospital pharmacy: show manufacturer, generic, PTR and PTC." : "Retail: never show PTR/PTC or purchase prices.") +
-    " Pharmacy schema JSON-LD with exact licence identifiers, pharmacist, hours, address.";
+    " Pharmacy schema JSON-LD with exact licence identifiers, pharmacist, hours, address. " +
+    "BILINGUAL mandatory: complete Hindi (Devanagari) + English for every UI string (hero, services, licence/pharmacist labels, stock, search placeholder, chips, open/closed in Asia/Kolkata, enquiry, FAQ, footer disclaimer, title/meta). EN | हिंदी header toggle, localStorage sbp_public_lang, ?lang=hi shareable, default English, Hindi-browser suggestion only (no forced redirect), html lang switches, hreflang en/hi/x-default. Owner-entered names/address/licence/pharmacist/medicine names stay exact in both languages, never translated.";
 }
 function pharmacyHtmlErrors(html: string, body: any): string[] {
   const sub = pharmacySubtypeOf(body);
@@ -477,7 +478,8 @@ Deno.serve(async (req) => {
       shop_slug:       shopSlugVal,
       phone:           shopPhoneNormalized,
       pharmacy_data:   body.pharmacy ? JSON.stringify(body.pharmacy) : "",
-    }) + pharmacyPromptBlock(body);
+    }) + pharmacyPromptBlock(body) +
+      "\n\nBILINGUAL (mandatory, all shop types): generate complete Hindi (Devanagari, simple proper Hindi) + English versions of every UI string — headings, buttons, services labels, search/enquiry labels, open/closed status, footer, title and meta description. Prominent EN | हिंदी header toggle; save choice in localStorage sbp_public_lang; ?lang=hi shareable link; default English; Hindi browser only shows a हिंदी में देखें suggestion, never forced redirect; html lang switches en/hi; hreflang en/hi/x-default alternate links. Owner-entered shop name, address, prices, service/product names stay exactly as entered in both languages — never translate proper nouns or numbers.";
 
     // 3+4. Call provider; if its key is missing or the call fails, try
     // the other provider before giving up (client template fallback is

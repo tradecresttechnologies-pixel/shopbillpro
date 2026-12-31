@@ -2,6 +2,9 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Medical Store — Licence, Pharmacist and Stock</title>
 <meta name="description" content="Drug licence, registered pharmacist and weekly medicine stock list.">
+<link rel="alternate" hreflang="en" href="?lang=en">
+<link rel="alternate" hreflang="hi" href="?lang=hi">
+<link rel="alternate" hreflang="x-default" href="?lang=en">
 <link rel="stylesheet" href="lib/pharmacy-public.css?v=5">
 <script src="lib/pharmacy-core.js?v=6" charset="utf-8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -19,8 +22,14 @@ var P=window.SBPPharmacy, esc=P.esc;
 var state=null;
 var D=window.SBPPharmacyData;
 var app=document.getElementById('app');
-var lang='en';
-try{ lang=localStorage.getItem('sbp_pharmacy_lang')||'en'; }catch(e){}
+var lang='en', suggestHindi=false;
+try{
+  var _q=new URLSearchParams(location.search), _urlLang=_q.get('lang');
+  var _stored=localStorage.getItem('sbp_public_lang')||localStorage.getItem('sbp_pharmacy_lang');
+  if(_urlLang==='hi'||_urlLang==='en') lang=_urlLang;
+  else if(_stored==='hi'||_stored==='en') lang=_stored;
+  else suggestHindi=/^hi(-|$)/i.test(navigator.language||'');
+}catch(e){}
 
 var ICON={
  cross:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>',
@@ -143,9 +152,14 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
   }
   function render(){
     document.documentElement.lang=lang;
+    document.title=p.storeName+(lang==='hi'?' — लाइसेंस, फार्मासिस्ट और स्टॉक':' — Licence, Pharmacist and Stock');
+    var _md=document.querySelector('meta[name="description"]');
+    if(_md) _md.setAttribute('content', lang==='hi'
+      ? p.storeName+' — ड्रग लाइसेंस, पंजीकृत फार्मासिस्ट और साप्ताहिक दवा स्टॉक सूची। प्रिस्क्रिप्शन दवाएं केवल वैध पर्चे पर दी जाती हैं।'
+      : p.storeName+' — drug licence, registered pharmacist and weekly medicine stock list. Prescription medicines are supplied only against a valid prescription.');
     var openSt=P.openStatus(p.openingHours);
     var statusHtml=openSt.known
-      ? '<span class="pp-dot '+(openSt.open?'open':'closed')+'" id="ppOpenDot"></span><span id="ppOpenStatus">'+esc(openSt.label)+'</span><em class="pp-hours-txt"> · '+esc(p.openingHours)+'</em>'
+      ? '<span class="pp-dot '+(openSt.open?'open':'closed')+'" id="ppOpenDot"></span><span id="ppOpenStatus">'+esc(lang==='hi'&&openSt.labelHi?openSt.labelHi:openSt.label)+'</span><em class="pp-hours-txt"> · '+esc(p.openingHours)+'</em>'
       : '<span class="pp-dot"></span>'+esc(p.openingHours);
     var html=''
     /* Sticky top bar */
@@ -155,6 +169,7 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
     +'<div class="pp-lang" role="group" aria-label="Language">'
     +'<button data-lang="en" class="'+(lang==='en'?'on':'')+'">EN</button>'
     +'<button data-lang="hi" class="'+(lang==='hi'?'on':'')+'">हिंदी</button></div>'
+    +(suggestHindi&&lang==='en'?'<button id="ppLangSuggest" class="pp-btn dir">हिंदी में देखें</button>':'')
     +'<nav class="pp-top-actions">'
     +(wa?'<a class="pp-btn wa" href="https://wa.me/91'+wa+'" target="_blank" rel="noopener">'+ICON.chat+esc(t('whatsapp'))+'</a>':'')
     +'<a class="pp-btn dir" href="'+esc(maps)+'" target="_blank" rel="noopener">'+ICON.pin+esc(t('directions'))+'</a>'
@@ -257,7 +272,7 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
     +'<div class="pp-hours"><span>'+esc(t('address'))+'</span><b style="text-align:right;max-width:62%">'+esc(p.premisesAddress)+'</b></div>'
     +'<div class="pp-hours"><span>'+esc(t('hours'))+'</span><b>'+esc(p.openingHours)+'</b></div>'
     +(phone?'<div class="pp-hours"><span>'+esc(t('phone'))+'</span><b><a href="tel:+91'+phone+'" style="color:var(--teal)">'+esc(p.phone)+'</a></b></div>':'')
-    +'<div class="pp-hours"><span>'+esc(t('licenceForm'))+'</span><b>'+esc((p.licences||[]).map(function(l){return 'Form '+l.form+': '+l.number;}).join(' · '))+'</b></div>'
+    +'<div class="pp-hours"><span>'+esc(t('licenceForm'))+'</span><b>'+esc((p.licences||[]).map(function(l){return (lang==='hi'?'फॉर्म ':'Form ')+l.form+': '+l.number;}).join(' · '))+'</b></div>'
     +'</article>'
     +'<div class="pp-map"><div><div class="pp-pin">'+ICON.pin+'</div>'
     +'<b style="color:#fff;font-size:18px;display:block;margin-bottom:6px">'+esc(p.storeName)+'</b>'
@@ -293,7 +308,8 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
     var cats=[], seen={};
     (snap?snap.rows:[]).forEach(function(r){ if(r.category&&!seen[r.category]){seen[r.category]=1;cats.push(r.category);} });
     var list=[['all',t('all')],['in',t('inStock')],['rx',t('rxOnly')],['otc',t('otcOnly')]];
-    cats.forEach(function(c){ if(c!=='Prescription Medicines'&&c!=='OTC and Wellness') list.push([c,c]); });
+    var CAT_HI={'Fever & Pain':'बुखार और दर्द','Antibiotic':'एंटीबायोटिक','Allergy':'एलर्जी','Acidity & Gas':'एसिडिटी और गैस','Vitamins & Supplements':'विटामिन और सप्लीमेंट','Cough & Cold':'खांसी और जुकाम','Diabetes':'डायबिटीज','BP & Heart':'BP और हृदय','Skin':'त्वचा','Eye & Ear':'आंख और कान','Baby Care':'बेबी केयर','First Aid':'प्राथमिक उपचार','ORS & Electrolytes':'ORS और इलेक्ट्रोलाइट','Other':'अन्य','Surgical Items':'सर्जिकल सामान'};
+    cats.forEach(function(c){ if(c!=='Prescription Medicines'&&c!=='OTC and Wellness') list.push([c,lang==='hi'?(CAT_HI[c]||c):c]); });
     return list;
   }
   function medName(r){
@@ -357,11 +373,17 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
   function bind(){
     Array.prototype.forEach.call(document.querySelectorAll('.pp-lang button'),function(b){
       b.onclick=function(){
-        lang=b.dataset.lang;
-        try{ localStorage.setItem('sbp_pharmacy_lang',lang); }catch(e){}
+        lang=b.dataset.lang; suggestHindi=false;
+        try{ localStorage.setItem('sbp_public_lang',lang); localStorage.setItem('sbp_pharmacy_lang',lang); }catch(e){}
+        try{ var u=new URL(location.href); u.searchParams.set('lang',lang); history.replaceState(null,'',u); }catch(e){}
         render();
       };
     });
+    var sg=document.getElementById('ppLangSuggest');
+    if(sg) sg.onclick=function(){ lang='hi'; suggestHindi=false;
+      try{ localStorage.setItem('sbp_public_lang','hi'); localStorage.setItem('sbp_pharmacy_lang','hi'); }catch(e){}
+      try{ var u=new URL(location.href); u.searchParams.set('lang','hi'); history.replaceState(null,'',u); }catch(e){}
+      render(); };
     var input=document.getElementById('stockSearch');
     if(input) input.oninput=function(e){ query=e.target.value.trim(); renderStock(); };
   }
@@ -370,7 +392,7 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
   if(!window._ppOpenTimer) window._ppOpenTimer=setInterval(function(){
     var el=document.getElementById('ppOpenStatus'); if(!el) return;
     var st=P.openStatus(p.openingHours); if(!st.known) return;
-    el.textContent=st.label;
+    el.textContent=(lang==='hi'&&st.labelHi)?st.labelHi:st.label;
     var dot=document.getElementById('ppOpenDot');
     if(dot) dot.className='pp-dot '+(st.open?'open':'closed');
   },60000);

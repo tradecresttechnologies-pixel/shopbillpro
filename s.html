@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" translate="no" class="notranslate">
+<html lang="en">
 <head>
 
 <script>
@@ -29,6 +29,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="/lib/sector-themes.js"></script>
+<script src="/lib/public-i18n.js"></script>
+<link rel="alternate" hreflang="en" href="?lang=en">
+<link rel="alternate" hreflang="hi" href="?lang=hi">
+<link rel="alternate" hreflang="x-default" href="?lang=en">
 
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -380,7 +384,7 @@ function renderEmpty(title, msg, ctaText) {
       <div class="psp-empty-emoji">🏪</div>
       <div class="psp-empty-title">${escHtml(title)}</div>
       <div class="psp-empty-msg">${escHtml(msg)}</div>
-      <a href="https://app.shopbillpro.in/signup.html" class="psp-cta">${escHtml(ctaText || 'Get your free shop page →')}</a>
+      <a href="https://app.shopbillpro.in/signup.html" class="psp-cta">${escHtml(ctaText || '<span data-i18n="getFreePage">Get your free shop page</span> →')}</a>
     </div>`;
 }
 
@@ -559,15 +563,15 @@ function renderShop(data) {
 
   let actionsHtml = '<div class="psp-actions">';
   if (waLink) {
-    actionsHtml += `<a href="${escHtml(waLink)}" class="psp-act wa" target="_blank" rel="noopener" onclick="window.__pspLogWa()"><div class="psp-act-ic">💬</div><div>WhatsApp</div></a>`;
+    actionsHtml += `<a href="${escHtml(waLink)}" class="psp-act wa" target="_blank" rel="noopener" onclick="window.__pspLogWa()"><div class="psp-act-ic">💬</div><div data-i18n="whatsapp">WhatsApp</div></a>`;
   }
   if (phoneLink) {
-    actionsHtml += `<a href="${escHtml(phoneLink)}" class="psp-act call"><div class="psp-act-ic">📞</div><div>Call</div></a>`;
+    actionsHtml += `<a href="${escHtml(phoneLink)}" class="psp-act call"><div class="psp-act-ic">📞</div><div data-i18n="call">Call</div></a>`;
   }
   if (mapsLink) {
-    actionsHtml += `<a href="${escHtml(mapsLink)}" class="psp-act dirs" target="_blank" rel="noopener"><div class="psp-act-ic">📍</div><div>Directions</div></a>`;
+    actionsHtml += `<a href="${escHtml(mapsLink)}" class="psp-act dirs" target="_blank" rel="noopener"><div class="psp-act-ic">📍</div><div data-i18n="directions">Directions</div></a>`;
   }
-  actionsHtml += `<a href="javascript:void(0)" class="psp-act share" onclick="window.__pspShare()"><div class="psp-act-ic">🔗</div><div>Share</div></a>`;
+  actionsHtml += `<a href="javascript:void(0)" class="psp-act share" onclick="window.__pspShare()"><div class="psp-act-ic">🔗</div><div data-i18n="share">Share</div></a>`;
   actionsHtml += '</div>';
 
   // Info card with hours / address / contact
@@ -578,13 +582,13 @@ function renderShop(data) {
   if (email) infoRows += `<div class="psp-row"><div class="psp-row-ic">✉️</div><div class="psp-row-val"><a href="mailto:${escHtml(email)}">${escHtml(email)}</a></div></div>`;
   if (gst) infoRows += `<div class="psp-row"><div class="psp-row-ic">🧾</div><div class="psp-row-val">GSTIN: ${escHtml(gst)}</div></div>`;
 
-  const infoCard = infoRows ? `<div class="psp-card"><div class="psp-card-h">📋 Business info</div>${infoRows}</div>` : '';
+  const infoCard = infoRows ? `<div class="psp-card"><div class="psp-card-h">📋 <span data-i18n="businessInfo">Business info</span></div>${infoRows}</div>` : '';
 
   // Services (legacy fallback from content_json — replaced by async DB load below)
   let servicesCard = '';
   if (services.length > 0) {
     const items = services.map(s => `<div class="psp-svc">${escHtml(typeof s === 'string' ? s : s.name || '')}</div>`).join('');
-    servicesCard = `<div class="psp-card" id="psp-services-card"><div class="psp-card-h">✨ What we offer</div><div class="psp-services">${items}</div></div>`;
+    servicesCard = `<div class="psp-card" id="psp-services-card"><div class="psp-card-h">✨ <span data-i18n="whatWeOffer">What we offer</span></div><div class="psp-services">${items}</div></div>`;
   } else {
     // Empty placeholder — fills async via sbp_get_shop_services_public RPC
     servicesCard = `<div id="psp-services-card" style="display:none"></div>`;
@@ -594,7 +598,7 @@ function renderShop(data) {
   const aboutText = c.about || '';
   let aboutCard = '';
   if (aboutText) {
-    aboutCard = `<div class="psp-card"><div class="psp-card-h">📖 About us</div><div class="psp-about-text">${escHtml(aboutText)}</div></div>`;
+    aboutCard = `<div class="psp-card"><div class="psp-card-h">📖 <span data-i18n="aboutUs">About us</span></div><div class="psp-about-text">${escHtml(aboutText)}</div></div>`;
   }
 
   // Gallery (Pro+ feature, from content_json.gallery — array of image URLs)
@@ -609,31 +613,38 @@ function renderShop(data) {
          onload="this.parentElement.dataset.ok='1';if(window._pspGalCheck)window._pspGalCheck()"
          onerror="this.parentElement.style.display='none';if(window._pspGalCheck)window._pspGalCheck()"></div>`
     ).join('');
-    galleryCard = `<div class="psp-card" id="psp-gallery-card"><div class="psp-card-h">📸 Gallery</div><div class="psp-gallery" data-total="${gallery.length}">${tiles}</div></div>`;
+    galleryCard = `<div class="psp-card" id="psp-gallery-card"><div class="psp-card-h">📸 <span data-i18n="gallery">Gallery</span></div><div class="psp-gallery" data-total="${gallery.length}">${tiles}</div></div>`;
   }
 
   // Footer (Powered by)
   const footerHtml = showPoweredBy ? `
     <footer class="psp-foot">
-      <div class="psp-foot-line">⚡ Powered by ShopBill Pro</div>
+      <div class="psp-foot-line">⚡ <span data-i18n="poweredBy">Powered by</span> ShopBill Pro</div>
       <a href="https://app.shopbillpro.in/signup.html" class="psp-foot-cta" target="_blank" rel="noopener">
-        Get your free shop page →
+        <span data-i18n="getFreePage">Get your free shop page</span> →
       </a>
-      <div class="psp-foot-sub">Free GST billing · WhatsApp bills · Multi-staff · Reports</div>
+      <div class="psp-foot-sub"><span data-i18n="footerSub">Free GST billing · WhatsApp bills · Multi-staff · Reports</span></div>
     </footer>` : '';
 
   document.getElementById('psp-root').innerHTML = `
     <nav class="psp-breadcrumb" aria-label="Breadcrumb">
       <ol>
-        <li><a href="/">Home</a></li>
+        <li><a href="/" data-i18n="home">Home</a></li>
         <li aria-current="page">${escHtml(shopName)}</li>
       </ol>
     </nav>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px">
+      <span class="pp-lang" role="group" aria-label="Language / भाषा" style="display:inline-flex;border:1px solid var(--bord);border-radius:999px;overflow:hidden">
+        <button data-lang="en" style="border:0;padding:8px 14px;font-weight:700;cursor:pointer;background:var(--surf);color:var(--text)">EN</button>
+        <button data-lang="hi" style="border:0;padding:8px 14px;font-weight:700;cursor:pointer;background:var(--surf);color:var(--text)">हिंदी</button>
+      </span>
+      <button id="ppLangSuggest" style="display:none;border:1px solid var(--bord);border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer;background:var(--surf);color:var(--text)">हिंदी में देखें</button>
+    </div>
     <header class="psp-hero">
       <div class="psp-photo">${photoHtml}</div>
       <h1 class="psp-name">${escHtml(shopName)}</h1>
       ${tagline ? `<p class="psp-tagline">${escHtml(tagline)}</p>` : ''}
-      <div class="psp-badge">✓ Verified on ShopBill Pro</div>
+      <div class="psp-badge">✓ <span data-i18n="verified">Verified on ShopBill Pro</span></div>
     </header>
     <main>
     ${actionsHtml}
@@ -645,6 +656,18 @@ function renderShop(data) {
     </main>
     ${footerHtml}
   `;
+
+  // Bilingual toggle (EN/हिंदी) — UI strings only, owner content untouched
+  try {
+    window.__SBP_SEO = { en: { title: document.title, desc: tagline || '' },
+                         hi: { title: document.title, desc: tagline || '' } };
+    if (window.SBPPublicI18n) eval(window.SBPPublicI18n.inlineScript());
+    var _on = document.querySelector('.pp-lang button.on');
+    document.querySelectorAll('.pp-lang button').forEach(function(b){
+      b.style.background = b.classList.contains('on') ? 'var(--acc)' : 'var(--surf)';
+      b.style.color = b.classList.contains('on') ? '#fff' : 'var(--text)';
+    });
+  } catch (e) { /* language toggle is cosmetic-safe */ }
 
   // Wire up share + WhatsApp logger
   window.__pspShare = function() {
@@ -714,7 +737,7 @@ async function loadServicesPublic(slug) {
 
     card.style.display = '';
     card.className = 'psp-card';
-    card.innerHTML = `<div class="psp-card-h">✨ Services</div><div class="psp-services-rich">${items}</div>`;
+    card.innerHTML = `<div class="psp-card-h">✨ <span data-i18n="services">Services</span></div><div class="psp-services-rich">${items}</div>`;
   } catch (e) {
     console.warn('[PSP] services load failed:', e);
     // Silent fail — page still works without services
@@ -728,7 +751,7 @@ async function init() {
     renderEmpty(
       'Page not found',
       'This shop link looks incomplete. Check the URL and try again.',
-      'Get your free shop page →'
+      '<span data-i18n="getFreePage">Get your free shop page</span> →'
     );
     return;
   }
@@ -752,7 +775,7 @@ async function init() {
       renderEmpty(
         'Shop not found',
         `We couldn't find a shop at /s/${slug}. The shop may have changed its URL or removed their page.`,
-        'Get your free shop page →'
+        '<span data-i18n="getFreePage">Get your free shop page</span> →'
       );
       return;
     }
@@ -821,7 +844,7 @@ async function loadAppointmentConfig(slug) {
 
     const slot = document.getElementById('psp-book-cta-slot');
     if (!slot) return;
-    slot.innerHTML = `<button class="psp-book-cta" onclick="openBookingFlow()">📅 Book Appointment</button>`;
+    slot.innerHTML = `<button class="psp-book-cta" onclick="openBookingFlow()">📅 <span data-i18n="bookAppointment">Book Appointment</span></button>`;
   } catch (e) {
     console.warn('[PSP] appointment config load failed:', e);
   }
