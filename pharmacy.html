@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <title>Pharmacy — ShopBillPro</title>
 <link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="lib/pharmacy.css?v=8">
+<link rel="stylesheet" href="lib/pharmacy.css?v=9">
 <link rel="stylesheet" href="fix.css">
 <script src="lang.js"></script>
 <script src="lib/sidebar-engine.js"></script>
@@ -20,8 +20,9 @@ const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}}); }catch(e){ window._sb=null; }
 </script>
 <script src="lib/profile-sync.js?v=1" charset="utf-8"></script>
-<script src="lib/pharmacy-data.js?v=3" charset="utf-8"></script>
+<script src="lib/pharmacy-data.js?v=4" charset="utf-8"></script>
 <script src="lib/pharmacy-wire.js?v=2" charset="utf-8"></script>
+<script src="lib/public-page-pro.js?v=1" charset="utf-8"></script>
 <script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
 <script src="lib/sbp-swr.js?v=1" charset="utf-8"></script>
 <script src="lib/bill-calc.js"></script>
@@ -1205,73 +1206,267 @@ function bindRegisters(){
   });
 }
 
-function publicUrl(){
-  var base=location.href.replace(/pharmacy(\.html)?.*$/,'pharmacy-public.html');
-  return isLive() ? base+'?shop='+encodeURIComponent(SHOP_ID) : base+'?demo=1';
+var PP = window.SBPPublicPagePro || null;
+function publicBase(){
+  return location.href.replace(/pharmacy(\.html)?.*$/,'pharmacy-public.html');
+}
+function publicUrls(){
+  if(PP) return PP.publicUrls(publicBase(),
+    {slug:state.websiteSlug||'', shopId:SHOP_ID, demo:!isLive()});
+  var legacy=isLive()?publicBase()+'?shop='+encodeURIComponent(SHOP_ID):publicBase()+'?demo=1';
+  return {clean:'',legacy:legacy,display:legacy,isClean:false,slug:''};
+}
+function publicUrl(){ return publicUrls().display; }
+function previewRowsHtml(rows){
+  if(!rows.length) return '<tr><td colspan="5">No medicines match your search.</td></tr>';
+  return rows.map(function(r){
+    return '<tr><td data-label="Medicine"><strong>'+esc(r.brand)+'</strong>'
+      +(r.strength?' '+esc(r.strength):'')
+      +(r.schedule&&r.schedule!=='OTC'?' <span class="ph-tag t-warn">'+esc(r.schedule)+'</span>':'')
+      +'</td><td data-label="Generic">'+esc(r.generic||'—')+'</td>'
+      +'<td data-label="Manufacturer">'+esc(r.manufacturer||'—')+'</td>'
+      +'<td data-label="Pack">'+esc(r.pack||'—')+'</td>'
+      +'<td data-label="MRP"><strong>'+inr(r.mrp)+'</strong></td></tr>';
+  }).join('');
 }
 function viewPublic(){
   var weekly=P.weeklyStatus(state.snapshot);
+  var compliance=P.complianceChecklist(state.profile,state.snapshot);
+  var urls=publicUrls();
+  var st=PP?PP.statusModel({profile:state.profile,snapshot:state.snapshot,compliance:compliance})
+    :{live:weekly.published,liveLabel:weekly.published?'Live':'Not published',liveDetail:weekly.label,
+      medicineCount:(state.snapshot&&state.snapshot.rows||[]).length,
+      stockLabel:P.stockUpdatedLabel(state.snapshot),due:{label:weekly.label,overdue:weekly.stale},
+      complianceScore:compliance.score,complianceDone:compliance.done,complianceTotal:compliance.total,
+      complianceMissing:[],autoPublish:!!state.profile.autoPublishWeekly};
+  var poster=PP?PP.posterModel(state.profile,urls.display):null;
+  var dpco=PP?PP.dpcoModel(state.medicines)
+    :{count:state.medicines.filter(function(m){return num(m.dpcoPrice)>0;}).length,
+      total:state.medicines.length,
+      rows:state.medicines.filter(function(m){return num(m.dpcoPrice)>0;})};
+  var log=PP?PP.logModel(state.publishLog,10):[];
+  var autoDecision=P.autoPublishDecision(state.profile,state.snapshot);
+  var autoStatus=PP?PP.autoPublishStatus(state.profile,state.snapshot,new Date(),autoDecision)
+    :{on:st.autoPublish,label:''};
+  var snapRows=(state.snapshot&&state.snapshot.rows)||[];
   var html=head('Public Website','Licence, pharmacist and weekly stock page for customers and inspectors. No patient or prescription data is published.');
   html+='<div id="pubMsg"></div>';
-  if(weekly.stale) html+='<div class="ph-alert a-warn"><strong>Weekly update due.</strong> '+esc(weekly.label)+'.</div>';
+  if(weekly.published&&weekly.stale) html+='<div class="ph-alert a-warn"><strong>Weekly update due.</strong> '+esc(weekly.label)+'. Republish below so customers see current stock.</div>';
+  if(!weekly.published) html+='<div class="ph-alert a-warn"><strong>Public page is not live yet.</strong> Complete the profile checks, then publish your stock list below.</div>';
+
+  /* Header status cards */
+  html+='<div class="pp-status-grid">'
+    +'<div class="ph-card pp-stat"><div class="k">Public Page</div>'
+    +'<div class="v"><span class="pp-dot '+(st.live?'on':'off')+'"></span>'+esc(st.liveLabel)+'</div>'
+    +'<div class="d">'+esc(st.liveDetail)+'</div></div>'
+    +'<div class="ph-card pp-stat"><div class="k">Published Stock</div>'
+    +'<div class="v">'+st.medicineCount+' <span class="pp-unit">medicines</span></div>'
+    +'<div class="d">'+esc(st.stockLabel)+'<br>'+esc(st.due.label)+'</div></div>'
+    +'<div class="ph-card pp-stat"><div class="k">Compliance</div>'
+    +'<div class="v">'+st.complianceScore+'<span class="pp-unit">%</span></div>'
+    +'<div class="d">'+st.complianceDone+' of '+st.complianceTotal+' checks complete'
+    +(st.complianceMissing.length?'<br>Pending: '+esc(st.complianceMissing.slice(0,2).join(', '))
+      +(st.complianceMissing.length>2?' +'+(st.complianceMissing.length-2)+' more':''):'')
+    +'</div><div class="pp-progress"><span style="width:'+st.complianceScore+'%"></span></div></div>'
+    +'<div class="ph-card pp-stat pp-url-card"><div class="k">Public Link</div>'
+    +'<div class="pp-url" title="'+esc(urls.display)+'">'+esc(urls.display)+'</div>'
+    +'<div class="d">'+(urls.isClean?'Clean shareable link for customers and the counter QR.'
+      :'Create your website in Website Builder to get a clean name link. This link keeps working.')
+    +'</div><div class="ph-actions pp-url-actions">'
+    +'<button class="ph-btn secondary" id="copyUrlBtn" type="button">Copy Link</button>'
+    +'<a class="ph-btn secondary" target="_blank" rel="noopener" href="'
+    +esc(PP?PP.whatsappShareUrl(state.profile.storeName,urls.display):'#')+'">WhatsApp Share</a>'
+    +'<a class="ph-btn" href="'+esc(urls.display)+'" target="_blank" rel="noopener">Open Page</a>'
+    +'</div></div></div>';
+
+  /* Publish + auto-publish */
   html+='<div class="ph-card"><div class="k">Publish Stock List</div>'
-    +'<p class="ph-sub">One click publishes current sellable stock from billing. '+(P.isHospital(state.profile)
+    +'<p class="ph-sub">One click publishes current sellable stock from billing. Expired and out-of-stock medicines are excluded. '
+    +(P.isHospital(state.profile)
       ? 'Hospital pharmacy: manufacturer, generic, PTR and PTC are shown.'
       : 'Retail store: medicine, generic, manufacturer and MRP are shown. Purchase price is never shown.')+'</p>'
-    +'<p class="ph-sub"><strong>'+esc(weekly.published ? P.stockUpdatedLabel(state.snapshot)+' · '+(state.snapshot.rows||[]).length+' medicines published' : 'Stock list not published yet')+'</strong></p>'
-    +'<div class="ph-actions"><button class="ph-btn" id="publishBtn">'+(weekly.published?'Republish Stock Now':'Publish Stock Now')+'</button>'
-    +'<a class="ph-btn secondary" href="'+esc(publicUrl())+'" target="_blank" rel="noopener">Open Public Page</a></div>'
-    +'<p class="ph-sub" style="margin-top:12px">Public page address:<br><strong>'+esc(publicUrl())+'</strong></p></div>';
-  html+='<div class="ph-card" style="margin-top:16px"><div class="k">Counter QR Poster (A4)</div>'
-    +'<p class="ph-sub">Print and display at the billing counter with the website address.</p>'
-    +'<div class="ph-poster" id="poster"><h2 style="margin:0 0 4px">'+esc(state.profile.storeName)+'</h2>'
-    +'<p style="margin:0;color:var(--muted)">Scan for drug licence, pharmacist and medicine stock<br>लाइसेंस, फार्मासिस्ट और स्टॉक जानकारी के लिए स्कैन करें</p>'
-    +'<img class="qr" alt="QR code for public page" src="https://api.qrserver.com/v1/create-qr-code/?size=520x520&data='+encodeURIComponent(publicUrl())+'">'
-    +'<p><strong>'+esc(publicUrl())+'</strong></p>'
-    +'<p style="color:var(--muted)">Drug Licence: '+esc(state.profile.licences.map(function(l){return 'Form '+l.form+' '+l.number;}).join(' · '))+'</p></div>'
-    +'<div class="ph-actions no-print"><button class="ph-btn secondary" onclick="window.print()">Print Poster</button></div></div>';
-  var autoDecision=P.autoPublishDecision(state.profile,state.snapshot);
-  html+='<div class="ph-card" style="margin-top:16px"><div class="k">Auto-Publish Weekly Stock</div>'
-    +'<p class="ph-sub">'+(state.profile.autoPublishWeekly
-      ? 'ON — stock refreshes automatically from day 5 when you open this app, if licence and primary pharmacist checks pass. Current status: '+esc(autoDecision.reason.replace(/_/g,' '))+'.'
-      : 'OFF — publish manually above, or turn it on in Profile and Compliance. Default is off so nothing publishes without your choice.')
-    +'</p></div>';
-  var dpcoRows=state.medicines.filter(function(m){return num(m.dpcoPrice)>0;});
-  html+='<div class="ph-card" style="margin-top:16px;overflow-x:auto"><div class="k">DPCO Price List (as entered by you)</div>'
-    +'<p class="ph-sub">Only medicines where you entered a DPCO ceiling price are shown here and on the public page. ShopBillPro does not invent DPCO prices — enter them from the official DPCO/NPPA list.</p>'
-    +'<table class="ph"><tr><th>Medicine</th><th>Generic</th><th>Pack</th><th>MRP</th><th>DPCO Ceiling Price</th></tr>'
-    +(dpcoRows.length?dpcoRows.map(function(m){return '<tr><td><strong>'+esc(m.brand)+'</strong></td><td>'+esc(m.generic)+'</td><td>'+esc(m.pack)+'</td><td>'+inr(m.mrp)+'</td><td><strong>'+inr(m.dpcoPrice)+'</strong></td></tr>';}).join('')
-                      :'<tr><td colspan="5">No DPCO ceiling prices entered yet. Add them in Drug Database.</td></tr>')
-    +'</table></div>';
-  html+='<div class="ph-card" style="margin-top:16px"><div class="k">Publish Log</div>'
-    +(state.publishLog.length?state.publishLog.slice().reverse().map(function(l){
-        return '<div class="ph-check">'+ICONS.check+'<span>Published '+esc(new Date(l.at).toLocaleString('en-IN'))+' — '+l.count+' medicines</span></div>';
-      }).join(''):'<p class="ph-sub">Not published yet.</p>')+'</div>';
+    +'<p class="ph-sub"><strong>'+esc(weekly.published
+      ? P.stockUpdatedLabel(state.snapshot)+' · '+snapRows.length+' medicines published'
+      : 'Stock list not published yet')+'</strong></p>'
+    +'<div class="ph-actions"><button class="ph-btn" id="publishBtn" type="button">'
+    +(weekly.published?'Republish Stock Now':'Publish Stock Now')+'</button>'
+    +'<a class="ph-btn secondary" href="'+esc(urls.display)+'" target="_blank" rel="noopener">Open Public Page</a></div>'
+    +'<div class="pp-auto"><div><strong>Auto-Publish Weekly Stock</strong>'
+    +'<div class="d" id="autoStatusText">'+esc(autoStatus.label)+'</div></div>'
+    +'<label class="pp-switch"><input type="checkbox" id="autoPublishToggle"'
+    +(st.autoPublish?' checked':'')+' aria-label="Auto-publish weekly stock">'
+    +'<span class="pp-slider"></span></label></div></div>';
+
+  /* Published stock preview */
+  html+='<div class="ph-card"><div class="k">Published Stock Preview</div>'
+    +'<p class="ph-sub">Exactly what customers see on the public page. Expired and out-of-stock medicines are excluded at publish time.</p>';
+  if(snapRows.length){
+    html+='<input class="ph-search" id="previewSearch" type="search" '
+      +'placeholder="Search medicine, generic name or manufacturer" aria-label="Search published stock">'
+      +'<p class="ph-sub" id="previewCount">Showing '+snapRows.length+' of '+snapRows.length+' medicines</p>'
+      +'<div class="pp-table-wrap"><table class="ph"><thead><tr><th>Medicine</th><th>Generic</th>'
+      +'<th>Manufacturer</th><th>Pack</th><th>MRP</th></tr></thead>'
+      +'<tbody id="previewBody">'+previewRowsHtml(snapRows)+'</tbody></table></div>';
+  } else {
+    html+='<div class="pp-empty"><strong>No published stock yet.</strong>'
+      +'<p class="ph-sub">Publish your stock list above and the customer preview will appear here.</p>'
+      +'<button class="ph-btn secondary" id="emptyPublishBtn" type="button">Publish Stock Now</button></div>';
+  }
+  html+='</div>';
+
+  /* Counter QR poster */
+  html+='<div class="ph-card"><div class="k">Counter QR Poster (A4)</div>'
+    +'<p class="ph-sub">Print and display at the billing counter. The QR opens your public page with licence, pharmacist and stock.</p>'
+    +'<div class="ph-poster pp-poster" id="poster">'
+    +'<div class="pp-poster-band">Licensed Medical Store · लाइसेंस प्राप्त मेडिकल स्टोर</div>'
+    +'<h2>'+esc(poster?poster.storeName:state.profile.storeName)+'</h2>'
+    +(poster&&poster.address?'<p class="pp-poster-addr">'+esc(poster.address)+'</p>':'')
+    +'<p class="pp-poster-scan">Scan for drug licence, pharmacist and medicine stock<br>'
+    +'लाइसेंस, फार्मासिस्ट और स्टॉक जानकारी के लिए स्कैन करें</p>'
+    +'<img class="qr" alt="QR code for public page" src="https://api.qrserver.com/v1/create-qr-code/?size=640x640&margin=12&data='
+    +encodeURIComponent(urls.display)+'">'
+    +'<p class="pp-poster-url"><strong>'+esc(urls.display)+'</strong></p>'
+    +'<div class="pp-poster-meta">'
+    +(poster&&poster.licences.length?'<div><span>Drug Licence</span><strong>'
+      +esc(poster.licences.join(' · '))+'</strong></div>':'')
+    +(poster&&poster.licenceHolder?'<div><span>Licence Holder</span><strong>'
+      +esc(poster.licenceHolder)+'</strong></div>':'')
+    +(poster&&poster.pharmacistName?'<div><span>Registered Pharmacist</span><strong>'
+      +esc(poster.pharmacistName)
+      +(poster.pharmacistQual?' ('+esc(poster.pharmacistQual)+')':'')
+      +(poster.pharmacistReg?' · '+esc(poster.pharmacistReg):'')+'</strong></div>':'')
+    +(poster&&poster.phone?'<div><span>Phone / WhatsApp</span><strong>'+esc(poster.phone)+'</strong></div>':'')
+    +(poster&&poster.hours?'<div><span>Opening Hours</span><strong>'+esc(poster.hours)+'</strong></div>':'')
+    +'</div>'
+    +'<p class="pp-poster-note">Prescription medicines are supplied only against a valid prescription, '
+    +'by or under the supervision of a registered pharmacist.<br>'
+    +'प्रिस्क्रिप्शन दवाएं केवल वैध पर्चे पर, पंजीकृत फार्मासिस्ट की देखरेख में दी जाती हैं।</p>'
+    +'<p class="pp-poster-foot">Powered by ShopBillPro</p></div>'
+    +'<div class="ph-actions no-print"><button class="ph-btn secondary" id="printPosterBtn" type="button">Print Poster</button></div></div>';
+
+  /* DPCO */
+  html+='<div class="ph-card"><div class="k">DPCO Price List (as entered by you)</div>'
+    +'<p class="ph-sub">'+dpco.count+' of '+dpco.total+' medicines have a DPCO ceiling price. '
+    +'Only medicines where you entered a DPCO ceiling price are shown here and on the public page. '
+    +'ShopBillPro does not invent DPCO prices — enter them from the official DPCO/NPPA list.</p>';
+  if(dpco.rows.length){
+    html+='<div class="pp-table-wrap"><table class="ph"><thead><tr><th>Medicine</th><th>Generic</th>'
+      +'<th>Pack</th><th>MRP</th><th>DPCO Ceiling Price</th></tr></thead><tbody>'
+      +dpco.rows.map(function(m){return '<tr><td data-label="Medicine"><strong>'+esc(m.brand)+'</strong></td>'
+        +'<td data-label="Generic">'+esc(m.generic||'—')+'</td><td data-label="Pack">'+esc(m.pack||'—')+'</td>'
+        +'<td data-label="MRP">'+inr(m.mrp)+'</td><td data-label="DPCO Ceiling Price"><strong>'
+        +inr(m.dpcoPrice)+'</strong></td></tr>';}).join('')
+      +'</tbody></table></div>';
+  } else {
+    html+='<div class="pp-empty"><strong>No DPCO ceiling prices entered yet.</strong>'
+      +'<p class="ph-sub">Add ceiling prices in Drug Database and they will appear here and on the public page.</p>'
+      +'<a class="ph-btn secondary" href="pharmacy.html#medicines">Open Drug Database</a></div>';
+  }
+  html+='</div>';
+
+  /* Publish log timeline */
+  html+='<div class="ph-card"><div class="k">Publish Log</div>';
+  if(log.length){
+    html+='<div class="pp-timeline">'+log.map(function(l){
+      return '<div class="pp-tl-item"><span class="pp-tl-dot'+(l.latest?' latest':'')+'"></span>'
+        +'<div><strong>Published</strong> '+(l.latest?'<span class="ph-tag t-ok">Latest</span>':'')
+        +'<div class="d">'+esc(l.label)+' — '+l.count+' medicines</div></div></div>';
+    }).join('')+'</div>';
+  } else {
+    html+='<div class="pp-empty"><strong>Not published yet.</strong>'
+      +'<p class="ph-sub">Your publish history will appear here after the first publish.</p>'
+      +'<button class="ph-btn secondary" id="logPublishBtn" type="button">Publish Stock Now</button></div>';
+  }
+  html+='</div>';
   return html;
 }
 function bindPublic(){
-  var b=document.getElementById('publishBtn'); if(!b) return;
-  b.onclick=async function(){
+  var urls=publicUrls();
+  var copyBtn=document.getElementById('copyUrlBtn');
+  if(copyBtn) copyBtn.onclick=async function(){
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText)
+        await navigator.clipboard.writeText(urls.display);
+      else{
+        var ta=document.createElement('textarea');
+        ta.value=urls.display; document.body.appendChild(ta);
+        ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      FB.toast('Public link copied.');
+    }catch(e){ FB.toast('Could not copy. Long-press the link to copy it.','error',4600); }
+  };
+  var printBtn=document.getElementById('printPosterBtn');
+  if(printBtn) printBtn.onclick=function(){
+    document.body.classList.add('printing-poster');
+    var done=function(){ document.body.classList.remove('printing-poster');
+      window.removeEventListener('afterprint',done); };
+    window.addEventListener('afterprint',done);
+    window.print();
+    setTimeout(done,1500);
+  };
+  var search=document.getElementById('previewSearch');
+  if(search) search.oninput=function(){
+    var rows=(state.snapshot&&state.snapshot.rows)||[];
+    var found=PP?PP.filterPreview(rows,search.value):rows;
+    var body=document.getElementById('previewBody');
+    var count=document.getElementById('previewCount');
+    if(body) body.innerHTML=previewRowsHtml(found);
+    if(count) count.textContent='Showing '+found.length+' of '+rows.length+' medicines';
+  };
+  var toggle=document.getElementById('autoPublishToggle');
+  if(toggle) toggle.onchange=async function(){
+    var on=toggle.checked;
+    toggle.disabled=true;
+    try{
+      if(isLive()&&DATA.setAutoPublish) await DATA.setAutoPublish(SHOP_ID,on);
+      state.profile.autoPublishWeekly=on;
+      if(!isLive()) save();
+      var txt=document.getElementById('autoStatusText');
+      if(txt&&PP) txt.textContent=PP.autoPublishStatus(state.profile,state.snapshot,
+        new Date(),P.autoPublishDecision(state.profile,state.snapshot)).label;
+      FB.toast(on?'Auto-publish weekly stock is on.':'Auto-publish weekly stock is off.');
+    }catch(err){
+      toggle.checked=!on;
+      FB.toast('Could not save auto-publish setting. '
+        +(err&&err.message?err.message:'Please try again.'),'error',5200);
+    }finally{ toggle.disabled=false; }
+  };
+  var publish=async function(btn){
+    if(btn&&FB.isLoading&&FB.isLoading(btn)) return;
     var errors=P.publishGuard(state.profile);
     if(errors.length){
-      FB.toast('Complete the profile first — publishing is blocked.', 'error', 4600);
-      document.getElementById('pubMsg').innerHTML='<div class="ph-alert a-bad"><strong>Complete the profile first:</strong><br>'+errors.map(esc).join('<br>')+'</div>'; return;
+      FB.toast('Complete the profile first — publishing is blocked.','error',4600);
+      document.getElementById('pubMsg').innerHTML='<div class="ph-alert a-bad"><strong>Complete the profile first:</strong><br>'
+        +errors.map(esc).join('<br>')
+        +'<div class="ph-actions"><a class="ph-btn secondary" href="pharmacy.html#profile">Open Profile and Compliance</a></div></div>';
+      return;
     }
-    state.snapshot=P.publicSnapshot(state.profile,state.medicines,state.batches,new Date(),{onlyInStock:true});
-    if(isLive()){
-      try{
-        await DATA.publish(SHOP_ID, state.profile, state.snapshot, USER&&USER.id);
-        await reloadLive(); render();
-        FB.toast('Public stock list published.');
-        document.getElementById('pubMsg').innerHTML='<div class="ph-alert a-ok"><strong>Published.</strong> Your public stock list is up to date.</div>';
-        return;
-      }catch(err){ FB.toast('Publishing failed. ' + (err && err.message ? err.message : 'Please try again.'), 'error', 5200); showErr('pubMsg',err); return; }
+    if(btn&&FB.setLoading) FB.setLoading(btn,true,'Publishing...');
+    try{
+      state.snapshot=P.publicSnapshot(state.profile,state.medicines,state.batches,new Date(),{onlyInStock:true});
+      if(isLive()){
+        await DATA.publish(SHOP_ID,state.profile,state.snapshot,USER&&USER.id);
+        await reloadLive();
+      }else{
+        state.profile.publicPublished=true;
+        state.publishLog.push({at:state.snapshot.publishedAt,count:state.snapshot.rows.length});
+        save();
+      }
+      render();
+      FB.toast('Public stock list published — '+((state.snapshot&&state.snapshot.rows)||[]).length+' medicines.');
+      var msg=document.getElementById('pubMsg');
+      if(msg) msg.innerHTML='<div class="ph-alert a-ok"><strong>Published.</strong> Your public stock list is up to date.</div>';
+    }catch(err){
+      FB.toast('Publishing failed. '+(err&&err.message?err.message:'Please try again.'),'error',5200);
+      showErr('pubMsg',err);
+    }finally{
+      if(btn&&FB.setLoading) FB.setLoading(btn,false);
     }
-    state.profile.publicPublished=true;
-    state.publishLog.push({at:state.snapshot.publishedAt,count:state.snapshot.rows.length});
-    save(); render(); FB.toast('Public stock list published.');
-    document.getElementById('pubMsg').innerHTML='<div class="ph-alert a-ok"><strong>Published.</strong> Your public stock list is up to date.</div>';
   };
+  ['publishBtn','emptyPublishBtn','logPublishBtn'].forEach(function(id){
+    var b=document.getElementById(id);
+    if(b) b.onclick=function(){ publish(b); };
+  });
 }
 
 function viewExpiry(){

@@ -94,7 +94,8 @@ const mem = () => { const m = {}; return {
   /* --- loadAll: all queries issued in one parallel round --- */
   queries.length = 0;
   await D.create(mockSb).loadAll('s1', {});
-  ok(queries.length === 13, 'loadAll 13 queries parallel, got ' + queries.length);
+  /* 14th query = website slug for clean public URL, same parallel round */
+  ok(queries.length === 14, 'loadAll 14 queries parallel, got ' + queries.length);
 
   /* --- wiring in pages --- */
   const billing = read('billing.html'), pharm = read('pharmacy.html'),
