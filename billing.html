@@ -1179,12 +1179,20 @@ function switchMode(mode){
   document.getElementById('page-title').textContent=isManual?'New Invoice':'POS — Quick Billing';
   if(!isManual){
     // Always reload products from localStorage when entering POS mode
-    // Picks up any products added in POS Admin after page loaded
-    _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
-    if(window._pharmLoaded&&window._pharmMedicines) _pharmMergeLoaded(); else _pharmLoadIntoPOS();
-    renderPOS();
+    // Picks up any products added in POS Admin after page loaded.
+    // UI switches first; a data/render error must never leave a dead tab.
+    try{
+      _posItems=JSON.parse(localStorage.getItem('sbp_products')||'[]');
+      if(window._pharmLoaded&&window._pharmMedicines) _pharmMergeLoaded(); else _pharmLoadIntoPOS();
+      renderPOS();
+    }catch(e){ console.warn('POS render failed:',e); }
   }
 }
+// Pharmacy Billing POS link is billing.html?mode=pos — open in POS
+// immediately, do not wait for async init() (Manual tab stays available).
+try{
+  if(new URLSearchParams(window.location.search).get('mode')==='pos') switchMode('pos');
+}catch(e){}
 
 // ══════════════════════════════════════════
 // MANUAL BILL
@@ -1771,7 +1779,6 @@ function buildBillHTML(b, status='DRAFT'){
     </div>
   </div>
 </div>
-<script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
 </body>
 </html>`;
 }
@@ -5273,6 +5280,7 @@ function showCollectPayment(billId) {
 })();
 </script>
 
+<script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
 </body>
 </html>
 
