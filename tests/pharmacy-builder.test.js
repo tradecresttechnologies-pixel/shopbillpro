@@ -123,7 +123,7 @@ ok(html.includes('application/ld+json') && html.includes('"@type":"Pharmacy"'), 
 const hospHtml = B.renderPreviewHtml(Object.assign({}, retail, { subtype: 'pharmacy_hospital' }), hospSnap, {});
 ok(/\bPTR\b/.test(hospHtml) && /\bPTC\b/.test(hospHtml), 'hospital preview shows PTR/PTC');
 const navyHtml = B.renderPreviewHtml(Object.assign({}, retail, { theme: 'navy' }), snap, {});
-ok(navyHtml.includes('#0a1f44'), 'theme colour applied');
+ok(navyHtml.includes('#070b1e') && navyHtml.includes('pp-theme-midnight-tech'), 'legacy navy maps to Midnight Tech theme');
 const staleHtml = B.renderPreviewHtml(retail,
   B.normalizeSnapshot(retail, rows, new Date(Date.now() - 10 * 86400000)), {});
 ok(/Stock update overdue/.test(staleHtml), 'stale warning in preview');

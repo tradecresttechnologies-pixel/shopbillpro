@@ -159,7 +159,7 @@ function pharmacyPromptBlock(body: any): string {
   const p = body.pharmacy || {};
   const hospital = sub === "pharmacy_hospital";
   return "\n\nPHARMACY WEBSITE — STRICT COMPLIANCE SPEC (overrides any generic instruction):\n" +
-    "Premium healthcare design. Sections: sticky top bar (Open Now, Call/WhatsApp/Directions, Hindi/English toggle), " +
+    "Premium modern-tech design in the owner-chosen theme (pharmacy.theme: teal-medical | midnight-tech | emerald-fresh | royal-indigo): gradient-mesh hero with subtle grid/glow, sticky glass header, glass trust badges, rounded premium cards, scroll-reveal motion, professional type scale, no heavy libraries, lazy-load images. Medicine stock as a responsive card grid with search/filter; owner-uploaded medicine photo when provided, otherwise a premium initials tile with subcategory label — never a fake/stock medicine photo, never a broken image. Gallery photos OPTIONAL: hero/about carousel only when provided, otherwise gradient art panel. Sections: sticky top bar (Open/Closed computed live in Asia/Kolkata, never hardcoded, Call/WhatsApp/Directions, Hindi/English toggle), " +
     "hero trust badges, licence strip, services, pharmacist card, licence details, weekly medicine stock search, store info/hours, FAQ, footer disclaimer.\n" +
     "EXACT ENTERED DATA (copy character for character, never invent): " + JSON.stringify(p) + "\n" +
     "Never invent licence numbers, pharmacist details, prices, medicines or claims; missing data stays a flagged [MISSING: ...] placeholder. " +

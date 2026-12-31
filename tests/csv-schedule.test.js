@@ -65,7 +65,7 @@ eq(cat.scheduleColumnPresent, false, 'Category is not treated as Schedule column
 // UI: preview shows schedule per row + warning; schedule editable after import
 const html = fs.readFileSync(path.join(__dirname, '..', 'pharmacy.html'), 'utf8');
 ok(/Schedule check:/.test(html) && /res\.warnings/.test(html), 'preview shows schedule warnings');
-ok(/<th>Medicine<\/th><th>Schedule<\/th>/.test(html), 'preview table has Schedule column');
+ok(/<th>Medicine<\/th>(<th>Website Photo \(optional\)<\/th>)?<th>Schedule<\/th>/.test(html), 'preview/drug table has Schedule column');
 ok(/scheduleTag\(i\.schedule\)/.test(html), 'preview shows schedule per row');
 ok(/data-med-schedule/.test(html), 'drug database row has schedule edit select');
 ok(/updateMedicineSchedule/.test(html), 'schedule edit saves via data layer');

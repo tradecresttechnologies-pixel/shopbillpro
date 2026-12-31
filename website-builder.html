@@ -656,6 +656,11 @@ body{
 .ph-theme{cursor:pointer;border:2px solid var(--bord);border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:9px;font-weight:700;font-size:13.5px;background:var(--surf2)}
 .ph-theme.on{border-color:#0a7c72;box-shadow:0 6px 18px rgba(10,124,114,.22)}
 .ph-theme i{width:26px;height:26px;border-radius:9px;display:block}
+.ph-theme{align-items:flex-start}
+.ph-theme .ph-theme-mock{width:74px;height:52px;border-radius:10px;flex:none;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.ph-theme .ph-theme-mock::before{content:"";position:absolute;left:8px;right:22px;top:9px;height:7px;border-radius:4px;background:rgba(255,255,255,.92)}
+.ph-theme .ph-theme-mock::after{content:"";position:absolute;left:8px;bottom:8px;width:30px;height:13px;border-radius:7px;background:rgba(255,255,255,.9)}
+.ph-theme small{display:block;color:var(--muted);font-weight:600;font-size:11.5px;margin-top:2px}
 .ph-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:10px 12px;border:1px solid var(--bord);border-radius:12px;background:var(--surf2)}
 .ph-check input{margin-top:3px;width:17px;height:17px;accent-color:#0a7c72}
 </style>
@@ -1027,12 +1032,13 @@ body{
               <span>Show Home Delivery Enquiry on website (enquiry only — medicines are supplied from the licensed store)</span></label>
           </div>
           <div class="form-row">
-            <label class="lbl">Website theme colour</label>
+            <label class="lbl">Premium website theme</label>
+            <div class="helper" style="margin-bottom:8px">Modern tech design — glass header, gradient hero, photo cards. Medicine photos are optional: no photo shows a premium initials tile. Tap a theme to see it live in the preview.</div>
             <div class="ph-theme-row" id="ph-theme-row">
-              <div class="ph-theme on" data-theme="teal"><i style="background:linear-gradient(140deg,#0ca678,#06283d)"></i>Teal</div>
-              <div class="ph-theme" data-theme="navy"><i style="background:linear-gradient(140deg,#38bdf8,#0a1f44)"></i>Navy</div>
-              <div class="ph-theme" data-theme="green"><i style="background:linear-gradient(140deg,#12b886,#06351f)"></i>Green</div>
-              <div class="ph-theme" data-theme="blue"><i style="background:linear-gradient(140deg,#06b6d4,#082f49)"></i>Blue</div>
+              <div class="ph-theme on" data-theme="teal-medical" role="button" tabindex="0"><span class="ph-theme-mock" style="background:radial-gradient(90px 50px at 85% 0%,rgba(20,217,176,.8),transparent),linear-gradient(140deg,#0ca678,#06283d)"></span><span>Teal Medical<small>Calm clinical teal</small></span></div>
+              <div class="ph-theme" data-theme="midnight-tech" role="button" tabindex="0"><span class="ph-theme-mock" style="background:radial-gradient(90px 50px at 85% 0%,rgba(34,211,238,.85),transparent),linear-gradient(140deg,#2563eb,#070b1e)"></span><span>Midnight Tech<small>Dark glass + neon</small></span></div>
+              <div class="ph-theme" data-theme="emerald-fresh" role="button" tabindex="0"><span class="ph-theme-mock" style="background:radial-gradient(90px 50px at 85% 0%,rgba(163,230,53,.75),transparent),linear-gradient(140deg,#34d399,#04301e)"></span><span>Emerald Fresh<small>Fresh green premium</small></span></div>
+              <div class="ph-theme" data-theme="royal-indigo" role="button" tabindex="0"><span class="ph-theme-mock" style="background:radial-gradient(90px 50px at 85% 0%,rgba(192,132,252,.85),transparent),linear-gradient(140deg,#8b5cf6,#1e1b4b)"></span><span>Royal Indigo<small>Indigo + violet glow</small></span></div>
             </div>
           </div>
           <div class="form-row">
@@ -2470,7 +2476,7 @@ function fillPharmacyForm(profile, snapshot){
   set('ph-pharmacist-name', ph.name); set('ph-pharmacist-reg', ph.registrationNumber);
   set('ph-pharmacist-qual', ph.qualification); set('ph-pharmacist-photo', ph.photoUrl);
   chk('ph-pharmacist-consent', ph.consent);
-  _pharmacyTheme = p.theme || 'teal';
+  _pharmacyTheme = (api.canonicalTheme ? api.canonicalTheme(p.theme) : (p.theme || 'teal-medical'));
   document.querySelectorAll('#ph-theme-row .ph-theme').forEach(el =>
     el.classList.toggle('on', el.dataset.theme === _pharmacyTheme));
   if (p.stockSource) set('ph-stock-source', p.stockSource);
@@ -2589,6 +2595,7 @@ function pharmacyPreview(){
   const profile = collectPharmacyProfile();
   const snapshot = collectPharmacySnapshot(profile);
   const html = api.renderPreviewHtml(profile, snapshot, {
+    gallery: _gallery,
     cssHref: 'lib/pharmacy-public.css',
     place: { area: builderFieldValue('c-area'), city: builderFieldValue('c-city') }
   });
@@ -2613,6 +2620,7 @@ function bindPharmacyEvents(){
       _pharmacyTheme = el.dataset.theme;
       document.querySelectorAll('#ph-theme-row .ph-theme').forEach(x =>
         x.classList.toggle('on', x === el));
+      pharmacyPreview();
     });
   });
 }
@@ -2731,6 +2739,7 @@ async function generateTemplateFallback(payload, explained){
       let css = '';
       try { css = await (await fetch('lib/pharmacy-public.css')).text(); } catch(_){}
       html = api.renderPreviewHtml(profile, snapshot, {
+        gallery: _gallery,
         inlineCss: css || undefined,
         cssHref: 'lib/pharmacy-public.css',
         place: { area: builderFieldValue('c-area'), city: builderFieldValue('c-city') }
@@ -2747,6 +2756,10 @@ async function generateTemplateFallback(payload, explained){
         hours: $('c-hours').value.trim(), mapsUrl: builderFieldValue('google-business-url'),
         services: (typeof _services !== 'undefined' ? _services : [])
           .map(x => (x && (x.name || x.title)) || x).filter(Boolean),
+        products: (typeof _services !== 'undefined' ? _services : [])
+          .filter(x => x && (x.name || x.title))
+          .map(x => ({ name: x.name || x.title, photoUrl: x.photo_url || x.photoUrl || '',
+                       price: x.price, category: x.category || '' })),
         gallery: _gallery
       });
     }
@@ -3293,7 +3306,7 @@ async function init(){
       subtype:'pharmacy_retail', storeName:'Sharma Medical Store', licenceHolder:'Rajesh Sharma',
       premisesAddress:'Shop 12, Station Road, Gorakhpur, Uttar Pradesh 273001', ownerName:'Rajesh Sharma',
       phone:'9876543210', whatsapp:'9876543210', openingHours:'8:00 AM - 10:00 PM, all days',
-      homeDelivery:true, theme:'teal', stockSource:'snapshot',
+      homeDelivery:true, theme:'teal-medical', stockSource:'snapshot',
       licences:[{form:'20',number:'UP-GKP-20-12345',validUntil:'2029-03-31'},{form:'21',number:'UP-GKP-21-12346',validUntil:'2029-03-31'}],
       pharmacists:[{name:'Anita Verma',registrationNumber:'UPPC-45678',qualification:'B.Pharm',photoUrl:'https://example.com/pharmacist.jpg',consent:true}]
     }, { publishedAt:new Date().toISOString(), hospital:false, rows:[

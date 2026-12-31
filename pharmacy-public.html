@@ -5,7 +5,7 @@
 <link rel="alternate" hreflang="en" href="?lang=en">
 <link rel="alternate" hreflang="hi" href="?lang=hi">
 <link rel="alternate" hreflang="x-default" href="?lang=en">
-<link rel="stylesheet" href="lib/pharmacy-public.css?v=5">
+<link rel="stylesheet" href="lib/pharmacy-public.css?v=6">
 <script src="lib/pharmacy-core.js?v=6" charset="utf-8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
@@ -126,6 +126,31 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
     +'<h1 style="font-size:24px;margin:0 0 8px">'+esc(t('unpubT'))+'</h1><p style="color:var(--muted);margin:0">'+esc(t('unpubP'))+'</p></div></div>';
 } else {
   var p=state.profile, snap=state.snapshot;
+  /* Premium theme (owner choice in Website Builder; legacy ids map). */
+  var THEMES={'teal-medical':['#06283d','#0a3d57','#0a7c72','#0ca678','#e6f6f1','#14d9b0','rgba(20,217,176,.55)','#eef6f5','#ffffff','#0a2233','#33566b','#d7e8e4',0,'linear-gradient(125deg,#041c2c,#06283d 38%,#0a4d5c 72%,#0a7c72 115%)'],
+    'midnight-tech':['#070b1e','#101736','#2563eb','#22d3ee','#131c3f','#22d3ee','rgba(34,211,238,.55)','#070b1e','#101736','#eef2ff','#aebadd','#24305e',1,'linear-gradient(125deg,#04061a,#0a1030 42%,#14225c 74%,#0e7490 118%)'],
+    'emerald-fresh':['#04301e','#075233','#059669','#34d399','#e7fbf2','#a3e635','rgba(52,211,153,.55)','#effaf3','#ffffff','#0a2a1c','#2f5b47','#d3ecdd',0,'linear-gradient(125deg,#02240f,#04301e 40%,#065f46 75%,#059669 115%)'],
+    'royal-indigo':['#1e1b4b','#312e81','#4f46e5','#8b5cf6','#eef0ff','#c084fc','rgba(167,139,250,.55)','#f2f1fb','#ffffff','#1c1a3a','#454270','#dedbf3',0,'linear-gradient(125deg,#120f38,#1e1b4b 40%,#3730a3 74%,#7c3aed 118%)']};
+  var ALIAS={teal:'teal-medical',navy:'midnight-tech',blue:'midnight-tech',green:'emerald-fresh'};
+  var themeId=THEMES[p.theme]?p.theme:(ALIAS[p.theme]||'teal-medical');
+  var th=THEMES[themeId], rootStyle=document.documentElement.style;
+  ['--navy','--navy2','--teal','--teal2','--mint','--accent','--glow','--bg','--card','--ink','--ink2','--line']
+    .forEach(function(k,i){ rootStyle.setProperty(k,th[i]); });
+  document.body.className='pp-theme-'+themeId+(th[12]?' pp-dark':'');
+  var heroStyle=document.createElement('style');
+  heroStyle.textContent='.pp-hero{background:'+th[13]+'}';
+  document.head.appendChild(heroStyle);
+  function medPhoto(r){
+    var name=String(r.brand||'');
+    var w=name.replace(/[^A-Za-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+    var ini=w.length?(w[0].charAt(0)+(w[1]?w[1].charAt(0):'')).toUpperCase():'Rx';
+    if(r.photoUrl&&/^https?:\/\//.test(r.photoUrl)){
+      return '<div class="pp-med-photo"><img src="'+esc(r.photoUrl)+'" alt="'+esc(name)+'" loading="lazy" decoding="async" onerror="this.parentNode.classList.add(\'pp-med-photo-fallback\');this.remove()"><span class="pp-med-initials" aria-hidden="true">'+esc(ini)+'</span></div>';
+    }
+    var cat=String(r.subcategory||r.category||'');
+    return '<div class="pp-med-photo pp-med-photo-fallback" aria-hidden="true"><span class="pp-med-initials">'+esc(ini)+'</span>'
+      +(cat?'<span class="pp-med-cat">'+esc(cat)+'</span>':'')+'</div>';
+  }
   var phList=(p.pharmacists||[]).filter(function(x){return x.name&&x.consent;})
     .sort(function(a,b){return (b.isPrimary?1:0)-(a.isPrimary?1:0);});
   var ph=phList[0]||(p.pharmacists||[])[0]||{};
@@ -345,30 +370,17 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
       return;
     }
     var hospital=!!(snap&&snap.hospital);
-    var table='<table class="pp"><thead><tr><th>'+esc(t('thMed'))+'</th><th>'+esc(t('thGen'))+'</th>'
-      +'<th>'+esc(t('thMfr'))+'</th><th>'+esc(t('thPack'))+'</th><th>'+esc(t('thMrp'))+'</th>'
-      +(hospital?'<th>PTR</th><th>PTC</th>':'')
-      +'<th>'+esc(t('thAvail'))+'</th></tr></thead><tbody>'
-      +rows.map(function(r){
-        return '<tr><td class="pp-med"><b>'+esc(medName(r))+'</b>'
-          +'<small>'+schedTag(r)+(r.coldChain?' <span class="pp-tag t-otc">'+esc(t('coldTag'))+'</span>':'')+'</small></td>'
-          +'<td>'+esc(r.generic||'—')+'</td><td>'+esc(r.manufacturer||'—')+'</td><td>'+esc(r.pack||'—')+'</td>'
-          +'<td class="pp-price">'+inr(r.mrp)
-          +(Number(r.dpcoPrice)>0?'<br><small>DPCO: '+inr(r.dpcoPrice)+'</small>':'')+'</td>'
-          +(hospital?'<td class="pp-price">'+inr(r.ptr)+'</td><td class="pp-price">'+inr(r.ptc)+'</td>':'')
-          +'<td>'+availTag(r)+'</td></tr>';
-      }).join('')+'</tbody></table>';
-    var cards='<div class="pp-cards">'+rows.map(function(r){
-      return '<article class="pp-med-card"><div class="top"><div><b>'+esc(medName(r))+'</b>'
-        +'<div class="gen">'+esc([r.generic,r.manufacturer,r.pack].filter(Boolean).join(' · '))+'</div></div>'
+    body.innerHTML='<div class="pp-med-grid">'+rows.map(function(r){
+      return '<article class="pp-med-card">'+medPhoto(r)
+        +'<div class="pp-med-body"><div class="top"><div><b>'+esc(medName(r))+'</b>'
+        +'<div class="gen">'+esc([r.generic,r.manufacturer,r.pack].filter(Boolean).join(' \u00b7 '))+'</div></div>'
         +availTag(r)+'</div><div class="meta">'+schedTag(r)
         +(r.coldChain?'<span class="pp-tag t-otc">'+esc(t('coldTag'))+'</span>':'')
         +(Number(r.dpcoPrice)>0?'<span>DPCO: <b>'+inr(r.dpcoPrice)+'</b></span>':'')
         +'<span class="mrp"><span class="pp-price">'+inr(r.mrp)+'<small>MRP</small></span></span></div>'
         +(hospital?'<div class="meta" style="font-size:13.5px;color:var(--ink2)"><span>PTR <b>'+inr(r.ptr)+'</b></span><span>PTC <b>'+inr(r.ptc)+'</b></span></div>':'')
-        +'</article>';
+        +'</div></article>';
     }).join('')+'</div>';
-    body.innerHTML=table+cards;
   }
   function bind(){
     Array.prototype.forEach.call(document.querySelectorAll('.pp-lang button'),function(b){

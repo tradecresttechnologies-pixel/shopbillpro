@@ -60,7 +60,7 @@ const keysUsed = [...html.matchAll(/data-i18n="([^"]+)"/g)].map(m => m[1]);
 ok(keysUsed.length >= 40, 'template uses many i18n keys: ' + keysUsed.length);
 [...new Set(keysUsed)].forEach(k => ok(I.STRINGS.en[k] && I.STRINGS.hi[k], 'template key in dict: ' + k));
 ['heroSub', 'servicesH', 's1t', 's4t', 'pharmacistP', 'licenceH', 'stockH', 'searchPh',
- 'chipAll', 'thMedicine', 'inStock', 'rxRequired', 'visitH', 'q1', 'a4', 'disclaimer',
+ 'chipAll', 'inStock', 'rxRequired', 'visitH', 'q1', 'a4', 'disclaimer',
  'directions', 'call', 'checkStock', 'stockUpdated'].forEach(k =>
   ok(html.includes('data-i18n="' + k + '"') || html.includes('data-i18n-ph="' + k + '"'), 'template translates ' + k));
 ok(html.includes('data-i18n-ph="searchPh"'), 'search placeholder bilingual');

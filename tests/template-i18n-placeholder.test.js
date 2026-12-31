@@ -136,7 +136,7 @@ const own = B.renderPreviewHtml(Object.assign({}, profile, {
 }), snap);
 ok(own.includes('>BP and Sugar Check<') && own.includes('Walk-in check at the counter'), 'owner service 1');
 ok(own.includes('>Nebulizer on Rent<'), 'owner service 2');
-ok(!own.includes('>Prescription Medicines<'), 'defaults replaced by owner services');
+ok(!own.includes('data-i18n="s1t"'), 'defaults replaced by owner services');
 eq(B.leakedI18nKeys(own).length, 0, 'owner services: no leaked keys');
 eq(B.normalizeProfile(Object.assign({}, profile, { services: ['X-Ray Enquiry'] })).services[0].name,
    'X-Ray Enquiry', 'string services normalised');
