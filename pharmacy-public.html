@@ -144,12 +144,17 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
     var name=String(r.brand||'');
     var w=name.replace(/[^A-Za-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
     var ini=w.length?(w[0].charAt(0)+(w[1]?w[1].charAt(0):'')).toUpperCase():'Rx';
-    if(r.photoUrl&&/^https?:\/\//.test(r.photoUrl)){
-      return '<div class="pp-med-photo"><img src="'+esc(r.photoUrl)+'" alt="'+esc(name)+'" loading="lazy" decoding="async" onerror="this.parentNode.classList.add(\'pp-med-photo-fallback\');this.remove()"><span class="pp-med-initials" aria-hidden="true">'+esc(ini)+'</span></div>';
-    }
     var cat=String(r.subcategory||r.category||'');
-    return '<div class="pp-med-photo pp-med-photo-fallback" aria-hidden="true"><span class="pp-med-initials">'+esc(ini)+'</span>'
-      +(cat?'<span class="pp-med-cat">'+esc(cat)+'</span>':'')+'</div>';
+    var sched=String(r.schedule||'OTC').toUpperCase();
+    var badges='<span class="pp-frame-badge sched'+(sched==='OTC'?' otc':'')+'">'+esc(sched==='OTC'?'OTC':'Schedule '+sched)+'</span>'
+      +'<span class="pp-frame-badge stock'+(r.inStock?'':' out')+'">'+esc(t(r.inStock?'inStock':'outStock'))+'</span>';
+    var mono='<span class="pp-med-mono" aria-hidden="true"><span class="pp-med-initials">'+esc(ini)+'</span></span>';
+    if(r.photoUrl&&/^https?:\/\//.test(r.photoUrl)){
+      return '<div class="pp-med-photo"><img src="'+esc(r.photoUrl)+'" alt="'+esc(name)+'" loading="lazy" decoding="async" onerror="this.parentNode.classList.add(\'pp-med-photo-fallback\');this.remove()">'+mono+badges
+        +(cat?'<span class="pp-frame-cat">'+esc(cat)+'</span>':'')+'</div>';
+    }
+    return '<div class="pp-med-photo pp-med-photo-fallback">'+mono
+      +(cat?'<span class="pp-med-cat">'+esc(cat)+'</span>':'')+badges+'</div>';
   }
   var phList=(p.pharmacists||[]).filter(function(x){return x.name&&x.consent;})
     .sort(function(a,b){return (b.isPrimary?1:0)-(a.isPrimary?1:0);});
@@ -374,7 +379,7 @@ if(!state || !state.profile || !state.profile.storeName || !state.profile.public
       return '<article class="pp-med-card">'+medPhoto(r)
         +'<div class="pp-med-body"><div class="top"><div><b>'+esc(medName(r))+'</b>'
         +'<div class="gen">'+esc([r.generic,r.manufacturer,r.pack].filter(Boolean).join(' \u00b7 '))+'</div></div>'
-        +availTag(r)+'</div><div class="meta">'+schedTag(r)
+        +'</div><div class="meta">'+schedTag(r)
         +(r.coldChain?'<span class="pp-tag t-otc">'+esc(t('coldTag'))+'</span>':'')
         +(Number(r.dpcoPrice)>0?'<span>DPCO: <b>'+inr(r.dpcoPrice)+'</b></span>':'')
         +'<span class="mrp"><span class="pp-price">'+inr(r.mrp)+'<small>MRP</small></span></span></div>'

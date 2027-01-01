@@ -192,3 +192,26 @@ table.ph td[colspan]{text-align:center;color:var(--t2);padding:22px 10px}
   body.printing-poster .pp-poster-meta{margin:24px 36px 4px}
   body.printing-poster .pp-poster-meta strong{font-size:15px}
 }
+
+/* Medicine website-photo cell — compact professional panel.
+   56px rounded thumb (or dashed initials placeholder), small pill
+   actions with icons, spinner while uploading. Photo optional:
+   no photo = premium initials tile on the public website. */
+.med-photo{display:flex;flex-direction:column;gap:7px;min-width:104px;max-width:132px}
+.med-photo-thumb{width:56px;height:56px;border-radius:14px;object-fit:cover;display:block;border:1px solid var(--bord);background:var(--surf2);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.med-photo-empty{width:56px;height:56px;border-radius:14px;border:1.5px dashed var(--bord);background:linear-gradient(145deg,var(--surf2),transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--t2)}
+.med-photo-empty b{font-size:15px;line-height:1;color:var(--acc);letter-spacing:.02em}
+.med-photo-empty svg{width:15px;height:15px;opacity:.75}
+.med-photo-actions{display:flex;flex-wrap:wrap;gap:5px}
+.med-photo-btn{display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:999px;border:1px solid var(--bord);background:var(--surf);color:var(--text);font:inherit;font-size:11.5px;font-weight:700;line-height:1;cursor:pointer;min-height:28px;transition:border-color .15s ease,background .15s ease,transform .15s ease}
+.med-photo-btn svg{width:12px;height:12px;flex:none}
+.med-photo-btn:hover{border-color:var(--acc);background:rgba(245,166,35,.10);transform:translateY(-1px)}
+.med-photo-btn:focus-visible{outline:2px solid rgba(245,166,35,.6);outline-offset:2px}
+.med-photo-btn.danger{color:var(--acc2)}
+.med-photo-btn.danger:hover{border-color:var(--acc2);background:rgba(239,68,68,.08)}
+.med-photo-btn[aria-disabled="true"]{opacity:.55;pointer-events:none}
+.med-photo-hint{font-size:10.5px;line-height:1.35;color:var(--t2)}
+.med-photo.is-uploading .med-photo-thumb,.med-photo.is-uploading .med-photo-empty{opacity:.55}
+.med-photo-spin{width:12px;height:12px;border-radius:50%;border:2px solid rgba(245,166,35,.3);border-top-color:var(--acc);animation:med-photo-rot .7s linear infinite;flex:none}
+@keyframes med-photo-rot{to{transform:rotate(360deg)}}
+@media(max-width:640px){.med-photo{min-width:92px}.med-photo-thumb,.med-photo-empty{width:48px;height:48px;border-radius:12px}}

@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <title>Pharmacy — ShopBillPro</title>
 <link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="lib/pharmacy.css?v=9">
+<link rel="stylesheet" href="lib/pharmacy.css?v=10">
 <link rel="stylesheet" href="fix.css">
 <script src="lang.js"></script>
 <script src="lib/sidebar-engine.js"></script>
@@ -379,6 +379,13 @@ function scheduleTag(s){
   var cls=s==='OTC'?'t-ok':(s==='X'?'t-bad':(s==='H1'?'t-warn':'t-info'));
   return '<span class="ph-tag '+cls+'">'+esc(s)+'</span>';
 }
+function medInitials(name){
+  var parts=String(name||'').replace(/[^A-Za-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+  if(!parts.length) return 'Rx';
+  var a=parts[0].charAt(0).toUpperCase();
+  var num=(String(name||'').match(/\d/)||[''])[0];
+  return a+(num||(parts[1]?parts[1].charAt(0).toUpperCase():''));
+}
 function viewMedicines(){
   var html=head('Medicines and Batches','Medicine master with batch, expiry and FEFO stock. Expired batches are blocked from sale.');
   html+='<div id="medMsg"></div><div class="ph-card"><div class="k">Add Medicine</div><form id="medForm"><div class="ph-form" style="margin-top:12px">'
@@ -411,15 +418,19 @@ function viewMedicines(){
         return '<tr data-cold="'+(m.coldChain?'1':'0')+'" data-dpco="'+(num(m.dpcoPrice)>0?'1':'0')+'" data-search="'+esc((m.brand+' '+m.generic+' '+m.manufacturer+' '+m.schedule+' '+(m.subcategory||m.category||'')+(m.coldChain?' cold chain refrigerated':'')).toLowerCase())+'"><td><strong>'+esc(m.brand)+'</strong>'
           +(m.coldChain?' <span class="ph-tag t-info">Cold Chain — Refrigerated</span>':'')
           +'<br><span style="color:var(--muted)">'+esc(m.generic)+' '+esc(m.strength)+' · '+esc(m.manufacturer)+'</span></td>'
-          +'<td>'+(m.photoUrl
-            ? '<img src="'+esc(m.photoUrl)+'" alt="'+esc(m.brand)+'" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:12px;display:block;margin-bottom:6px">'
-            : '<span class="ph-tag t-info" title="No photo - website shows a premium initials tile">No photo</span><br>')
+          +'<td><div class="med-photo" data-med-photo-cell="'+esc(m.id)+'">'
+          +(m.photoUrl
+            ? '<img class="med-photo-thumb" src="'+esc(m.photoUrl)+'" alt="'+esc(m.brand)+' website photo" loading="lazy" decoding="async">'
+            : '<div class="med-photo-empty" title="No photo yet - the website shows a premium initials tile"><b>'+esc(medInitials(m.brand))+'</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div>')
           +(roleCan('pharmacy_purchase')
-            ? '<label class="ph-btn secondary" style="cursor:pointer;display:inline-block;padding:6px 10px;font-size:12px">'+(m.photoUrl?'Change photo':'Add photo')
+            ? '<div class="med-photo-actions"><label class="med-photo-btn" title="'+(m.photoUrl?'Change website photo':'Add website photo (optional)')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'+(m.photoUrl?'Change':'Add photo')
               +'<input type="file" accept="image/*" data-med-photo="'+esc(m.id)+'" data-med-brand="'+esc(m.brand)+'" style="display:none"></label>'
-              +(m.photoUrl?' <button type="button" class="ph-btn secondary" data-med-photo-remove="'+esc(m.id)+'" data-med-brand="'+esc(m.brand)+'" style="padding:6px 10px;font-size:12px">Remove</button>':'')
+              +(m.photoUrl?'<button type="button" class="med-photo-btn danger" title="Remove website photo" data-med-photo-remove="'+esc(m.id)+'" data-med-brand="'+esc(m.brand)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>Remove</button>':'')
+              +'</div>'
             : '')
-          +'</td><td>'+(roleCan('pharmacy_purchase')
+          +'<span class="med-photo-hint">'+(m.photoUrl?'Shown on website stock card':'Optional - initials tile shown')+'</span>'
+          +'</div></td>'
+          +'<td>'+(roleCan('pharmacy_purchase')
             ? '<select data-med-schedule="'+esc(m.id)+'" data-med-brand="'+esc(m.brand)+'" title="Change schedule" style="width:auto;padding:6px 8px;border:1px solid var(--bord,#ddd);border-radius:8px;background:transparent;color:inherit">'
               +P.SCHEDULES.map(function(x){return '<option value="'+x+'"'+(m.schedule===x?' selected':'')+'>'+x+'</option>';}).join('')+'</select>'
             : scheduleTag(m.schedule))
@@ -514,26 +525,42 @@ function bindMedicines(){
     inp.onchange=async function(){
       var f=inp.files&&inp.files[0]; if(!f) return;
       var medId=inp.dataset.medPhoto, brand=inp.dataset.medBrand;
+      var cell=document.querySelector('[data-med-photo-cell="'+medId+'"]');
+      if(cell){ cell.classList.add('is-uploading'); cell.setAttribute('aria-busy','true');
+        var act=cell.querySelector('.med-photo-actions');
+        if(act) act.innerHTML='<span class="med-photo-btn" aria-disabled="true"><span class="med-photo-spin"></span>Uploading...</span>'; }
       try{
         FB.toast('Uploading photo - '+brand+'...');
+        var published=false;
         if(isLive()){
           var up=await DATA.uploadMedicinePhoto(SHOP_ID, medId, f);
           if(!up.ok) throw new Error(up.error||'Photo upload failed.');
           await DATA.updateMedicinePhoto(SHOP_ID, medId, up.url);
+          /* Stock already public? Refresh the published snapshot now
+             so the photo reaches the public page without a manual
+             Republish. Best-effort: photo itself is already saved. */
+          if(state.snapshot && state.snapshot.publishedAt && DATA.publishLiveStock){
+            try{ await DATA.publishLiveStock(SHOP_ID); published=true; }catch(e2){}
+          }
           await reloadLive();
         } else {
           var url=URL.createObjectURL(f);
           state.medicines.forEach(function(m){ if(m.id===medId) m.photoUrl=url; }); save();
         }
-        render(); FB.toast('Website photo saved - '+brand+'. Republish stock to show it on the public website.');
-      }catch(err){ FB.toast('Photo could not be saved. '+(err&&err.message?err.message:'Please try again.'), 'error', 5200); }
+        render(); FB.toast(published
+          ? 'Website photo saved - '+brand+'. Public stock list updated - Push Live in Website Builder to refresh the website card.'
+          : 'Website photo saved - '+brand+'. Republish stock (Pharmacy Public Page) to show it on the public website.', 'success', 5600);
+      }catch(err){ render(); FB.toast('Photo could not be saved. '+(err&&err.message?err.message:'Please try again.'), 'error', 5200); }
     };
   });
   document.querySelectorAll('[data-med-photo-remove]').forEach(function(btn){
     btn.onclick=async function(){
       var medId=btn.dataset.medPhotoRemove, brand=btn.dataset.medBrand;
       try{
-        if(isLive()){ await DATA.updateMedicinePhoto(SHOP_ID, medId, ''); await reloadLive(); }
+        if(isLive()){ await DATA.updateMedicinePhoto(SHOP_ID, medId, '');
+          if(state.snapshot && state.snapshot.publishedAt && DATA.publishLiveStock){
+            try{ await DATA.publishLiveStock(SHOP_ID); }catch(e2){} }
+          await reloadLive(); }
         else { state.medicines.forEach(function(m){ if(m.id===medId) m.photoUrl=''; }); save(); }
         render(); FB.toast('Photo removed - '+brand+' will show the initials tile on the website.');
       }catch(err){ FB.toast('Photo could not be removed. '+(err&&err.message?err.message:'Please try again.'), 'error', 5200); }

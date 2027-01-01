@@ -319,3 +319,89 @@ body{background:
   table.pp{display:none}.pp-cards{display:none}
 }
 @media print{.pp-med-grid{grid-template-columns:repeat(3,1fr)}.pp-gallery-sec{display:none}.pp-reveal{opacity:1;transform:none}}
+
+/* ---------- Medicine photo grid / frame pro (2027-01-01) ----------
+   Uniform premium frame for photo + initials tile: same aspect ratio,
+   inset rounded frame, pack photo never cropped (contain on soft
+   gradient backdrop), overlay schedule/stock badges, equal heights. */
+.pp-med-grid{grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:18px;align-items:stretch}
+.pp-med-card{height:100%;border-radius:22px;padding:10px 10px 0;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--card) 96%,var(--mint)),var(--card) 55%);
+  box-shadow:0 10px 30px rgba(6,40,61,.08),inset 0 1px 0 rgba(255,255,255,.6)}
+.pp-med-card:hover{transform:translateY(-5px);
+  box-shadow:0 26px 50px rgba(6,40,61,.16),0 0 0 1px color-mix(in srgb,var(--accent) 38%,transparent)}
+.pp-med-photo{height:auto;aspect-ratio:4/3;border-radius:16px;flex:none;
+  border:1px solid color-mix(in srgb,var(--line) 85%,transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -18px 32px rgba(6,40,61,.07);
+  background:
+    radial-gradient(280px 170px at 85% -10%,var(--glow),transparent 62%),
+    radial-gradient(220px 150px at 0% 110%,color-mix(in srgb,var(--teal2) 22%,transparent),transparent 60%),
+    linear-gradient(150deg,var(--mint),color-mix(in srgb,var(--card) 72%,var(--mint)))}
+.pp-med-photo::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(color-mix(in srgb,var(--teal) 16%,transparent) 1px,transparent 1.4px);
+  background-size:16px 16px;
+  mask-image:linear-gradient(180deg,#000,transparent 72%)}
+.pp-med-photo img{position:absolute;inset:0;padding:14px;object-fit:contain;object-position:center;
+  filter:drop-shadow(0 12px 18px rgba(6,40,61,.20));z-index:1}
+.pp-med-card:hover .pp-med-photo img{transform:scale(1.06)}
+/* Overlay badges on the frame */
+.pp-frame-badge{position:absolute;z-index:3;display:inline-flex;align-items:center;gap:5px;
+  padding:4px 10px;border-radius:999px;font-size:11px;font-weight:850;letter-spacing:.04em;
+  backdrop-filter:blur(8px);box-shadow:0 6px 16px rgba(6,40,61,.16)}
+.pp-frame-badge.sched{top:10px;left:10px;background:color-mix(in srgb,var(--navy) 88%,transparent);color:#fff}
+.pp-frame-badge.sched.otc{background:color-mix(in srgb,var(--teal) 90%,transparent)}
+.pp-frame-badge.stock{top:10px;right:10px;background:rgba(255,255,255,.88);color:#067647}
+.pp-frame-badge.stock::before{content:"";width:7px;height:7px;border-radius:50%;background:#12b76a;
+  box-shadow:0 0 0 3px rgba(18,183,106,.22)}
+.pp-frame-badge.stock.out{color:#b42318}
+.pp-frame-badge.stock.out::before{background:#f04438;box-shadow:0 0 0 3px rgba(240,68,56,.2)}
+.pp-frame-cat{position:absolute;z-index:3;left:10px;bottom:10px;max-width:calc(100% - 20px);
+  padding:3px 9px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--ink2);background:rgba(255,255,255,.72);
+  backdrop-filter:blur(8px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Initials tile: same frame, glass monogram medallion */
+.pp-med-photo-fallback{align-items:center;justify-content:center;gap:8px}
+.pp-med-mono{display:none}
+.pp-med-photo-fallback .pp-med-mono{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;
+  width:84px;height:84px;border-radius:50%;
+  background:linear-gradient(150deg,rgba(255,255,255,.92),color-mix(in srgb,var(--mint) 70%,#fff));
+  border:1px solid color-mix(in srgb,var(--teal) 28%,transparent);
+  box-shadow:0 16px 34px rgba(6,40,61,.16),inset 0 1px 0 #fff,0 0 0 10px color-mix(in srgb,var(--accent) 12%,transparent)}
+.pp-med-photo-fallback .pp-med-initials{display:block;font-size:34px;font-weight:850;letter-spacing:.03em;
+  line-height:1;color:var(--navy2);text-shadow:none}
+.pp-med-photo-fallback svg{position:relative;z-index:1;width:22px;height:22px;opacity:.8;color:var(--teal)}
+.pp-med-photo-fallback .pp-med-cat{position:relative;z-index:1;font-size:10.5px;padding:3px 10px;border-radius:999px;
+  background:rgba(255,255,255,.66);backdrop-filter:blur(6px)}
+.pp-dark .pp-med-photo-fallback .pp-med-mono{background:linear-gradient(150deg,rgba(255,255,255,.16),rgba(255,255,255,.05));
+  border-color:rgba(255,255,255,.22);box-shadow:0 16px 34px rgba(0,0,0,.4),0 0 0 10px color-mix(in srgb,var(--accent) 14%,transparent)}
+.pp-dark .pp-med-photo-fallback .pp-med-initials{color:#fff}
+.pp-dark .pp-frame-cat{background:rgba(7,11,30,.55);color:var(--ink2)}
+.pp-dark .pp-med-photo-fallback .pp-med-cat{background:rgba(255,255,255,.1);color:var(--ink2)}
+/* Equal-height body: title/gen clamp, footer pinned */
+.pp-med-body{padding:14px 8px 16px;gap:5px}
+.pp-med-body .top b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  font-size:16.5px;line-height:1.3;min-height:2.6em}
+.pp-med-card .gen{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  min-height:2.7em;line-height:1.35}
+.pp-med-body .meta{margin-top:auto;padding-top:12px;border-top:1px dashed color-mix(in srgb,var(--line) 90%,transparent);
+  justify-content:space-between}
+.pp-med-body .meta .mrp{margin-left:auto;text-align:right}
+.pp-price{font-size:19px;color:var(--navy2)}
+.pp-dark .pp-price{color:#fff}
+@media(max-width:640px){
+  .pp-med-grid{grid-template-columns:repeat(2,1fr);gap:12px;padding:4px 14px 18px}
+  .pp-med-card{padding:7px 7px 0;border-radius:18px}
+  .pp-med-photo{aspect-ratio:1/1;border-radius:13px}
+  .pp-med-photo img{padding:9px}
+  .pp-med-photo-fallback .pp-med-mono{width:62px;height:62px}
+  .pp-med-photo-fallback .pp-med-initials{font-size:26px}
+  .pp-frame-badge{padding:3px 8px;font-size:10px}
+  .pp-frame-badge.sched{top:7px;left:7px}.pp-frame-badge.stock{top:7px;right:7px}
+  .pp-frame-cat{display:none}
+  .pp-med-body{padding:10px 4px 12px}
+  .pp-med-body .top b{font-size:14.5px}
+  .pp-med-card .gen{font-size:12px}
+  .pp-price{font-size:16px}
+  .pp-tag{font-size:10.5px;padding:3px 8px}
+}
+@media(prefers-reduced-motion:reduce){.pp-med-photo img{transition:none}}
