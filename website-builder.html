@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
+<script>/* sbp-staff-url-guard: staff roles cannot open this page by URL; server RLS remains the real enforcement. */(function(){try{var st=localStorage.getItem('sbp_is_staff');var role=(localStorage.getItem('sbp_role')||'').toLowerCase();if((st==='1'||st==='true')&&['cashier','viewer','pharmacist','receptionist','kitchen','housekeeper'].indexOf(role)!==-1){location.replace('dashboard.html?blocked=staff-role');}}catch(e){}})();</script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Website Builder — ShopBill Pro</title>
@@ -682,6 +684,7 @@ body{
 .ph-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:10px 12px;border:1px solid var(--bord);border-radius:12px;background:var(--surf2)}
 .ph-check input{margin-top:3px;width:17px;height:17px;accent-color:#0a7c72}
 </style>
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 
@@ -1474,6 +1477,7 @@ body{
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="lang.js"></script>
 <script src="lib/sidebar-engine.js"></script>
+<script src="lib/page-failsafe.js?v=1"></script>
 <script src="lib/services.js"></script>
 <script src="lib/shop-images.js"></script>
 <script src="lib/website-builder-fields.js"></script>
@@ -3555,5 +3559,30 @@ document.addEventListener('DOMContentLoaded', init);
 </script>
 
 <script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
+<script>
+/* Batch 5: blank watchdog + website enquiry inbox count/link.
+   Public website Hindi/English (lib/public-i18n.js) is untouched;
+   app UI stays proper English via lang.js. */
+(function(){
+  try{
+    var main=document.querySelector('main')||document.getElementById('app');
+    if(window.SbpFailsafe&&main) SbpFailsafe.watchdog(main,{timeoutMs:15000});
+    var bar=document.createElement('div');
+    bar.style.cssText='margin:12px 16px;padding:12px 14px;border:1px solid var(--bord,#2A2A3C);border-radius:12px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap';
+    bar.innerHTML='<span><strong>Website enquiries</strong> <span id="sbp-enq-count"></span><br>'+
+      '<span style="font-size:12px;opacity:.75">Leads sent from your public website appear in the enquiry inbox.</span></span>'+
+      '<a href="enquiries.html" style="font-weight:800">Open enquiry inbox</a>';
+    if(main) main.insertBefore(bar, main.firstChild);
+    var shopId=localStorage.getItem('sbp_shop_id');
+    if(window._sb&&shopId){
+      window._sb.from('website_enquiries').select('id',{count:'exact',head:true})
+        .eq('shop_id',shopId).eq('status','new')
+        .then(function(r){var el=document.getElementById('sbp-enq-count');
+          if(el) el.textContent=r.error?'(inbox not connected yet — migration 132 pending)':('('+ (r.count||0) +' new)');})
+        .catch(function(){});
+    }
+  }catch(e){}
+})();
+</script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=131"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -376,6 +377,7 @@ html,body{height:100%;overflow:hidden}
 
 </style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <div id="sbp-locked-banner" style="display:none;margin:16px;padding:22px;border:1px solid var(--bord,#e5e7eb);border-radius:14px;background:var(--surf,#fff);text-align:center">
@@ -410,6 +412,11 @@ html,body{height:100%;overflow:hidden}
       <div style="margin-left:auto;font-size:20px;color:var(--t3)">›</div>
     </div>
 
+    <div id="rec-sync-status" style="margin:10px 14px 0;font-size:12px;color:var(--t2)"></div>
+    <div id="fee-due-wrap" style="display:none;margin:12px 14px 0">
+      <div style="font-family:var(--font-h);font-size:14px;font-weight:800;margin-bottom:8px">💰 Fees Due</div>
+      <div id="fee-due-list"></div>
+    </div>
     <div id="rec-list" style="padding:4px 0 12px"></div>
     <div class="spacer"></div>
   </div>
@@ -482,7 +489,16 @@ const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const _sb=supabase.createClient(SB_URL,SB_KEY);
 let _theme=localStorage.getItem('sbp_theme')||'dark';
 let _custs=JSON.parse(localStorage.getItem('sbp_customers')||'[]');
-let _recurring=JSON.parse(localStorage.getItem('sbp_recurring')||'[]');
+/* Server-backed (migration 131): recurring_plans is the truth.
+   localStorage holds only a per-shop cache for fast paint, plus the
+   legacy 'sbp_recurring' list which is migrated up once (deduped)
+   and then kept untouched as a backup. No localStorage-only money. */
+function _recShopId(){try{return localStorage.getItem('sbp_shop_id')||(JSON.parse(localStorage.getItem('sbp_shop')||'{}').id)||null;}catch(e){return null;}}
+function _recCacheKey(){return 'sbp_recurring_cache:'+(_recShopId()||'anon');}
+let _recurring=[];
+try{_recurring=JSON.parse(localStorage.getItem(_recCacheKey())||'[]');}catch(e){_recurring=[];}
+let _recPayments=[];
+let _recServerOk=false;
 let _editIdx=-1;
 const TODAY=sbpToday();
 
@@ -498,7 +514,110 @@ function openModal(id){const el=document.getElementById(id);el.classList.add('op
 function closeModal(id){const el=document.getElementById(id);el.classList.remove('open');el.style.display='none'}
 function fINR(n){return '₹'+(parseFloat(n)||0).toLocaleString('en-IN',{maximumFractionDigits:0})}
 function fDate(d){try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}catch{return d}}
-function save(){localStorage.setItem('sbp_recurring',JSON.stringify(_recurring))}
+function save(){try{localStorage.setItem(_recCacheKey(),JSON.stringify(_recurring));}catch(e){}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function recSyncStatus(msg,isErr){const el=document.getElementById('rec-sync-status');if(el){el.textContent=msg||'';el.style.color=isErr?'var(--acc2)':'var(--t2)';}}
+/* Dedupe identity for a plan: same shop + name + customer + amount +
+   cycle + next due = same fee schedule, however many times the
+   local list is migrated. */
+function recDedupeKey(r){
+  const amt=(r.amount!=null?parseFloat(r.amount):calcTotal(r.items||[]))||0;
+  return [String(r.name||'').trim().toLowerCase(),
+          String(r.custWA||r.customer_phone||r.custName||r.customer_name||'').trim().toLowerCase(),
+          amt.toFixed(2), String(r.freq||r.cycle||'monthly'),
+          String(r.nextDate||r.next_due||r.startDate||'')].join('|');
+}
+function recPlanToRow(r,shopId){
+  return {shop_id:shopId,client_key:r.client_key||recDedupeKey(r),
+    name:r.name,emoji:r.emoji||'🔄',customer_id:r.custId?String(r.custId):null,
+    customer_name:r.custName||'',customer_phone:r.custWA||'',
+    amount:calcTotal(r.items||[]),cycle:r.freq||'monthly',
+    custom_days:r.freq==='custom'?(parseInt(r.customDays)||30):null,
+    next_due:r.nextDate||r.startDate||TODAY,end_date:r.endDate||null,
+    status:r.status==='paused'?'paused':'active',paymode:r.paymode||'Cash',
+    auto_wa:r.autoWA==='yes',items:r.items||[],
+    generated_count:r.generatedCount||0,last_generated:r.lastGenerated||null};
+}
+function recRowToPlan(row){
+  return {id:row.id,client_key:row.client_key,name:row.name,emoji:row.emoji||'🔄',
+    custId:row.customer_id||'',custName:row.customer_name||'',custWA:row.customer_phone||'',
+    amount:parseFloat(row.amount)||0,freq:row.cycle||'monthly',customDays:row.custom_days||30,
+    paymode:row.paymode||'Cash',startDate:row.next_due,nextDate:row.next_due,
+    endDate:row.end_date||null,autoWA:row.auto_wa?'yes':'no',
+    items:Array.isArray(row.items)?row.items:[],status:row.status||'active',
+    generatedCount:row.generated_count||0,lastGenerated:row.last_generated||null};
+}
+/* Pure migration plan: which legacy local rows still need inserting,
+   given what the server already has. Dedupes within the local list
+   too. Returns {toInsert:[local...], skipped:n}. */
+function recMigrationPlan(localList,serverRows){
+  const seen=new Set((serverRows||[]).map(r=>r.client_key||recDedupeKey(recRowToPlan(r))));
+  const toInsert=[];let skipped=0;
+  (localList||[]).forEach(r=>{
+    const k=recDedupeKey(r);
+    if(seen.has(k)){skipped++;return;}
+    seen.add(k);toInsert.push(Object.assign({},r,{client_key:k}));
+  });
+  return {toInsert:toInsert,skipped:skipped};
+}
+async function recLoadServer(){
+  const shopId=_recShopId();
+  if(!shopId){recSyncStatus('⚠️ Shop not loaded yet — showing cached copy only.',true);return false;}
+  const {data,error}=await _sb.from('recurring_plans').select('*').eq('shop_id',shopId).order('next_due',{ascending:true});
+  if(error){_recServerOk=false;recSyncStatus('⚠️ Could not load fees from server ('+error.message+'). Showing cached copy — do not rely on it for collection.',true);return false;}
+  _recServerOk=true;
+  let rows=data||[];
+  /* One-time legacy migration, deduped by client_key. */
+  const migKey='sbp_recurring_migrated:'+shopId;
+  if(!localStorage.getItem(migKey)){
+    let legacy=[];try{legacy=JSON.parse(localStorage.getItem('sbp_recurring')||'[]');}catch(e){}
+    const plan=recMigrationPlan(legacy,rows);
+    if(plan.toInsert.length){
+      const ins=await _sb.from('recurring_plans').insert(plan.toInsert.map(r=>recPlanToRow(r,shopId))).select('*');
+      if(ins.error){recSyncStatus('⚠️ '+plan.toInsert.length+' old fee schedule(s) could not be moved to the server ('+ins.error.message+'). They are still only on this device — retry when online.',true);}
+      else{rows=rows.concat(ins.data||[]);localStorage.setItem(migKey,'1');toast('☁️ '+(ins.data||[]).length+' fee schedule(s) moved to server','s',4000);}
+    }else{
+      localStorage.setItem(migKey,'1');
+    }
+  }
+  _recurring=rows.map(recRowToPlan);save();
+  const pay=await _sb.from('recurring_payments').select('*').eq('shop_id',shopId).eq('status','due').order('due_date',{ascending:true});
+  _recPayments=pay.error?[]:(pay.data||[]);
+  recSyncStatus('☁️ Fees saved on server · '+_recurring.length+' schedule(s)');
+  renderRecurring();renderFeeDue();
+  return true;
+}
+function renderFeeDue(){
+  const wrap=document.getElementById('fee-due-wrap');const el=document.getElementById('fee-due-list');
+  if(!wrap||!el)return;
+  const duePlans=_recurring.filter(r=>isDue(r));
+  if(!_recPayments.length&&!duePlans.length){wrap.style.display='none';el.innerHTML='';return;}
+  wrap.style.display='block';
+  el.innerHTML=_recPayments.map(pay=>
+    '<div class="rec-card" style="margin:0 0 8px"><div class="rc-header"><div class="rc-top">'+
+    '<div style="flex:1;min-width:0"><div class="rc-nm">'+esc(pay.customer_name||'Customer')+'</div>'+
+    '<div class="rc-cust">Due '+esc(fDate(pay.due_date))+(pay.customer_phone?' · '+esc(pay.customer_phone):'')+'</div></div>'+
+    '<div class="rc-right"><div class="rc-amt">'+fINR(pay.amount)+'</div></div></div>'+
+    '<div class="rc-actions"><div class="ra-btn gen" onclick="markFeePaid(\''+pay.id+'\')">✅ Mark Paid</div></div>'+
+    '</div></div>').join('')
+    +duePlans.map(r=>'<div style="font-size:12px;color:var(--t2);padding:4px 2px">⏰ '+esc(r.name)+' — '+esc(r.custName||'')+' · '+fINR(calcTotal(r.items||[]))+' due '+esc(fDate(r.nextDate||r.startDate))+' (generate bill to record it)</div>').join('');
+}
+async function markFeePaid(id){
+  const {error}=await _sb.from('recurring_payments').update({status:'paid',paid_at:new Date().toISOString()}).eq('id',id).eq('shop_id',_recShopId());
+  if(error){toast('❌ Not marked paid: '+error.message,'e',5000);return;}
+  _recPayments=_recPayments.filter(p=>p.id!==id);renderFeeDue();toast('✅ Fee marked paid','s');
+}
+async function recPersistPlan(r){
+  const shopId=_recShopId();
+  if(!shopId)throw new Error('shop not loaded');
+  const row=recPlanToRow(r,shopId);
+  if(r.id){
+    const {data,error}=await _sb.from('recurring_plans').update(row).eq('id',r.id).eq('shop_id',shopId).select('*').single();
+    if(error)throw error;return recRowToPlan(data);
+  }
+  const {data,error}=await _sb.from('recurring_plans').insert(row).select('*').single();
+  if(error)throw error;return recRowToPlan(data);
+}
 
 function nextDate(r){
   const freq=r.freq;const from=new Date(r.nextDate||r.startDate||TODAY);
@@ -545,10 +664,10 @@ function renderRecurring(){
     return `<div class="rec-card">
       <div class="rc-header" onclick="toggleExpand('re-${i}')">
         <div class="rc-top">
-          <div class="rc-emoji">${r.emoji||'🔄'}</div>
+          <div class="rc-emoji">${esc(r.emoji||'🔄')}</div>
           <div style="flex:1;min-width:0">
-            <div class="rc-nm">${r.name}</div>
-            <div class="rc-cust">👤 ${r.custName||'—'} · ${freqLabel[r.freq]||r.freq}</div>
+            <div class="rc-nm">${esc(r.name)}</div>
+            <div class="rc-cust">👤 ${esc(r.custName||'—')} · ${esc(freqLabel[r.freq]||r.freq)}</div>
           </div>
           <div class="rc-right">
             <div class="rc-amt">${fINR(total)}</div>
@@ -561,7 +680,7 @@ function renderRecurring(){
         </div>
       </div>
       <div class="rc-expand" id="re-${i}">
-        <div class="rc-items">${(r.items||[]).map(it=>`${it.nm||'Item'} × ${it.q||1} @ ₹${it.r||0}`).join('<br>')}</div>
+        <div class="rc-items">${(r.items||[]).map(it=>`${esc(it.nm||'Item')} × ${esc(it.q||1)} @ ₹${esc(it.r||0)}`).join('<br>')}</div>
         <div class="rc-actions">
           <div class="ra-btn gen" onclick="generateBill(${i})">🧾 Generate Now</div>
           <div class="ra-btn pause" onclick="togglePause(${i})">${r.status==='paused'?'▶ Resume':'⏸ Pause'}</div>
@@ -619,7 +738,7 @@ document.addEventListener('change',e=>{
 
 function fillCustSel(selected=''){
   const sel=document.getElementById('rec-cust');
-  sel.innerHTML='<option value="">— Select customer —</option>'+_custs.map(c=>`<option value="${c.id}"${(c.id===selected||String(c.id)===String(selected))?' selected':''}>${c.name}</option>`).join('');
+  sel.innerHTML='<option value="">— Select customer —</option>'+_custs.map(c=>`<option value="${esc(c.id)}"${(c.id===selected||String(c.id)===String(selected))?' selected':''}>${esc(c.name)}</option>`).join('');
   if(selected)sel.value=selected;
 }
 
@@ -627,14 +746,14 @@ function addRecItem(it={}){
   const wrap=document.getElementById('rec-items-wrap');
   const d=document.createElement('div');d.className='ri-row';
   d.innerHTML=`
-    <div class="ri-ff"><label>Item Name</label><input type="text" class="ri-nm" placeholder="Item name" value="${it.nm||''}"></div>
+    <div class="ri-ff"><label>Item Name</label><input type="text" class="ri-nm" placeholder="Item name" value="${esc(it.nm||'')}"></div>
     <div class="ri-ff"><label>Qty</label><input type="number" class="ri-q" placeholder="1" min="0.1" step="any" value="${it.q||1}"></div>
     <div class="ri-ff"><label>Rate ₹</label><input type="number" class="ri-r" placeholder="0" min="0" step="any" value="${it.r||''}"></div>
     <button class="rm-btn" onclick="this.closest('.ri-row').remove()">×</button>`;
   wrap.appendChild(d);
 }
 
-function saveRec(){
+async function saveRec(){
   const name=document.getElementById('rec-nm').value.trim();
   const custId=document.getElementById('rec-cust').value;
   if(!name){toast('Schedule name is required','e');return}
@@ -661,36 +780,62 @@ function saveRec(){
     items,status:'active',generatedCount:0,createdAt:new Date().toISOString()
   };
   const idx=parseInt(document.getElementById('rec-edit-idx').value);
-  if(idx>=0&&idx<_recurring.length){_recurring[idx]={..._recurring[idx],...rec};toast('✅ Schedule updated','s');}
-  else{_recurring.unshift(rec);toast('✅ Recurring bill created','s');}
-  save();renderRecurring();closeModal('add-rec-modal');
+  const merged=(idx>=0&&idx<_recurring.length)?{..._recurring[idx],...rec}:rec;
+  let saved;
+  try{saved=await recPersistPlan(merged);}
+  catch(e){toast('❌ Not saved on server: '+(e.message||e)+' — schedule was NOT created. Check internet / migration 131, then retry.','e',6000);return;}
+  if(idx>=0&&idx<_recurring.length){_recurring[idx]=saved;toast('✅ Schedule updated on server','s');}
+  else{_recurring.unshift(saved);toast('✅ Recurring schedule saved on server','s');}
+  save();renderRecurring();renderFeeDue();closeModal('add-rec-modal');
 }
 
-function togglePause(idx){
-  _recurring[idx].status=_recurring[idx].status==='paused'?'active':'paused';
-  save();renderRecurring();toast(_recurring[idx].status==='active'?'▶ Schedule resumed':'⏸ Schedule paused');
+async function togglePause(idx){
+  const next=_recurring[idx].status==='paused'?'active':'paused';
+  try{_recurring[idx]=await recPersistPlan({..._recurring[idx],status:next});}
+  catch(e){toast('❌ Not changed on server: '+(e.message||e),'e',5000);return;}
+  save();renderRecurring();renderFeeDue();toast(next==='active'?'▶ Schedule resumed':'⏸ Schedule paused');
 }
 
-function deleteRec(idx){
+async function deleteRec(idx){
   if(!confirm('Delete "'+_recurring[idx].name+'"?'))return;
-  _recurring.splice(idx,1);save();renderRecurring();toast('🗑️ Deleted','i');
+  const r=_recurring[idx];
+  if(r.id){
+    const {error}=await _sb.from('recurring_plans').delete().eq('id',r.id).eq('shop_id',_recShopId());
+    if(error){toast('❌ Not deleted on server: '+error.message,'e',5000);return;}
+  }
+  _recurring.splice(idx,1);save();renderRecurring();renderFeeDue();toast('🗑️ Deleted','i');
 }
 
-function generateBill(idx){
+async function generateBill(idx){
   const r=_recurring[idx];if(!r)return;
+  /* Record the fee as due on the server and advance next_due there
+     first. If that fails, do not advance and do not open billing —
+     a generated-but-unrecorded fee is lost money. */
+  if(r.id){
+    const shopId=_recShopId();
+    const dueDate=r.nextDate||r.startDate||TODAY;
+    const pay=await _sb.from('recurring_payments').insert({
+      shop_id:shopId,plan_id:r.id,customer_name:r.custName||'',
+      customer_phone:r.custWA||'',amount:calcTotal(r.items||[]),
+      due_date:dueDate,status:'due',paymode:r.paymode||'Cash',
+      client_key:r.id+'|'+dueDate}).select('*').single();
+    if(pay.error&&!/duplicate|unique/i.test(pay.error.message||'')){
+      toast('❌ Fee not recorded on server: '+pay.error.message+' — bill not generated.','e',6000);return;
+    }
+    if(!pay.error&&pay.data)_recPayments.push(pay.data);
+  }
   const params=new URLSearchParams({
     tpl:'1',nm:r.custName||'',wa:r.custWA||'',
     paymode:r.paymode||'Cash',date:TODAY,
     note:'Recurring: '+r.name,
     items:JSON.stringify(r.items||[])
   });
-  // Update next date
-  _recurring[idx].nextDate=nextDate(r);
-  _recurring[idx].generatedCount=(r.generatedCount||0)+1;
-  _recurring[idx].lastGenerated=TODAY;
-  // Check end date
-  if(r.endDate&&_recurring[idx].nextDate>r.endDate)_recurring[idx].status='paused';
-  save();
+  // Update next date (server first)
+  const advanced={...r,nextDate:nextDate(r),generatedCount:(r.generatedCount||0)+1,lastGenerated:TODAY};
+  if(r.endDate&&advanced.nextDate>r.endDate)advanced.status='paused';
+  try{_recurring[idx]=await recPersistPlan(advanced);}
+  catch(e){toast('❌ Next due date not saved on server: '+(e.message||e)+' — bill not generated.','e',6000);return;}
+  save();renderFeeDue();
   toast('🧾 Generating bill for '+r.custName,'s');
   setTimeout(()=>goTo('billing.html?'+params.toString()),400);
 }
@@ -736,7 +881,9 @@ function init(){
   }
 
   if(_theme==='light'){document.documentElement.setAttribute('data-theme','light');document.getElementById('theme-btn').textContent='🌙'}
-  renderRecurring();
+  renderRecurring(); /* cached copy paints instantly */
+  recSyncStatus('☁️ Loading fees from server…');
+  recLoadServer().catch(function(e){recSyncStatus('⚠️ Could not load fees from server. Showing cached copy only.',true);});
   _resetTimer();
   // Auth check in background - does not block UI
   setTimeout(function(){

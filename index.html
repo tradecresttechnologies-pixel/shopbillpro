@@ -248,6 +248,7 @@ body{background:var(--bg);color:var(--text);min-height:100dvh;display:flex;overf
   .sb{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 }</style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 
@@ -279,7 +280,7 @@ body{background:var(--bg);color:var(--text);min-height:100dvh;display:flex;overf
   </div>
   <div class="features-strip" style="margin-top:16px">
     <div class="feat-item"><span>⚡</span><span id="lbl-f1">Free Forever</span></div>
-    <div class="feat-item"><span>📶</span><span id="lbl-f2">Works Offline</span></div>
+    <div class="feat-item"><span>📶</span><span id="lbl-f2">Pending-Sync Bills</span></div>
     <div class="feat-item"><span>🧾</span><span id="lbl-f3">GST Ready</span></div>
     <div class="feat-item"><span>💬</span><span id="lbl-f4">WhatsApp Bills</span></div>
   </div>
@@ -416,7 +417,7 @@ const T = {
     terms:'By creating an account you agree to our Terms of Service.\nYour data is private and secured.',
     reset_title:'Reset Password',reset_sub:"We'll send a reset link to your email",
     sendreset:'Send Reset Link →',back:'Back to login',
-    f1:'Free Forever',f2:'Works Offline',f3:'GST Ready',f4:'WhatsApp Bills',
+    f1:'Free Forever',f2:'Pending-Sync Bills',f3:'GST Ready',f4:'WhatsApp Bills',
     login_title:'Welcome back',login_sub:'Login to your ShopBill Pro account',
     signup_title:'Create Account',signup_sub:'Start your free billing journey today',
     confirm_title:'Confirm your email',confirm_sub:'We sent a confirmation link to',
@@ -434,7 +435,7 @@ const T = {
     terms:'खाता बनाकर आप हमारी सेवा शर्तें स्वीकार करते हैं।\nआपका डेटा सुरक्षित है।',
     reset_title:'पासवर्ड रीसेट',reset_sub:'हम आपके ईमेल पर एक रीसेट लिंक भेजेंगे',
     sendreset:'रीसेट लिंक भेजें →',back:'लॉगिन पर वापस',
-    f1:'हमेशा मुफ्त',f2:'ऑफलाइन काम करे',f3:'GST रेडी',f4:'WhatsApp बिल',
+    f1:'हमेशा मुफ्त',f2:'Pending-Sync बिल',f3:'GST रेडी',f4:'WhatsApp बिल',
     login_title:'स्वागत है',login_sub:'ShopBill Pro में लॉगिन करें',
     signup_title:'खाता बनाएं',signup_sub:'आज से मुफ्त बिलिंग शुरू करें',
     confirm_title:'Confirm your email',confirm_sub:'We sent a confirmation link to',
@@ -755,8 +756,62 @@ function sbpPurgeAccountData(){
    shops row if it exists, else rebuild from the pending-shop buffer,
    else from the signup metadata on auth.users (covers cross-device).
    Returns the shop id, or null if it genuinely could not be created. */
+function sbpDestinationFor(role){
+  var r = String(role||'').toLowerCase();
+  if(r === 'housekeeping') r = 'housekeeper';
+  if(r === 'housekeeper') return 'housekeeping.html';
+  if(r === 'kitchen') return 'kitchen.html';
+  if(r === 'receptionist'){
+    var t = '';
+    try{ var sh = JSON.parse(localStorage.getItem('sbp_shop')||'{}'); t = String(sh.shop_type||sh.business_type||'').toLowerCase(); }catch(e){}
+    if(['hotel','homestay','pg_hostel','banquet','hospitality','day_room','resort','lodge'].indexOf(t) !== -1) return 'front-desk.html';
+  }
+  return 'dashboard.html';
+}
+function sbpIsInviteStaff(user){
+  var m = (user && user.user_metadata) || {};
+  return m.is_staff === true || m.is_staff === 'true';
+}
+
+/* Staff-first login resolution (2027-01-02 P0): an invite-created
+   staff account must land in the shop that invited it, never in a
+   freshly auto-created shop of its own. Claims the invite link,
+   reads the active shop_users row, fetches that shop and writes the
+   staff session keys. Returns {shop, role} or null. */
+async function sbpResolveStaffLogin(user, emailFmt){
+  try{
+    const meta = (user && user.user_metadata) || {};
+    try{ await _sb.rpc('sbp_claim_staff_link'); }catch(e){}
+    let staffShopId = null, staffRole = meta.role || 'Cashier';
+    try{
+      const { data: rows } = await _sb.from('shop_users')
+        .select('shop_id,role').eq('user_id', user.id).eq('is_active', true).limit(1);
+      if(rows && rows.length){ staffShopId = rows[0].shop_id; staffRole = rows[0].role || staffRole; }
+    }catch(e){ console.warn('shop_users lookup:', e); }
+    if(!staffShopId && emailFmt && sbpIsInviteStaff(user)){
+      try{
+        const { data: byEmail } = await _sb.from('shop_users')
+          .select('shop_id,role').eq('email', emailFmt).eq('is_active', true).limit(1);
+        if(byEmail && byEmail.length){ staffShopId = byEmail[0].shop_id; staffRole = byEmail[0].role || staffRole; }
+      }catch(e){ console.warn('shop_users email lookup:', e); }
+    }
+    if(!staffShopId && meta.shop_id) staffShopId = meta.shop_id;
+    if(!staffShopId) return null;
+    const { data: staffShops } = await _sb.from('shops').select('*').eq('id', staffShopId).limit(1);
+    if(!staffShops || !staffShops.length) return null;
+    localStorage.setItem('sbp_shop', JSON.stringify(staffShops[0]));
+    localStorage.setItem('sbp_shop_id', staffShops[0].id);
+    localStorage.setItem('sbp_role', staffRole);
+    localStorage.setItem('sbp_is_staff', '1');
+    localStorage.removeItem('sbp_pending_shop');
+    return { shop: staffShops[0], role: staffRole };
+  }catch(e){ console.warn('staff login resolve:', e); return null; }
+}
+
 async function sbpEnsureShop(user){
   try{
+    // Invite-created staff NEVER get a shop of their own.
+    if(sbpIsInviteStaff(user)) return null;
     var sid = localStorage.getItem('sbp_shop_id')
               || (JSON.parse(localStorage.getItem('sbp_shop')||'{}').id);
     if(sid) return sid;
@@ -775,7 +830,9 @@ async function sbpEnsureShop(user){
     let pend = null;
     try{ pend = JSON.parse(localStorage.getItem('sbp_pending_shop')||'null'); }catch(_){}
     const meta = user.user_metadata || {};
-    if(!((pend && pend.name) || meta.shop || meta.name)) return null;
+    // Owner-signup intent only: pending buffer or signup shop name.
+    // meta.name alone is also set on staff invites, so it is not intent.
+    if(!((pend && pend.name) || meta.shop)) return null;
 
     const payload = {
       owner_id:        user.id,
@@ -834,25 +891,52 @@ async function doLogin(prefix){
       localStorage.setItem('sbp_auth_uid', data.user.id);
     }catch(e){ console.warn('account-change guard:', e); }
 
-    // 1. Check if user is a shop owner
-    const{data:shops}=await _sb.from('shops').select('*').eq('owner_id',data.user.id).limit(1);
-    if(shops?.length){
+    // 1. STAFF FIRST (2027-01-02 P0): invite-created staff resolve to
+    // the inviting shop before any owner/ensure-shop path, so a
+    // cashier can never auto-create (or land in) a dummy own shop.
+    let staffResolved = false;
+    if(sbpIsInviteStaff(data.user)){
+      const _staff = await sbpResolveStaffLogin(data.user, emailFmt);
+      if(!_staff){
+        toast(_lang==='hi'
+          ? '❌ Staff account kisi shop se linked nahi hai. Shop owner se sampark karein.'
+          : '❌ Staff account is not linked to a shop. Please contact the shop owner.','e',7000);
+        try{ await _sb.auth.signOut(); }catch(e){}
+        setLoading(p+'-login-btn',false);
+        return;
+      }
+      staffResolved = true;
+    }
+    // 2. Shop owner (existing-owner accounts keep landing in their own
+    // shop; a staff link alone never overrides ownership here).
+    const{data:shops}=staffResolved?{data:null}:await _sb.from('shops').select('*').eq('owner_id',data.user.id).limit(1);
+    if(staffResolved){
+      /* staff session keys already written by sbpResolveStaffLogin */
+    } else if(shops?.length){
       localStorage.setItem('sbp_shop',JSON.stringify(shops[0]));
       localStorage.setItem('sbp_shop_id',shops[0].id);
       localStorage.setItem('sbp_role',data.user.user_metadata?.role||'Admin');
+      localStorage.setItem('sbp_is_staff','0');
     } else {
       // BUG-013 (Batch 018): Resume signup from email-confirm flow.
       // If signup hit the email-confirm branch, the shop was never created.
       // Read sbp_pending_shop from localStorage and create the shop now.
       let resumed = false;
+      // Any active staff link wins over shop creation for accounts
+      // that own no shop (personal account invited as staff).
+      const _linked = await sbpResolveStaffLogin(data.user, emailFmt);
+      if(_linked) resumed = true;
       try {
         let pending = {};
         try { pending = JSON.parse(localStorage.getItem('sbp_pending_shop')||'{}') || {}; } catch(_){}
         const meta = data.user.user_metadata || {};
+        // Resume ONLY genuine owner signup: pending buffer or signup
+        // shop metadata. meta.name alone is set on staff invites too.
+        const _ownerIntent = !resumed && !!((pending && pending.name) || meta.shop);
         // Robust, RLS-proof, idempotent server-side ensure. Uses the
         // pending buffer if present, else the signup metadata stored
         // on auth.users (covers signing in on a different device).
-        const { data: es, error: esErr } = await _sb.rpc('sbp_ensure_shop', {
+        const { data: es, error: esErr } = !_ownerIntent ? { data:null, error:null } : await _sb.rpc('sbp_ensure_shop', {
           p_shop_name:  pending.name       || meta.shop      || null,
           p_owner_name: pending.owner_name || meta.name       || null,
           p_phone:      pending.phone      || meta.phone      || null,
@@ -862,6 +946,7 @@ async function doLogin(prefix){
           localStorage.setItem('sbp_shop', JSON.stringify(es.shop));
           localStorage.setItem('sbp_shop_id', es.shop.id);
           localStorage.setItem('sbp_role', pending.role || meta.role || 'Admin');
+          localStorage.setItem('sbp_is_staff', '0');
           localStorage.removeItem('sbp_pending_shop');
           resumed = true;
           if(es.created){ toast(_lang==='hi'?'✅ खाता तैयार! आपका शॉप setup हो गया।':'✅ Account ready! Your shop is set up.','s'); }
@@ -871,58 +956,16 @@ async function doLogin(prefix){
       } catch(e){ console.warn('[BUG-013] resume hook threw:', e); }
 
       if(!resumed){
-      // 2. Check if user is a staff member via shop_users table
-      const meta=data.user.user_metadata||{};
-      let staffShopId=meta.shop_id||null;
-      let staffRole=meta.role||'Cashier';
-      
-      try{await _sb.rpc('sbp_claim_staff_link');}catch(e){} /* self-heal invite link */
-      // Try shop_users table first
-      try{
-        const{data:staffRows}=await _sb.from('shop_users').select('shop_id,role').eq('user_id',data.user.id).eq('is_active',true).limit(1);
-        if(staffRows?.length){
-          staffShopId=staffRows[0].shop_id;
-          staffRole=staffRows[0].role||staffRole;
-        }
-      }catch(e){console.warn('shop_users lookup:',e);}
-      
-      // Also check by email in shop_users
-      if(!staffShopId){
-        try{
-          const{data:staffByEmail}=await _sb.from('shop_users').select('shop_id,role').eq('email',emailFmt).eq('is_active',true).limit(1);
-          if(staffByEmail?.length){
-            staffShopId=staffByEmail[0].shop_id;
-            staffRole=staffByEmail[0].role||staffRole;
-          }
-        }catch(e){console.warn('shop_users email lookup:',e);}
+        // No owned shop, no staff link, no owner-signup intent:
+        // fall through to the shopless guard below, which refuses
+        // entry instead of inventing a shop.
       }
-      
-      if(staffShopId){
-        // Fetch the shop data for this staff member
-        try{
-          const{data:staffShops}=await _sb.from('shops').select('*').eq('id',staffShopId).limit(1);
-          if(staffShops?.length){
-            localStorage.setItem('sbp_shop',JSON.stringify(staffShops[0]));
-            localStorage.setItem('sbp_shop_id',staffShops[0].id);
-            localStorage.setItem('sbp_role',staffRole);
-            localStorage.setItem('sbp_is_staff','true');
-          }
-        }catch(e){console.warn('Staff shop fetch:',e);}
-      } else {
-        // No shop found for this user at all — still allow login with metadata
-        if(meta.shop_id){
-          localStorage.setItem('sbp_shop_id',meta.shop_id);
-          localStorage.setItem('sbp_role',staffRole);
-          localStorage.setItem('sbp_is_staff','true');
-        }
-      }
-    }
     } // end if(!resumed)
     
     // Root hardening (16-May): never enter the app shopless. If no shop
     // resolved through any branch above, self-heal from pending/metadata.
     if(!localStorage.getItem('sbp_shop_id')){
-      const _ensured = await sbpEnsureShop(data.user);
+      const _ensured = sbpIsInviteStaff(data.user) ? null : await sbpEnsureShop(data.user);
       if(!_ensured){
         toast(_lang==='hi'
           ? '⚠️ खाता मिला पर शॉप सेटअप अधूरा है। कृपया दोबारा साइन अप करें या सपोर्ट से संपर्क करें।'
@@ -936,7 +979,7 @@ async function doLogin(prefix){
     toast(_lang==='hi'?'✅ स्वागत है!':'✅ Welcome back!','s');
     // Housekeeper role gets a restricted standalone board — not the full dashboard
     const _loginRole = (localStorage.getItem('sbp_role')||'').toLowerCase();
-    const _dest = _loginRole === 'housekeeper' ? 'housekeeping.html' : 'dashboard.html';
+    const _dest = sbpDestinationFor(_loginRole);
     setTimeout(()=>{window.location.href=_dest;},600);
   }catch(err){toast('❌ '+err.message,'e');setLoading(p+'-login-btn',false);}
 }
@@ -1087,7 +1130,7 @@ async function doSignup(prefix){
     localStorage.setItem('sbp_last_activity',Date.now().toString());
     toast((_lang==='hi'?'✅ स्वागत है ':'✅ Welcome to ShopBill Pro, ')+name+'!','s');
     const _srRole=(localStorage.getItem('sbp_role')||'').toLowerCase();
-    setTimeout(()=>{window.location.href=_srRole==='housekeeper'?'housekeeping.html':'dashboard.html';},800);
+    setTimeout(()=>{window.location.href=sbpDestinationFor(_srRole);},800);
   }catch(err){toast('❌ '+err.message,'e');setLoading(p+'-signup-btn',false);}
 }
 
@@ -1122,8 +1165,19 @@ async function checkExistingSession(){
   }
   const{data:{session}}=await _sb.auth.getSession();
   if(!session)return;
-  // Confirmed-email landing: make sure the shop exists before dashboard.
-  if(!localStorage.getItem('sbp_shop_id')){
+  // Staff session resume: always re-resolve to the inviting shop so a
+  // stale auto-created dummy shop in localStorage cannot win.
+  if(sbpIsInviteStaff(session.user)){
+    const _staff = await sbpResolveStaffLogin(session.user, session.user.email);
+    if(!_staff){
+      toast(_lang==='hi'
+        ? '❌ Staff account kisi shop se linked nahi hai. Shop owner se sampark karein.'
+        : '❌ Staff account is not linked to a shop. Please contact the shop owner.','e',7000);
+      try{ await _sb.auth.signOut(); }catch(e){}
+      return;
+    }
+  } else if(!localStorage.getItem('sbp_shop_id')){
+    // Confirmed-email landing: make sure the shop exists before dashboard.
     try{ await sbpEnsureShop(session.user); }catch(e){}
   }
   const last=parseInt(localStorage.getItem('sbp_last_activity')||'0');
@@ -1132,7 +1186,7 @@ async function checkExistingSession(){
   if(last&&elapsed>timeout){await _sb.auth.signOut();return;}
   toast(_lang==='hi'?'✅ ऑटो लॉगिन...':'✅ Resuming session...','s');
   const _rsRole=(localStorage.getItem('sbp_role')||'').toLowerCase();
-  setTimeout(()=>{window.location.href=_rsRole==='housekeeper'?'housekeeping.html':'dashboard.html';},400);
+  setTimeout(()=>{window.location.href=sbpDestinationFor(_rsRole);},400);
 }
 
 try{ _sb.auth.onAuthStateChange((event)=>{ if(event==='PASSWORD_RECOVERY') showReset(); }); }catch(e){}

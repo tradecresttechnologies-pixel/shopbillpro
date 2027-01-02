@@ -26,8 +26,9 @@ ok(sql.includes('ON CONFLICT (day) DO NOTHING'),'backfill idempotent');
 // push honest
 ok(sql.includes('admin_push_subscriptions')&&sql.includes('vapid_public_key'),'push tables');
 ok(!/vapid_private/i.test(sql),'no private key in sql');
-const edge=fs.readFileSync('supabase/functions/admin-push-send/index.ts','utf8');
-ok(edge.includes('not_connected')&&edge.includes('501'),'push sender honest stub');
+/* overall-final: dead 501 admin-push-send stub deleted; real sender is push-send */
+ok(!fs.existsSync('supabase/functions/admin-push-send/index.ts'),'dead push stub deleted');
+ok(fs.existsSync('supabase/functions/push-send/index.ts'),'real push-send exists');
 // UI
 ok(ops.includes('lib/admin-shell.js')&&ops.includes('lib/admin-shell.css'),'ops shell');
 ok(ops.includes('id="cd-root"'),'ops root');

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="../lib/auth-guard.js?v=127"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -411,10 +412,10 @@ async function _loadAdminPaymentConfig(){
     SBP_PAY_CONFIG._loaded = true;
     SBP_PAY_CONFIG._mode = map.razorpay_mode || 'test';
     SBP_PAY_CONFIG._prices = {
-      pro_monthly: parseFloat(map.plan_pro_monthly) || 99,
-      pro_yearly: parseFloat(map.plan_pro_yearly) || 999,
-      business_monthly: parseFloat(map.plan_business_monthly) || 499,
-      business_yearly: parseFloat(map.plan_business_yearly) || 4990
+      pro_monthly: 99,
+      pro_yearly: 999,
+      business_monthly: 499,
+      business_yearly: 4999 /* founding price truth, not admin-overridable */
     };
     // Re-render plan UI if function exists
     if(typeof renderPlanPrices === 'function') try{renderPlanPrices();}catch(e){}

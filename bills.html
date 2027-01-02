@@ -1,6 +1,7 @@
 ﻿<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=127"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -60,6 +61,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
+<script src="lib/stock-movement.js?v=batch2-20270102"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-swr.js?v=1"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
@@ -476,6 +478,7 @@ html,body{height:100%;overflow:hidden}
 
 </style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <div id="app">
@@ -1062,21 +1065,55 @@ async function doSettle(){
   const btn=document.getElementById('settle-confirm-btn');
   btn.disabled=true;btn.textContent='⏳ Saving...';
 
-  const newPaid=parseFloat(b.paid_amount||0)+paidNow;
-  const newBalance=Math.max(0,parseFloat(b.grand_total||0)-newPaid);
+  const newPaid=Math.round((parseFloat(b.paid_amount||0)+paidNow)*100)/100;
+  const newBalance=Math.max(0,Math.round((parseFloat(b.grand_total||0)-newPaid)*100)/100);
   // FIX #8 — status derived from balance only, not from payment method label
   const newStatus=SbpCache.statusFromAmounts(b.grand_total,newPaid);
+  const isLocal=String(b.id).startsWith('local_');
+  const serverBill=!isLocal&&_sb&&navigator.onLine;
 
-  // Update local
+  // Batch 2 settle honesty: server result decides. Local state is
+  // touched ONLY after the server confirms; on any error the bill
+  // stays exactly as it was and the error is shown — never a
+  // toast-Paid-first that a later cloud merge silently reverts.
+  if(serverBill){
+    let upd;
+    try{
+      upd=await _sb.from('bills')
+        .update({paid_amount:newPaid,balance_due:newBalance,status:newStatus,payment_mode:_settlePayMethod})
+        .eq('id',b.id).select('id,paid_amount,balance_due,status').maybeSingle();
+    }catch(e){ upd={error:e}; }
+    const updErr=upd.error?(upd.error.message||String(upd.error))
+      :(!upd.data?'bill row not updated (not found or no permission)'
+      :(Math.abs(parseFloat(upd.data.paid_amount)-newPaid)>0.01
+        ?'server amounts do not match':''));
+    if(updErr){
+      const d=SbpStock.settleDecision({updateError:updErr});
+      toast('❌ '+d.message,'e',9000);
+      btn.disabled=false;btn.textContent='✅ Mark as Paid — '+_settlePayMethod;
+      return; // local state untouched = reverted by construction
+    }
+    let pay;
+    try{
+      pay=await _sb.from('payments').insert({bill_id:b.id,shop_id:_shopId,
+        amount:paidNow,payment_mode:_settlePayMethod,payment_date:sbpToday()});
+    }catch(e){ pay={error:e}; }
+    if(pay.error){
+      // Roll the bill back on the server so money never half-records.
+      try{ await _sb.from('bills').update({paid_amount:b.paid_amount||0,
+        balance_due:b.balance_due,status:b.status,
+        payment_mode:b.payment_mode}).eq('id',b.id); }catch(e){}
+      const d=SbpStock.settleDecision({paymentError:pay.error.message||String(pay.error)});
+      toast('❌ '+d.message,'e',9000);
+      btn.disabled=false;btn.textContent='✅ Mark as Paid — '+_settlePayMethod;
+      return;
+    }
+  }
+
+  // Server confirmed (or device-only bill): now update local state.
   const idx=_bills.findIndex(x=>x.id===b.id||String(x.id)===String(b.id));
   if(idx>=0){_bills[idx]={..._bills[idx],paid_amount:newPaid,balance_due:newBalance,status:newStatus,payment_mode:_settlePayMethod}}
   SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
-
-  // Update Supabase
-  if(_sb&&_online&&!String(b.id).startsWith('local_')){
-    await _sb.from('bills').update({paid_amount:newPaid,balance_due:newBalance,status:newStatus,payment_mode:_settlePayMethod}).eq('id',b.id);
-    await _sb.from('payments').insert({bill_id:b.id,shop_id:_shopId,amount:paidNow,payment_mode:_settlePayMethod,payment_date:sbpToday()});
-  }
 
   closeModal('settle-modal');
   applyFilters();
@@ -1088,27 +1125,35 @@ async function doSettle(){
     }
   } catch(e){}
 
-  // FIX #9 — Match by ID first, phone, then name
-  if(b.customer_name && b.customer_name !== 'Walk-in Customer'){
+  // Khata: customers.balance is a reconciled CACHE; truth is the
+  // balance derived from bills, keyed by customer_id. Ambiguous
+  // same-name legacy bills update nobody's cache (derived views in
+  // customers.html label them) instead of merging two people.
+  try{
     const custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
-    let ci=-1;
-    if(b.customer_id) ci = custs.findIndex(c => String(c.id)===String(b.customer_id));
-    if(ci<0 && b.customer_phone) {
-      const p = String(b.customer_phone).replace(/\D/g,'').slice(-10);
-      if(p) ci = custs.findIndex(c => String(c.whatsapp||c.phone||'').replace(/\D/g,'').slice(-10)===p);
-    }
-    if(ci<0) ci = custs.findIndex(c => c.name===b.customer_name);
-    if(ci>=0){
-      const newCustBal=Math.max(0,parseFloat(custs[ci].balance||0)-paidNow);
-      custs[ci].balance=newCustBal;
-      SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),custs);
-      if(_online&&custs[ci].id&&!String(custs[ci].id).startsWith('local_')){
-        _sb.from('customers').update({balance:newCustBal}).eq('id',custs[ci].id).then(()=>{}).catch(()=>{});
+    let cust=null;
+    if(b.customer_id) cust=custs.find(c=>String(c.id)===String(b.customer_id))||null;
+    if(!cust) cust=SbpStock.resolveCustomer(custs,b.customer_name,
+      b.customer_wa||b.customer_phone||'');
+    if(cust){
+      const derived=SbpStock.derivedBalance(_bills,cust,custs);
+      const ci=custs.findIndex(c=>String(c.id)===String(cust.id));
+      if(ci>=0){custs[ci].balance=derived;
+        SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),custs);}
+      if(serverBill&&cust.id&&!String(cust.id).startsWith('local_')){
+        _sb.from('customers').update({balance:derived}).eq('id',cust.id)
+          .then(r=>{if(r.error)console.warn('balance cache reconcile failed',r.error);})
+          .catch(()=>{});
       }
     }
-  }
+  }catch(e){console.warn('khata reconcile failed',e);}
 
-  toast(`${newStatus==='Paid'?'✅ PAID!':'💰 Payment recorded!'} — ${fINR(paidNow)} via ${_settlePayMethod}`,'s');
+  const decision=SbpStock.settleDecision({offline:!navigator.onLine,isLocal:isLocal});
+  if(decision.pending){
+    toast('💾 '+decision.message+' '+fINR(paidNow)+' via '+_settlePayMethod+' — sync before treating as collected.','e',9000);
+  }else{
+    toast(`${newStatus==='Paid'?'✅ PAID!':'💰 Payment recorded!'} — ${fINR(paidNow)} via ${_settlePayMethod}`,'s');
+  }
   btn.disabled=false;
 }
 
@@ -1340,6 +1385,8 @@ async function reopenBill(billId){
       id: billId,
       invoice_no:    b.invoice_no || '',
       invoice_date:  b.invoice_date || '',
+      customer_id:   b.customer_id || null,
+      _stock_restored: true, // reopen RPC restored stock; edit-save baseline is []
       customer_name: b.customer_name || b.cust_name || '',
       customer_phone:b.cust_phone || b.customer_wa || '',
       customer_gstin:b.customer_gstin || b.cust_gstin || '',
@@ -1360,8 +1407,27 @@ async function reopenBill(billId){
   }, 800);
 }
 
+// Batch 2: loyalty reversal on void/delete (lib/loyalty.js
+// reverseBill). Failure is warned, never silent; free-plan shops
+// have no loyalty to reverse.
+async function _loyaltyReverse(billId){
+  if(!window.SBPLoyalty||typeof SBPLoyalty.reverseBill!=='function') return;
+  try{
+    const r=await SBPLoyalty.reverseBill(billId);
+    if(r&&r.ok===false&&r.error&&r.error!=='free_plan_no_loyalty')
+      toast('⚠️ Bill reversed, but loyalty points could not be reversed: '+r.error,'e',8000);
+  }catch(e){
+    toast('⚠️ Bill reversed, but loyalty reversal failed: '+(e.message||e),'e',8000);
+  }
+}
+
 // ── Void Bill — server-verified PIN + soft-void (status='Voided') ──
 async function voidBill(billId){
+  // Stock restores exactly once: an already-voided bill never
+  // restores again, however often void is tapped.
+  const _vb=_bills.find(x=>String(x.id)===String(billId));
+  const _vd=SbpStock.voidDecision(_vb||{});
+  if(_vb&&!_vd.ok){toast('🚫 Bill already voided — stock was restored once, not again.','e',5000);return;}
   if(!confirm('⚠️ Void this entire bill?\n\nThe bill will be marked as VOIDED but kept in records for audit.\nServer will restore stock and reverse customer ledger (if credit). This is reversible only by reopening the bill.')) return;
 
   const r = await _doPinGatedRpc(
@@ -1387,10 +1453,12 @@ async function voidBill(billId){
   if(idx >= 0){
     _bills[idx].status      = r.new_status || 'Voided';
     _bills[idx].voided_at   = new Date().toISOString();
+    _bills[idx]._stock_restored = true;
     _bills[idx].balance_due = 0;
     SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
   }
 
+  await _loyaltyReverse(billId);
   closeModal('bill-preview-modal');
   applyFilters();
   toast((r.credit_reversed
@@ -1424,6 +1492,7 @@ async function deleteBill(billId){
       p_reason:'Bill deleted', p_voided_by:r.verified_by||null,
       p_bill_deleted:true });
 
+  await _loyaltyReverse(billId);
   // Remove from local cache
   const idx = _bills.findIndex(x => x.id === billId || String(x.id) === String(billId));
   if(idx >= 0){
@@ -1738,6 +1807,7 @@ async function refreshShopPlan() {
   });
 })();
 </script>
+<script src="lib/loyalty.js"></script>
 <script src="lib/beta-banner.js"></script>
 <script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
 </body>

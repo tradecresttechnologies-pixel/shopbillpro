@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=127"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Housekeeping</title>
@@ -136,6 +137,7 @@ html,body{height:auto;min-height:100%;overflow-y:auto;-webkit-overflow-scrolling
 .toast.s{border-color:#10B981;color:#10B981}
 .toast.e{border-color:#EF4444;color:#EF4444}
 </style>
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 
@@ -226,7 +228,8 @@ async function checkAuth() {
 
   // Confirm role is housekeeper (from shop_users)
   const role = (localStorage.getItem('sbp_role') || '').toLowerCase();
-  if (role !== 'housekeeper') {
+  const _hkStaff = localStorage.getItem('sbp_is_staff') === '1' || localStorage.getItem('sbp_is_staff') === 'true';
+  if (_hkStaff && role !== 'housekeeper' && role !== 'manager') {
     // Not a housekeeper — redirect to dashboard
     window.location.href = 'dashboard.html';
     return false;

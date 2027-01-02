@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en" translate="no" class="notranslate"><head>
+<script src="lib/auth-guard.js?v=127"></script>
+<meta charset="utf-8"><meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#F5A623">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
+<title>Website Enquiries — ShopBillPro</title>
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="fix.css">
+<style>
+.bnav-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s;z-index:90}
+.bnav-overlay.open{opacity:1;pointer-events:auto}
+.bnav-drawer{position:fixed;top:0;right:0;bottom:0;width:min(85vw,360px);background:var(--surf);color:var(--text);transform:translateX(100%);transition:transform .28s;z-index:95;display:flex;flex-direction:column;overflow:hidden}
+.bnav-drawer.open{transform:translateX(0)}
+@media(min-width:1024px){.bnav-drawer,.bnav-overlay{display:none!important}}
+main.b5-main{padding:16px;max-width:900px;margin:0 auto;width:100%;box-sizing:border-box}
+.b5-card{background:var(--surf);border:1px solid var(--bord);border-radius:14px;padding:14px;margin:0 0 12px}
+.b5-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bord)}
+.b5-row:last-child{border-bottom:none}
+.b5-wa{background:#25D366;color:#06281a;font-weight:800;border-radius:9px;padding:8px 12px;text-decoration:none;white-space:nowrap;font-size:13px}
+.b5-btn{background:var(--acc,#F5A623);color:#0A0E1A;font-weight:800;border:none;border-radius:9px;padding:8px 12px;cursor:pointer}
+.b5-sub{font-size:12px;color:var(--t2);line-height:1.55}
+</style>
+<script src="lang.js"></script>
+<script src="lib/page-failsafe.js?v=1"></script>
+<script src="lib/sbp-escape.js?v=phase0-20261228"></script>
+<script src="lib/sidebar-engine.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL='https://jfqeirfrkjdkqqixivru.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
+try{window._sb=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});}catch(e){window._sb=null;}
+function b5Esc(s){return window.SbpEscape?SbpEscape.html(s):String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function b5Sidebar(page){if(!window.SBPSidebar)return;var r=function(){if(window.innerWidth>=1024)SBPSidebar.render({currentPage:page,layout:'desktop'});else{SBPSidebar.render({currentPage:page,layout:'mobile-bottom',container:'.bnav'});SBPSidebar.render({currentPage:page,layout:'mobile-drawer',container:'.bnav-drawer'});}};r();var d=window.innerWidth>=1024,t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(function(){var nd=window.innerWidth>=1024;if(nd!==d){d=nd;r();}},150);});}
+function b5RoleAllowed(roles){var staff=localStorage.getItem('sbp_is_staff');if(staff!=='1'&&staff!=='true')return true;var role=String(localStorage.getItem('sbp_role')||'').toLowerCase();if(role==='manager')return true;return roles.indexOf(role)!==-1;}
+</script>
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
+</head><body><div id="app">
+<div class="topbar"><div class="tb-l"><div class="back-btn" onclick="window.location.href='dashboard.html'" title="Home">&#8592;</div>
+<div><div class="tb-title">Website Enquiries</div><div class="tb-sub">Leads from your public website</div></div></div></div>
+<div class="sb" id="main-scroll"><main class="b5-main"><div id="content"></div></main></div>
+<div class="bnav"></div><div class="bnav-overlay" onclick="if(window.SBPSidebar)SBPSidebar._closeDrawer()"></div><div class="bnav-drawer"></div>
+</div>
+
+<script>
+/* Website enquiry inbox (Batch 5). Reads website_enquiries
+   (migration 132). If the migration is not run yet, shows an honest
+   not-connected state instead of fake rows. */
+(function (global) {
+  'use strict';
+  function validateEnquiry(e) {
+    e = e || {};
+    var name = String(e.name || '').trim();
+    var digits = String(e.phone || '').replace(/\D/g, '');
+    if (!name || name.length > 120) return { ok: false, error: 'name_required' };
+    if (digits.length < 7 || digits.length > 15) return { ok: false, error: 'phone_invalid' };
+    if (String(e.message || '').length > 2000) return { ok: false, error: 'message_too_long' };
+    return { ok: true };
+  }
+  function waLink(phone, text) {
+    var d = String(phone || '').replace(/\D/g, '');
+    if (d.length === 10) d = '91' + d;
+    return d.length >= 11 ? 'https://wa.me/' + d + '?text=' + encodeURIComponent(text || '') : null;
+  }
+  global.SbpEnquiries = { validateEnquiry: validateEnquiry, waLink: waLink };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+(function () {
+  b5Sidebar('enquiries');
+  var el = document.getElementById('content');
+  if (window.SbpFailsafe) SbpFailsafe.watchdog(el, { timeoutMs: 10000 });
+  if (!b5RoleAllowed(['cashier', 'pharmacist', 'receptionist'])) {
+    el.innerHTML = '<div class="b5-card">Enquiries are for the owner, manager, pharmacist, cashier and receptionist.</div>';
+    return;
+  }
+  var shopId = localStorage.getItem('sbp_shop_id') || '';
+  var canMarkDone = b5RoleAllowed(['cashier', 'pharmacist', 'receptionist']);
+  async function load() {
+    var sb = window._sb;
+    if (!sb) throw new Error('Not connected. Please log in again.');
+    var r = await sb.from('website_enquiries')
+      .select('id,name,phone,message,source,status,created_at')
+      .eq('shop_id', shopId).order('created_at', { ascending: false }).limit(200);
+    if (r.error) {
+      el.innerHTML = '<div class="b5-card"><strong>Enquiry inbox is not connected yet.</strong>' +
+        '<p class="b5-sub">Migration 132 (website_enquiries) has not been run, or this shop has no access. ' +
+        'Website enquiries will appear here after it is run. Error: ' + b5Esc(r.error.message || '') + '</p></div>';
+      return;
+    }
+    var rows = r.data || [];
+    var fresh = rows.filter(function (x) { return x.status === 'new'; });
+    var done = rows.filter(function (x) { return x.status !== 'new'; });
+    function renderRow(x) {
+      var link = window.SbpEnquiries.waLink(x.phone,
+        'Namaste ' + x.name + ', thank you for your enquiry. How can we help you?');
+      return '<div class="b5-row"><div><strong>' + b5Esc(x.name) + '</strong> ' +
+        '<span class="b5-sub">' + b5Esc(x.phone) + ' · ' + b5Esc(x.source || 'website') + ' · ' +
+        b5Esc(new Date(x.created_at).toLocaleString('en-IN')) + '</span>' +
+        '<div class="b5-sub">' + b5Esc(x.message || '') + '</div></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">' +
+        (link ? '<a class="b5-wa" target="_blank" rel="noopener" href="' + b5Esc(link) + '">WhatsApp</a>' : '') +
+        (x.status === 'new' && canMarkDone
+          ? '<button class="b5-btn" data-done="' + b5Esc(x.id) + '">Mark done</button>' : '') +
+        '</div></div>';
+    }
+    el.innerHTML =
+      '<div class="b5-card"><h3 style="margin:0 0 6px">New enquiries (' + fresh.length + ')</h3>' +
+      (fresh.length ? fresh.map(renderRow).join('')
+        : '<p class="b5-sub">No new enquiries. When a visitor sends an enquiry from your public website, it will appear here.</p>') + '</div>' +
+      (done.length ? '<div class="b5-card"><h3 style="margin:0 0 6px">Done (' + done.length + ')</h3>' +
+        done.map(renderRow).join('') + '</div>' : '');
+    el.querySelectorAll('[data-done]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        btn.disabled = true; btn.textContent = 'Saving...';
+        var u = await sb.from('website_enquiries')
+          .update({ status: 'done', done_at: new Date().toISOString() })
+          .eq('id', btn.getAttribute('data-done')).eq('shop_id', shopId);
+        if (u.error) { btn.disabled = false; btn.textContent = 'Mark done'; alert('Could not save: ' + u.error.message); return; }
+        load();
+      });
+    });
+  }
+  if (window.SbpFailsafe) SbpFailsafe.load(el, load, function () {}, { rows: 5 });
+  else load();
+})();
+</script>
+</body></html>

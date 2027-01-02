@@ -1,6 +1,7 @@
 ﻿<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=127"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -56,6 +57,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="conversion.js"></script>
 <!-- BATCH 1B-C-Pilot v2: smart sidebar engine (handles both desktop #dsb and mobile .bnav) -->
 <script src="lib/sidebar-engine.js"></script>
+<script src="lib/page-failsafe.js?v=1"></script>
+<script src="lib/shop-switcher.js?v=1"></script>
 
 
 <script>
@@ -739,6 +742,7 @@ html,body{height:100%;overflow:hidden}
 /* ===== /PWA INSTALL BANNER ===== */
 </style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <div id="app">
@@ -784,7 +788,7 @@ html,body{height:100%;overflow:hidden}
 
   <!-- Scrollable Content -->
   <div class="sb" id="main-scroll">
-    <div style="padding-bottom:4px">
+    <div class="prem-dash" style="padding-bottom:4px">
 
       <!-- Greeting -->
       <div class="greet-wrap">
@@ -795,6 +799,13 @@ html,body{height:100%;overflow:hidden}
           </div>
           <div class="date-chip" id="date-chip">📅 Today</div>
         </div>
+      </div>
+
+      <!-- Batch 5: multi-shop switcher (owned + staff shops) + reminders/enquiries -->
+      <div id="sbp-shop-switcher" style="margin:0 16px 10px"></div>
+      <div style="display:flex;gap:8px;margin:0 16px 12px;flex-wrap:wrap">
+        <button type="button" onclick="goTo('reminders.html')" style="padding:9px 14px;border-radius:10px;border:1px solid var(--bord);background:var(--surf);color:var(--text);font-weight:700;cursor:pointer">Reminders</button>
+        <button type="button" onclick="goTo('enquiries.html')" style="padding:9px 14px;border-radius:10px;border:1px solid var(--bord);background:var(--surf);color:var(--text);font-weight:700;cursor:pointer">Website Enquiries <span id="sbp-enq-count"></span></button>
       </div>
 
       <!-- Alert Strip (overdue) -->
@@ -809,25 +820,25 @@ html,body{height:100%;overflow:hidden}
 
       <!-- Stats Grid -->
       <div class="stats-grid" id="stats-grid">
-        <div class="scard g fade-in">
+        <div class="scard g fade-in prem-kpi">
           <div class="sc-lbl"><span class="lang-en">Today's Sales</span><span class="lang-hi">आज की बिक्री</span><span class="hi">आज की बिक्री</span></div>
           <div class="sc-val g" id="s-today">₹0</div>
           <div class="sc-sub" id="s-today-sub">0 bills today</div>
           <div class="sc-ic">💰</div>
         </div>
-        <div class="scard p fade-in">
+        <div class="scard p fade-in prem-kpi">
           <div class="sc-lbl"><span class="lang-en">Total Bills</span><span class="lang-hi">कुल बिल</span><span class="hi">कुल बिल</span></div>
           <div class="sc-val p" id="s-bills">0</div>
           <div class="sc-sub" id="s-bills-sub">This month</div>
           <div class="sc-ic">🧾</div>
         </div>
-        <div class="scard r fade-in">
+        <div class="scard r fade-in prem-kpi">
           <div class="sc-lbl"><span class="lang-en">Outstanding</span><span class="lang-hi">बकाया</span><span class="hi">बकाया</span></div>
           <div class="sc-val r" id="s-outstanding">₹0</div>
           <div class="sc-sub" id="s-out-sub">0 clients due</div>
           <div class="sc-ic">⏳</div>
         </div>
-        <div class="scard c fade-in">
+        <div class="scard c fade-in prem-kpi">
           <div class="sc-lbl"><span class="lang-en">GST Payable</span><span class="lang-hi">GST देय</span><span class="hi">GST देय</span></div>
           <div class="sc-val c" id="s-gst">₹0</div>
           <div class="sc-sub">This month</div>
@@ -839,7 +850,7 @@ html,body{height:100%;overflow:hidden}
       <div class="sec-hd">
         <div class="sec-t"><span class="lang-en">Quick Actions</span><span class="lang-hi">त्वरित कार्य</span><span class="hi">त्वरित कार्य</span></div>
       </div>
-      <div class="qa-scroll" id="qa-grid">
+      <div class="qa-scroll prem-qa" id="qa-grid">
         <div class="qa-btn" onclick="goTo('billing.html')">
           <div class="qa-ic" style="background:rgba(245,166,35,.15)">🧾</div>
           <div class="qa-lb"><span class="lang-en">New Bill</span><span class="lang-hi">नया बिल</span><span class="hi">नया बिल</span></div>
@@ -875,7 +886,7 @@ html,body{height:100%;overflow:hidden}
       </div>
 
       <!-- GST Summary -->
-      <div class="gst-card fade-in" id="gst-card">
+      <div class="gst-card fade-in prem-card" id="gst-card">
         <div class="gst-title">🏛️ GST Summary — This Month</div>
         <div class="gst-row">
           <div class="gst-item">
@@ -898,14 +909,14 @@ html,body{height:100%;overflow:hidden}
         <div class="sec-t"><span class="lang-en">Recent Bills</span><span class="lang-hi">हाल के बिल</span><span class="hi">हाल के बिल</span></div>
         <button class="sec-link" onclick="goTo('bills.html')">View All ›</button>
       </div>
-      <div id="recent-bills-list"></div>
+      <div class="prem-list" id="recent-bills-list"></div>
 
       <!-- Outstanding Customers -->
       <div class="sec-hd" style="margin-top:6px">
         <div class="sec-t"><span class="lang-en">Outstanding Customers</span><span class="lang-hi">बकाया ग्राहक</span><span class="hi">बकाया ग्राहक</span></div>
         <button class="sec-link" onclick="goTo('customers.html')">View All ›</button>
       </div>
-      <div id="outstanding-custs-list"></div>
+      <div class="prem-list" id="outstanding-custs-list"></div>
 
       <div class="spacer"></div>
     </div>
@@ -1421,8 +1432,16 @@ async function init() {
 
     _user = session.user;
 
-    // Sync fresh shop data in background (non-blocking)
-    if (_online) {
+    // Staff sessions never run the owner sync / ensure-shop path:
+    // it would overwrite the inviting shop with an owned dummy shop
+    // (or auto-create one). Heal the staff flag to the canonical '1'.
+    const _staffAcct = localStorage.getItem('sbp_is_staff') === '1'
+      || localStorage.getItem('sbp_is_staff') === 'true'
+      || (_user.user_metadata && (_user.user_metadata.is_staff === true || _user.user_metadata.is_staff === 'true'));
+    if (_staffAcct) localStorage.setItem('sbp_is_staff', '1');
+
+    // Sync fresh shop data in background (non-blocking, owners only)
+    if (_online && !_staffAcct) {
       _sb.from('shops').select('*').eq('owner_id', _user.id).then(({data:shops})=>{
         if(shops?.length){ const savedId = localStorage.getItem('sbp_shop_id'); const activeShop = shops.find(s => s.id === savedId) || shops[0]; localStorage.setItem('sbp_outlets', JSON.stringify(shops));
         const prevUid = localStorage.getItem('sbp_auth_uid');
@@ -1544,7 +1563,7 @@ init();
       { icon:'🧾', bg:'rgba(245,166,35,.15)',  en:'New Bill (Fees)', hi:'नया बिल (फीस)', hi_short:'फीस', action:"goTo('billing.html')" },
       { icon:'🔁', bg:'rgba(16,185,129,.15)',  en:'Recurring (Monthly)', hi:'रिकरिंग (मासिक)', hi_short:'मासिक', action:"goTo('recurring.html')" },
       { icon:'👥', bg:'rgba(239,68,68,.15)',   en:'Students',   hi:'छात्र',            action:"goTo('customers.html')" },
-      { icon:'✅', bg:'rgba(34,197,94,.15)',   en:'Attendance', hi:'उपस्थिति',         action:"SBPSidebar._showSoon('Attendance')" },
+      { icon:'✅', bg:'rgba(34,197,94,.15)',   en:'Fees Due', hi:'उपस्थिति',         action:"goTo('recurring.html')" },
       { icon:'📋', bg:'rgba(168,85,247,.15)',  en:'History',    hi:'इतिहास',           action:"goTo('customer-history.html')" },
       { icon:'📊', bg:'rgba(245,158,11,.15)',  en:'Reports',    hi:'रिपोर्ट',          action:"goTo('reports.html')" },
       { icon:'📲', bg:'rgba(37,211,102,.15)',  en:'Remind All', hi:'सभी को याद दिलाएं', hi_short:'याद दिलाएं', action:"remindAll()" },
@@ -1574,25 +1593,25 @@ init();
       { icon:'🧾', bg:'rgba(245,166,35,.15)',  en:'New Bill',   hi:'नया बिल',          action:"goTo('billing.html')" },
       { icon:'👥', bg:'rgba(239,68,68,.15)',   en:'Customers',  hi:'ग्राहक',           action:"goTo('customers.html')" },
       { icon:'📦', bg:'rgba(251,146,60,.15)',  en:'Stock',      hi:'स्टॉक',            action:"goTo('stock.html')" },
-      { icon:'📮', bg:'rgba(99,102,241,.15)',  en:'Courier',    hi:'कूरियर',           action:"SBPSidebar._showSoon('Courier')" },
-      { icon:'🛍️', bg:'rgba(37,211,102,.15)',  en:'WA Catalog', hi:'WA कैटलॉग',        action:"SBPSidebar._showSoon('WA Catalog')" },
+      { icon:'📮', bg:'rgba(99,102,241,.15)',  en:'Orders/Bills',    hi:'कूरियर',           action:"goTo('bills.html')" },
+      { icon:'🛍️', bg:'rgba(37,211,102,.15)',  en:'WhatsApp', hi:'WA कैटलॉग',        action:"goTo('wa-center.html')" },
       { icon:'📊', bg:'rgba(245,158,11,.15)',  en:'Reports',    hi:'रिपोर्ट',          action:"goTo('reports.html')" },
       { icon:'📲', bg:'rgba(168,85,247,.15)',  en:'Remind All', hi:'सभी को याद दिलाएं', hi_short:'याद दिलाएं', action:"remindAll()" },
       { icon:'🏛️', bg:'rgba(255,138,0,.15)',   en:'GST Report', hi:'GST रिपोर्ट',      action:"goTo('reports.html?tab=gst')" }
     ],
     subscription: [
       { icon:'🔁', bg:'rgba(16,185,129,.15)',  en:'Recurring',  hi:'रिकरिंग',          action:"goTo('recurring.html')" },
-      { icon:'🎟️', bg:'rgba(168,85,247,.15)',  en:'Members',    hi:'सदस्य',            action:"SBPSidebar._showSoon('Members')" },
+      { icon:'🎟️', bg:'rgba(168,85,247,.15)',  en:'Members/Fees',    hi:'सदस्य',            action:"goTo('recurring.html')" },
       { icon:'🧾', bg:'rgba(245,166,35,.15)',  en:'New Bill',   hi:'नया बिल',          action:"goTo('billing.html')" },
       { icon:'👥', bg:'rgba(239,68,68,.15)',   en:'Customers',  hi:'ग्राहक',           action:"goTo('customers.html')" },
-      { icon:'✅', bg:'rgba(34,197,94,.15)',   en:'Attendance', hi:'उपस्थिति',         action:"SBPSidebar._showSoon('Attendance')" },
+      { icon:'✅', bg:'rgba(34,197,94,.15)',   en:'Fees Due', hi:'उपस्थिति',         action:"goTo('recurring.html')" },
       { icon:'📊', bg:'rgba(245,158,11,.15)',  en:'Reports',    hi:'रिपोर्ट',          action:"goTo('reports.html')" },
       { icon:'📲', bg:'rgba(6,182,212,.15)',   en:'Remind All', hi:'सभी को याद दिलाएं', hi_short:'याद दिलाएं', action:"remindAll()" },
       { icon:'🏛️', bg:'rgba(255,138,0,.15)',   en:'GST Report', hi:'GST रिपोर्ट',      action:"goTo('reports.html?tab=gst')" }
     ],
     property: [
-      { icon:'🏘️', bg:'rgba(245,166,35,.15)',  en:'Listings',   hi:'लिस्टिंग',         action:"SBPSidebar._showSoon('Listings')" },
-      { icon:'📞', bg:'rgba(245,158,11,.15)',  en:'Leads',      hi:'लीड्स',            action:"SBPSidebar._showSoon('Leads')" },
+      { icon:'🏘️', bg:'rgba(245,166,35,.15)',  en:'Customers',   hi:'लिस्टिंग',         action:"goTo('customers.html')" },
+      { icon:'📞', bg:'rgba(245,158,11,.15)',  en:'Enquiries',      hi:'लीड्स',            action:"goTo('enquiries.html')" },
       { icon:'👥', bg:'rgba(239,68,68,.15)',   en:'Customers',  hi:'ग्राहक',           action:"goTo('customers.html')" },
       { icon:'🧾', bg:'rgba(16,185,129,.15)',  en:'New Bill',   hi:'नया बिल',          action:"goTo('billing.html')" },
       { icon:'📋', bg:'rgba(168,85,247,.15)',  en:'History',    hi:'इतिहास',           action:"goTo('customer-history.html')" },
@@ -1618,7 +1637,26 @@ init();
   }
 
   function renderQuickActions(macro) {
-    const buttons = QUICK_ACTIONS_BY_MACRO[macro];
+    let buttons = QUICK_ACTIONS_BY_MACRO[macro];
+    // Staff role filter: cashier/viewer quick actions must not offer
+    // Reports/GST/Purchase/Publish (sidebar hides them; QA must too).
+    try {
+      const _qaRole = (localStorage.getItem('sbp_role') || '').toLowerCase();
+      const _qaStaff = localStorage.getItem('sbp_is_staff') === '1';
+      if (_qaStaff && Array.isArray(buttons)) {
+        const _qaBlockedByRole = {
+          pharmacist: ['pharmacy.html#public', 'website-builder.html', 'marketing.html', 'settings.html', 'team.html', 'subscription.html', 'pos-admin.html'],
+          cashier: ['reports.html', 'pharmacy.html#purchase', 'pharmacy.html#public', 'supplier.html', 'website-builder.html', 'marketing.html', 'settings.html', 'team.html', 'subscription.html', 'pos-admin.html'],
+          viewer: ['tab=gst', 'billing.html', 'bookings.html?action=new', 'appointments.html?action=new', 'supplier.html', 'pharmacy.html#purchase', 'pharmacy.html#public', 'website-builder.html', 'marketing.html', 'settings.html', 'team.html', 'subscription.html', 'pos-admin.html'],
+          receptionist: ['reports.html', 'supplier.html', 'pharmacy.html#purchase', 'pharmacy.html#public', 'website-builder.html', 'marketing.html', 'settings.html', 'team.html', 'subscription.html', 'pos-admin.html'],
+          kitchen: ['reports.html', 'billing.html', 'supplier.html', 'website-builder.html', 'marketing.html', 'settings.html', 'team.html', 'subscription.html', 'pos-admin.html'],
+          housekeeper: ['reports.html', 'billing.html', 'supplier.html', 'website-builder.html', 'marketing.html', 'settings.html', 'team.html', 'subscription.html', 'pos-admin.html']
+        };
+        const _blocked = _qaRole === 'manager' ? ['subscription.html']
+          : (_qaBlockedByRole[_qaRole] || ['reports.html', 'pharmacy.html#purchase', 'pharmacy.html#public', 'supplier.html', 'website-builder.html', 'marketing.html', 'settings.html', 'team.html', 'subscription.html', 'pos-admin.html']);
+        if (_blocked.length) buttons = buttons.filter(b => !_blocked.some(x => String(b.action || '').indexOf(x) !== -1));
+      }
+    } catch(e) {}
     // No data for this macro? Keep the static retail HTML in place (no-op).
     if (!buttons || !Array.isArray(buttons)) return;
     const grid = document.getElementById('qa-grid');
@@ -1923,6 +1961,27 @@ function renderBizAlerts() {
 </script>
 
 <script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
+<script>
+/* Batch 5 wiring: blank watchdog + staff-aware shop switcher + enquiry count.
+   Keep-old-data loading already runs via lib/sbp-swr.js on this page;
+   SbpFailsafe.load is the reusable form for other pages. */
+(function(){
+  try{
+    var main=document.getElementById('main-scroll');
+    if(window.SbpFailsafe&&main) SbpFailsafe.watchdog(main,{timeoutMs:12000});
+    var host=document.getElementById('sbp-shop-switcher');
+    if(host&&window.SbpShopSwitcher&&window._sb) SbpShopSwitcher.mount(host,window._sb);
+    var shopId=localStorage.getItem('sbp_shop_id');
+    if(window._sb&&shopId){
+      window._sb.from('website_enquiries').select('id',{count:'exact',head:true})
+        .eq('shop_id',shopId).eq('status','new')
+        .then(function(r){var el=document.getElementById('sbp-enq-count');
+          if(el&&!r.error&&r.count) el.textContent='('+r.count+' new)';})
+        .catch(function(){});
+    }
+  }catch(e){}
+})();
+</script>
 </body>
 </html>
 

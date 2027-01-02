@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=127"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -48,6 +49,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
+<script src="lib/stock-movement.js?v=batch2-20270102"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-swr.js?v=1"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
@@ -466,6 +468,7 @@ html,body{height:100%;overflow:hidden}
 
 </style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <div id="app">
@@ -969,14 +972,14 @@ function renderCustomers(list){
 
   // Update summary
   const totalDue=SbpCache.outstanding(_bills); // SBP-02: same as dashboard/reports, ignores search filter
-  const clearCount=list.filter(c=>custLiveBal(c.name)<=0).length;
+  const clearCount=list.filter(c=>custLiveBal(c)<=0).length;
   document.getElementById('sum-total').textContent=list.length;
   document.getElementById('sum-due').textContent=fINR(totalDue);
   document.getElementById('sum-clear').textContent=clearCount;
 
   el.innerHTML='<div style="padding-top:6px">'+list.map(c=>{
-    const bal=custLiveBal(c.name);
-    const {activeBills:totalBills,totalVal}=custLiveSales(c.name);
+    const bal=custLiveBal(c);
+    const {activeBills:totalBills,totalVal}=custLiveSales(c);
     const typeClass=c.customer_type==='VIP'?'vip':c.customer_type==='Wholesale'?'who':'reg';
     return `<div class="cust-card" onclick="openCustDetail('${SbpEscape.js(c.id)}')">
       <div class="cust-top">
@@ -1033,7 +1036,7 @@ function applyFilters(){
     );
   }
   // Type filter
-  if(_custFilter==='Outstanding') list=list.filter(c=>custLiveBal(c.name)>0);
+  if(_custFilter==='Outstanding') list=list.filter(c=>custLiveBal(c)>0);
   else if(_custFilter==='VIP')    list=list.filter(c=>c.customer_type==='VIP');
   else if(_custFilter==='Wholesale') list=list.filter(c=>c.customer_type==='Wholesale');
   else if(_custFilter==='GST')    list=list.filter(c=>!!c.gstin);
@@ -1046,8 +1049,8 @@ function applyFilters(){
 function openCustDetail(custId){
   const c=_custs.find(x=>x.id===custId||String(x.id)===String(custId));
   if(!c)return;
-  const bal=custLiveBal(c.name);
-  const {bills:custBills,activeBills,totalVal,totalPaid,voidedCount,voidedVal}=custLiveSales(c.name);
+  const bal=custLiveBal(c);
+  const {bills:custBills,activeBills,totalVal,totalPaid,voidedCount,voidedVal}=custLiveSales(c);
 
   const histHTML=custBills.length
     ?custBills.slice(0,10).map(b=>{
@@ -1124,7 +1127,7 @@ function openCustDetail(custId){
       <button class="btn-pri" onclick="closeModal('cust-detail-modal');goTo('billing.html?cust=${SbpEscape.js(encodeURIComponent(c.name))}&wa=${SbpEscape.js(c.whatsapp||'')}')">🧾 New Bill</button>
     </div>
     ${bal>0?`
-    <button onclick="sendReminder('${SbpEscape.js(c.name)}','${SbpEscape.js(c.whatsapp||c.phone||'')}',${bal})"
+    <button onclick="sendReminder('${SbpEscape.js(c.name)}','${SbpEscape.js(c.whatsapp||c.phone||'')}',${bal},'${SbpEscape.js(c.id)}')" 
       style="width:100%;margin-top:8px;padding:14px;border-radius:14px;background:linear-gradient(135deg,#F59E0B,#D97706);border:none;color:#0A0E1A;font-family:var(--font-h);font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 4px 16px rgba(245,158,11,.35);display:flex;align-items:center;justify-content:center;gap:8px">
       📲 Send Payment Reminder — ${fINR(bal)} Due
     </button>
@@ -1156,7 +1159,7 @@ function openWhatsApp(phone,name){
 let _remDayFilter='all',_remAmtFilter='amt-all',_remActFilter='act-all';
 let _filteredReminders=[];
 
-function sendReminder(name,phone,amount){
+function sendReminder(name,phone,amount,custId){
   const num=(phone||'').replace(/\D/g,'');
   if(!num||num.length<10){toast('No WhatsApp number for '+name,'e');return}
   const shopName=_shop?.name||'ShopBill Pro';
@@ -1183,11 +1186,11 @@ function sendReminder(name,phone,amount){
     remLog.unshift({customer:name, phone:num, amount, ts:Date.now()});
     localStorage.setItem('sbp_reminder_log', JSON.stringify(remLog.slice(0,200)));
   } catch(e){}
-  setTimeout(() => sbpShowMarkAsPaidPrompt(name, num, amount), 4000);
+  setTimeout(() => sbpShowMarkAsPaidPrompt(name, num, amount, custId), 4000);
 }
 
 // Phase 1 UPI — Mark-as-Paid follow-up modal
-function sbpShowMarkAsPaidPrompt(name, phone, amount){
+function sbpShowMarkAsPaidPrompt(name, phone, amount, custId){
   const isHindi=(localStorage.getItem('sbp_lang')||'en')==='hi';
   const old=document.getElementById('mark-paid-modal'); if(old) old.remove();
   const modal=document.createElement('div');
@@ -1200,7 +1203,7 @@ function sbpShowMarkAsPaidPrompt(name, phone, amount){
     + (isHindi?'क्या '+escHtml(name)+' ने pay कर दिया?':'Did '+escHtml(name)+' pay?') + '</div>'
     + '<div style="font-size:13px;color:var(--t2,#8A8AA8);margin-bottom:20px">'
     + (isHindi?'अगर payment हुआ है तो mark कर दें — ledger update हो जाएगा':'If they paid, mark it — ledger will be updated') + '</div>'
-    + '<button onclick="sbpMarkCustomerPaid(\''+safeName+'\','+amount+');document.getElementById(\'mark-paid-modal\').remove()" style="width:100%;padding:14px;border-radius:12px;background:linear-gradient(135deg,#10B981,#059669);border:none;color:#fff;font-family:\'Outfit\',sans-serif;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:8px">'
+    + '<button onclick="sbpMarkCustomerPaid(\''+safeName+'\','+amount+',\''+SbpEscape.js(custId||'')+'\');document.getElementById(\'mark-paid-modal\').remove()" style="width:100%;padding:14px;border-radius:12px;background:linear-gradient(135deg,#10B981,#059669);border:none;color:#fff;font-family:\'Outfit\',sans-serif;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:8px">'
     + '✅ ' + (isHindi?'हाँ, ₹'+amount.toLocaleString('en-IN')+' Paid mark करें':'Yes, mark ₹'+amount.toLocaleString('en-IN')+' as Paid') + '</button>'
     + '<button onclick="document.getElementById(\'mark-paid-modal\').remove()" style="width:100%;padding:11px;border-radius:12px;background:transparent;border:1px solid var(--bord,#2A2A3A);color:var(--t2,#8A8AA8);font-family:\'Outfit\',sans-serif;font-size:13px;cursor:pointer">'
     + (isHindi?'अभी नहीं':'Not yet') + '</button>'
@@ -1209,52 +1212,69 @@ function sbpShowMarkAsPaidPrompt(name, phone, amount){
 }
 
 // Phase 1 UPI — Apply payment FIFO across customer's open bills
-async function sbpMarkCustomerPaid(custName, amount){
+async function sbpMarkCustomerPaid(custName, amount, custId){
   amount = parseFloat(amount)||0;
   if(amount <= 0) return;
+  const cust = custId ? _custs.find(c=>String(c.id)===String(custId))
+    : SbpStock.resolveCustomer(_custs,custName,'');
+  if(!cust){toast('⚠️ Customer not identified (same name?) — settle from Bills instead.','e',7000);return;}
   const bills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
+  const snapshot = JSON.stringify(bills);
   const open = bills
-    .filter(b => (b.status||'').toLowerCase() !== 'voided' && (b.customer_name||'').toLowerCase()===custName.toLowerCase() && parseFloat(b.balance_due||0) > 0)
+    .filter(b => (b.status||'').toLowerCase() !== 'voided' &&
+      SbpStock.billCustomerMatch(b,cust,_custs) && parseFloat(b.balance_due||0) > 0)
     .sort((a,b) => new Date(a.invoice_date||a.created_at||0) - new Date(b.invoice_date||b.created_at||0));
   let remaining = amount;
   const now = new Date().toISOString();
   const todayStr = sbpToday();
+  const applied=[];
   for(const b of open){
     if(remaining <= 0) break;
     const due = parseFloat(b.balance_due||0);
     const apply = Math.min(due, remaining);
-    b.paid_amount = (parseFloat(b.paid_amount)||0) + apply;
-    b.balance_due = Math.max(0, due - apply);
+    const before={paid_amount:b.paid_amount,balance_due:b.balance_due,status:b.status,payment_mode:b.payment_mode};
+    b.paid_amount = Math.round(((parseFloat(b.paid_amount)||0) + apply)*100)/100;
+    b.balance_due = Math.max(0, Math.round((due - apply)*100)/100);
     b.status = SbpCache.statusFromAmounts(b.grand_total, b.paid_amount);
     b.payment_mode = 'UPI';
     if(!b.audit_log) b.audit_log = [];
     b.audit_log.unshift({action:'mark_paid_via_reminder', ts:now, user:'Owner', note:'Marked paid after WA reminder', after:{paid_amount:b.paid_amount, balance_due:b.balance_due, status:b.status}});
     remaining -= apply;
     if(navigator.onLine && window._sb && b.id && !String(b.id).startsWith('local_')){
-      try {
-        await window._sb.from('bills').update({paid_amount:b.paid_amount, balance_due:b.balance_due, status:b.status, payment_mode:'UPI'}).eq('id', b.id);
-        await window._sb.from('payments').insert({bill_id:b.id, shop_id: localStorage.getItem('sbp_shop_id'), amount:apply, payment_mode:'UPI', payment_date: todayStr});
-      } catch(e){ console.warn(e); }
+      // Server verifies first; any failure reverts everything.
+      const upd=await window._sb.from('bills').update({paid_amount:b.paid_amount, balance_due:b.balance_due, status:b.status, payment_mode:'UPI'}).eq('id', b.id).select('id').maybeSingle();
+      if(upd.error||!upd.data){
+        for(const a of applied){ try{ await window._sb.from('bills').update(a.before).eq('id',a.id); }catch(e){} }
+        SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),JSON.parse(snapshot));
+        _bills=JSON.parse(snapshot);
+        toast('❌ Payment NOT saved on server: '+((upd.error&&upd.error.message)||'bill not updated')+' — nothing marked paid.','e',9000);
+        if(typeof applyFilters==='function') applyFilters();
+        return;
+      }
+      const pay=await window._sb.from('payments').insert({bill_id:b.id, shop_id: localStorage.getItem('sbp_shop_id'), amount:apply, payment_mode:'UPI', payment_date: todayStr});
+      if(pay.error){
+        try{ await window._sb.from('bills').update(before).eq('id',b.id); }catch(e){}
+        for(const a of applied){ try{ await window._sb.from('bills').update(a.before).eq('id',a.id); }catch(e){} }
+        SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),JSON.parse(snapshot));
+        _bills=JSON.parse(snapshot);
+        toast('❌ Payment record failed: '+pay.error.message+' — reverted, nothing marked paid.','e',9000);
+        if(typeof applyFilters==='function') applyFilters();
+        return;
+      }
     }
+    applied.push({id:b.id,before:before});
   }
-  // Update customer balance — match by ID/phone first
-  const custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
-  let ci = custs.findIndex(c=>c.name===custName);
-  if(ci>=0){
-    custs[ci].balance = Math.max(0, parseFloat(custs[ci].balance||0) - amount);
-    SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),custs);
-    if(navigator.onLine && window._sb && custs[ci].id && !String(custs[ci].id).startsWith('local_')){
-      try { await window._sb.from('customers').update({balance: custs[ci].balance}).eq('id', custs[ci].id); } catch(e){}
-    }
-  }
+  _bills=bills;
   SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),bills);
-  toast('✅ Marked ₹'+amount.toLocaleString('en-IN')+' as paid for '+custName, 's', 4000);
-  if(typeof applySearch === 'function') applySearch();
+  _reconcileCustBalanceCache(cust);
+  toast('✅ Marked ₹'+amount.toLocaleString('en-IN')+' as paid for '+cust.name, 's', 4000);
+  if(typeof applyFilters === 'function') applyFilters();
 }
 
-function getLastBillDate(custName){
+function getLastBillDate(custOrName){
+  const cust=_custObj(custOrName); if(!cust) return null;
   const bills=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
-  const custBills=bills.filter(b=>(b.customer_name||'').toLowerCase()===custName.toLowerCase());
+  const custBills=bills.filter(b=>SbpStock.billCustomerMatch(b,cust,_custs));
   if(!custBills.length)return null;
   const dates=custBills.map(b=>new Date(b.invoice_date||b.created_at||0).getTime()).filter(d=>d>0);
   return dates.length?new Date(Math.max(...dates)):null;
@@ -1267,9 +1287,9 @@ function daysSince(date){
 
 function getOverdueCustomers(){
   return _custs.map(c=>{
-    const bal=custLiveBal(c.name);
+    const bal=custLiveBal(c);
     if(bal<=0)return null;
-    const lastDate=getLastBillDate(c.name);
+    const lastDate=getLastBillDate(c);
     const days=daysSince(lastDate);
     return {
       id:c.id,name:c.name,phone:c.whatsapp||c.phone||'',
@@ -1320,8 +1340,11 @@ function renderReminders(){
 
   _filteredReminders=list;
 
-  // Update summary
-  const totalDue=list.reduce((s,c)=>s+c.balance,0);
+  // Update summary — headline includes walk-in/ambiguous dues, but
+  // they are labelled below, never folded into a named customer.
+  const _buckets=khataBuckets();
+  const totalDue=list.reduce((s,c)=>s+c.balance,0)
+    +_buckets.walkIn.balance+_buckets.ambiguous.balance;
   document.getElementById('rem-total-due').textContent=fINR(totalDue);
   document.getElementById('rem-cust-count').textContent=list.length;
 
@@ -1335,7 +1358,16 @@ function renderReminders(){
     return;
   }
 
-  el.innerHTML=list.map((c,i)=>{
+  const _bucketCards=
+    (_buckets.walkIn.balance>0?`<div style="background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.3);border-radius:var(--rs2);padding:13px;margin:0 14px 8px">
+      <div style="font-family:var(--font-h);font-size:14px;font-weight:700">🚶 Walk-in dues (no customer)</div>
+      <div style="font-size:12px;color:var(--t2);margin-top:3px">${_buckets.walkIn.bills} bill(s) · <strong style="color:var(--acc2)">${fINR(_buckets.walkIn.balance)}</strong> — settle these from Bills; no khata customer to remind.</div>
+    </div>`:'')
+    +(_buckets.ambiguous.balance>0?`<div style="background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.3);border-radius:var(--rs2);padding:13px;margin:0 14px 8px">
+      <div style="font-family:var(--font-h);font-size:14px;font-weight:700">⚠️ Same-name dues — customer not identified</div>
+      <div style="font-size:12px;color:var(--t2);margin-top:3px">${_buckets.ambiguous.bills} old bill(s) · <strong style="color:var(--acc2)">${fINR(_buckets.ambiguous.balance)}</strong> — two customers share the name and the bills have no phone, so dues are NOT merged. Open the bill in Bills to settle the right person.</div>
+    </div>`:'');
+  el.innerHTML=_bucketCards+list.map((c,i)=>{
     const urgency=c.daysSinceLastBill>=90?'🔴':c.daysSinceLastBill>=30?'🟡':c.daysSinceLastBill>=7?'🟠':'🟢';
     const hasPhone=c.phone&&c.phone.replace(/\D/g,'').length>=10;
     const daysLabel=isHindi?'दिन पहले':'days ago';
@@ -1356,7 +1388,7 @@ function renderReminders(){
         </div>
       </div>
       <div style="display:flex;gap:6px">
-        <button onclick="sendReminder('${SbpEscape.js(c.name)}','${SbpEscape.js(c.phone)}',${c.balance})"
+        <button onclick="sendReminder('${SbpEscape.js(c.name)}','${SbpEscape.js(c.phone)}',${c.balance},'${SbpEscape.js(c.id)}')" 
           style="flex:2;padding:9px;border-radius:10px;background:${hasPhone?'rgba(37,211,102,.12)':'rgba(239,68,68,.08)'};border:1px solid ${hasPhone?'rgba(37,211,102,.3)':'rgba(239,68,68,.2)'};color:${hasPhone?'#25D366':'var(--acc2)'};font-family:var(--font-h);font-size:12px;font-weight:700;cursor:pointer"
           ${hasPhone?'':'disabled'}>
           📲 ${hasPhone?sendLabel:noPhLabel}
@@ -1381,7 +1413,7 @@ function sendFilteredReminders(){
   let sent=0;
   list.forEach((c,i)=>{
     setTimeout(()=>{
-      sendReminder(c.name,c.phone,c.balance);
+      sendReminder(c.name,c.phone,c.balance,c.id);
       sent++;
       if(sent===list.length)toast(isHindi?`✅ ${sent} ग्राहकों को रिमाइंडर भेजा!`:`✅ Reminders sent to ${sent} customers!`,'s');
     },i*1200);
@@ -1553,7 +1585,7 @@ async function deleteCustomer(custId,name){
 function exportCustomers(){
   if(!_custs.length){toast('No customers to export','i');return}
   const rows=['Name,WhatsApp,Phone,Email,City,GST,Type,Balance'];
-  _custs.forEach(c=>rows.push([c.name,c.whatsapp||'',c.phone||'',c.email||'',c.city||'',c.gstin||'',c.customer_type||'',c.balance||0].join(',')));
+  _custs.forEach(c=>rows.push([c.name,c.whatsapp||'',c.phone||'',c.email||'',c.city||'',c.gstin||'',c.customer_type||'',custLiveBal(c)].join(',')));
   const blob=new Blob([rows.join('\n')],{type:'text/csv'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='customers.csv';a.click();
   toast('📤 Customers exported!','s');
@@ -1704,27 +1736,51 @@ async function saveExpense(){
 // ── Helper: is this bill voided? ──
 function isVoided(b){ return (b?.status||'').toLowerCase()==='voided'; }
 
-// ── Live balance from bills (excludes voided — they don't owe anything) ──
-function custLiveBal(custName){
-  if(!custName||custName==='Walk-in Customer') return 0;
-  return _bills
-    .filter(b=>(b.customer_name||'').toLowerCase()===custName.toLowerCase())
-    .filter(b=>!isVoided(b))
-    .reduce((s,b)=>s+Math.max(0,parseFloat(b.balance_due||0)), 0);
+// ── Live balance from bills (excludes voided — they don't owe) ──
+// Batch 2 khata: dues are keyed by customer_id (same-name customers
+// never merge, rename never orphans). Legacy name-only bills match
+// only when safe (phone, or unique name); ambiguous same-name dues
+// and walk-in dues are separate labelled buckets. Balance is always
+// DERIVED from bills — customers.balance is a reconciled cache only.
+function _custObj(custOrName){
+  if(custOrName&&typeof custOrName==='object') return custOrName;
+  const matches=_custs.filter(c=>(c.name||'').toLowerCase()===
+    String(custOrName||'').toLowerCase());
+  return matches.length===1?matches[0]:null;
 }
-function custLiveSales(custName){
-  if(!custName) return {bills:[],activeBills:[],totalVal:0,totalPaid:0,voidedCount:0,voidedVal:0};
-  const cb=_bills.filter(b=>(b.customer_name||'').toLowerCase()===custName.toLowerCase());
+function custLiveBal(custOrName){
+  const cust=_custObj(custOrName);
+  if(!cust) return 0;
+  return SbpStock.derivedBalance(_bills,cust,_custs);
+}
+function custLiveSales(custOrName){
+  const cust=_custObj(custOrName);
+  if(!cust) return {bills:[],activeBills:[],totalVal:0,totalPaid:0,voidedCount:0,voidedVal:0};
+  const cb=_bills.filter(b=>SbpStock.billCustomerMatch(b,cust,_custs));
   const active=cb.filter(b=>!isVoided(b));
   const voided=cb.filter(isVoided);
   return {
-    bills:cb,                    // everything (for history list)
-    activeBills:active,          // non-voided (for counts)
+    bills:cb,
+    activeBills:active,
     totalVal:  active.reduce((s,b)=>s+parseFloat(b.grand_total||0),0),
     totalPaid: active.reduce((s,b)=>s+parseFloat(b.paid_amount||0),0),
     voidedCount: voided.length,
     voidedVal:   voided.reduce((s,b)=>s+parseFloat(b.grand_total||0),0)
   };
+}
+function khataBuckets(){ return SbpStock.deriveKhata(_bills,_custs); }
+function _reconcileCustBalanceCache(cust){
+  if(!cust) return;
+  const derived=custLiveBal(cust);
+  const ci=_custs.findIndex(c=>String(c.id)===String(cust.id));
+  if(ci>=0){_custs[ci].balance=derived;
+    SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);}
+  if(navigator.onLine&&window._sb&&cust.id&&!String(cust.id).startsWith('local_')){
+    window._sb.from('customers').update({balance:derived}).eq('id',cust.id)
+      .then(r=>{if(r.error)console.warn('balance cache reconcile failed',r.error);})
+      .catch(()=>{});
+  }
+  return derived;
 }
 
 async function backfillCustomersFromBills(){
@@ -1737,6 +1793,7 @@ async function backfillCustomersFromBills(){
   const toCreate = [];
 
   _bills.forEach(b=>{
+    if(b.customer_id && _custs.some(x=>String(x.id)===String(b.customer_id))) return;
     const nm = (b.customer_name||'').trim();
     if(!nm || nm==='Walk-in Customer') return;
     const ph = String(b.customer_wa||'').replace(/\D/g,'').slice(-10);
@@ -1788,7 +1845,7 @@ function openCollectPayment(custId){
   if(!cust){return;}
   _collectCustId=custId;
   _collectPayMode='Cash';
-  const bal=custLiveBal(cust.name);
+  const bal=custLiveBal(cust);
 
   document.getElementById('collect-cust-info').innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:center">
@@ -1831,7 +1888,7 @@ function selectCollectMode(mode,el){
 function updateCollectNote(){
   const cust=_custs.find(x=>String(x.id)===String(_collectCustId));
   if(!cust) return;
-  const bal=custLiveBal(cust.name);
+  const bal=custLiveBal(cust);
   const amt=parseFloat(document.getElementById('collect-amt').value)||0;
   if(!amt){document.getElementById('collect-note').textContent='Enter the amount received.';return;}
   if(amt>bal){document.getElementById('collect-note').innerHTML=`<span style="color:var(--acc2)">⚠️ Amount exceeds balance ${fINR(bal)}</span>`;return;}
@@ -1845,7 +1902,7 @@ async function doCollectPayment(){
   const cust=_custs.find(x=>String(x.id)===String(_collectCustId));
   if(!cust) return;
   const amt=parseFloat(document.getElementById('collect-amt').value)||0;
-  const bal=custLiveBal(cust.name);
+  const bal=custLiveBal(cust);
   if(!amt){toast('Enter payment amount','e');return;}
   if(amt>bal){toast('Amount exceeds balance due','e');return;}
 
@@ -1853,11 +1910,12 @@ async function doCollectPayment(){
   btn.disabled=true; btn.textContent='⏳ Saving...';
   const now=sbpToday();
 
+  const _snapshot=JSON.stringify(_bills);
   try{
     // Apply to oldest unpaid bills first
     let remaining=amt;
     const custBills=_bills
-      .filter(b=>(b.status||'').toLowerCase()!=='voided'&&(b.customer_name||'').toLowerCase()===cust.name.toLowerCase()&&parseFloat(b.balance_due||0)>0)
+      .filter(b=>(b.status||'').toLowerCase()!=='voided'&&SbpStock.billCustomerMatch(b,cust,_custs)&&parseFloat(b.balance_due||0)>0)
       .sort((a,b)=>new Date(a.invoice_date||a.created_at)-new Date(b.invoice_date||b.created_at));
 
     for(const bill of custBills){
@@ -1873,10 +1931,12 @@ async function doCollectPayment(){
       if(bi>=0) _bills[bi]={..._bills[bi],paid_amount:newPaid,balance_due:newBillBal,status:newStatus,payment_mode:_collectPayMode};
 
       if(_online&&!String(bill.id).startsWith('local_')){
-        await _sb.from('bills').update({
+        const upd=await _sb.from('bills').update({
           paid_amount:newPaid,balance_due:newBillBal,
           status:newStatus,payment_mode:_collectPayMode
-        }).eq('id',bill.id);
+        }).eq('id',bill.id).select('id').maybeSingle();
+        if(upd.error||!upd.data)
+          throw new Error('Payment NOT saved on server: '+((upd.error&&upd.error.message)||'bill not updated'));
       }
     }
     SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
@@ -1890,9 +1950,10 @@ async function doCollectPayment(){
       }).then(()=>{}).catch(()=>{});
     }
 
+    _reconcileCustBalanceCache(cust);
     closeModal('collect-pay-modal');
     applyFilters();
-    const newBal=custLiveBal(cust.name);
+    const newBal=custLiveBal(cust);
     toast(`✅ ${fINR(amt)} recorded! ${newBal<=0?'Account settled!':'Balance: '+fINR(newBal)}`,'s',4000);
 
     // WhatsApp receipt offer
@@ -1906,7 +1967,11 @@ async function doCollectPayment(){
       },600);
     }
   }catch(err){
-    toast('❌ '+err.message,'e');
+    // Revert local state: a failed collect never looks collected.
+    try{ _bills=JSON.parse(_snapshot);
+      SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
+      applyFilters(); }catch(e){}
+    toast('❌ '+err.message+' — balance unchanged, try again.','e',9000);
   }finally{
     btn.disabled=false; btn.textContent='✅ Record Payment — '+_collectPayMode;
   }

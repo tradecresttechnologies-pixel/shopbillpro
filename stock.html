@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=127"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -49,6 +50,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
 <script src="lib/pharmacy-wire.js"></script>
+<script src="lib/reports-core.js?v=batch3-20270102"></script>
 <script src="lib/sbp-swr.js?v=1"></script>
 <script src="conversion.js"></script>
 <script src="scanner.js"></script>
@@ -531,6 +533,7 @@ html,body{height:100%;overflow:hidden}
 
 </style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <script>(function(){var ds=localStorage.getItem("sbp_digit_style")||"default";var fs=parseInt(localStorage.getItem("sbp_font_size")||"15");var fm={default:"inherit",mono:"Courier New,monospace",rounded:"DM Sans,sans-serif",sharp:"Outfit,sans-serif"};var st=document.getElementById("sbp-font-override");if(!st){st=document.createElement("style");st.id="sbp-font-override";document.head.appendChild(st);}st.textContent="body{font-size:"+fs+"px}.sc-val,.cm-val,.bc-amt,.cust-bal-val,.cms-val,.cart-total-val,.pos-item-price,.tot-row span:last-child,.gst-row span,.stat-val,.stat-num,.report-val,.bill-total,.bdoc-inv-no,.bc-inv,.lv{font-family:"+fm[ds]+"!important}";})();</script>
@@ -543,6 +546,7 @@ html,body{height:100%;overflow:hidden}
     </div>
     <div class="tb-r">
       <div class="ic-btn" onclick="openStockScanner()" title="Scan Barcode">📷</div>
+      <div class="ic-btn" onclick="openLabelPrint()" title="Print Barcode Labels">🏷️</div>
       <div class="ic-btn" onclick="sendLowStockAlert()" title="WhatsApp Low Stock Alert">📲</div>
       <div class="ic-btn" onclick="toggleTheme()" id="theme-btn">☀️</div>
       <div class="ic-btn" onclick="exportStock()" title="Export CSV">📤</div>
@@ -679,6 +683,32 @@ html,body{height:100%;overflow:hidden}
     <div style="font-family:var(--font-h);font-size:13px;font-weight:800;margin-bottom:10px">Stock Movement History</div>
     <div id="hist-moves"></div>
     <button class="btn-sec" onclick="closeModal('prod-history-modal')" style="margin-top:12px">Close</button>
+    <div style="height:8px"></div>
+  </div>
+</div>
+
+
+<!-- BARCODE LABEL PRINT MODAL (Batch 3) -->
+<div class="overlay" id="label-modal">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-title">🏷️ Print Barcode Labels</div>
+    <div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="ff"><label>Label Size</label>
+        <select id="label-size"><option value="38x25">38 × 25 mm</option><option value="50x25">50 × 25 mm</option></select>
+      </div>
+      <div class="ff"><label>Copies per Product</label>
+        <input type="number" id="label-copies" value="1" min="1" max="100">
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button class="sa-btn info" style="flex:1" onclick="labelSelectAll(true)">Select All Shown</button>
+      <button class="sa-btn info" style="flex:1" onclick="labelSelectAll(false)">Clear</button>
+    </div>
+    <div id="label-product-list" style="max-height:42dvh;overflow-y:auto;border:1px solid var(--bord);border-radius:var(--rs);padding:8px"></div>
+    <p style="font-size:11px;color:var(--t2);margin:10px 0;line-height:1.5">Labels print the product name, selling price, MRP (when set) and a Code 39 barcode of the product barcode/code. Products without a barcode use their product code. Use your label printer's paper size matching the selected label.</p>
+    <button class="btn-pri" onclick="printLabels()">🖨️ Print Labels</button>
+    <button class="btn-sec" onclick="closeModal('label-modal')" style="margin-top:8px">Cancel</button>
     <div style="height:8px"></div>
   </div>
 </div>
@@ -1074,6 +1104,65 @@ async function init(){
 init();
 
 /* ══ Desktop Sidebar ══ */
+
+/* ── Barcode label printing (Batch 3) ── */
+function _escLabel(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function openLabelPrint(){
+  const list=(_filtered&&_filtered.length?_filtered:_products).filter(p=>!String(p.id).startsWith('pharm:'));
+  const box=document.getElementById('label-product-list');
+  box.innerHTML=list.length?list.map(p=>
+    '<label style="display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid var(--bord);font-size:13px;cursor:pointer">'
+    +'<input type="checkbox" class="label-check" value="'+_escLabel(p.id)+'" style="width:18px;height:18px">'
+    +'<span style="flex:1;min-width:0"><strong>'+_escLabel(p.name)+'</strong><br><span style="color:var(--t2);font-size:11px">'
+    +_escLabel(p.barcode||p.code||'No barcode/code')+' · '+fINR(p.price)+'</span></span></label>').join('')
+    :'<div style="padding:16px;color:var(--t2);font-size:12px;text-align:center">No products to label yet.</div>';
+  openModal('label-modal');
+}
+function labelSelectAll(on){document.querySelectorAll('.label-check').forEach(c=>c.checked=on)}
+function _labelSvg(bars,heightMm){
+  const total=bars.reduce((s,b)=>s+b.units,0);let x=0;let rects='';
+  bars.forEach(b=>{if(b.bar)rects+='<rect x="'+x+'" y="0" width="'+b.units+'" height="100" fill="#000"/>';x+=b.units;});
+  return '<svg viewBox="0 0 '+total+' 100" preserveAspectRatio="none" style="width:100%;height:'+heightMm+'mm;display:block">'+rects+'</svg>';
+}
+function printLabels(){
+  const ids=[...document.querySelectorAll('.label-check:checked')].map(c=>c.value);
+  if(!ids.length){toast('Select at least one product','e');return}
+  const sizeKey=document.getElementById('label-size').value;
+  const copies=Math.max(1,Math.min(100,parseInt(document.getElementById('label-copies').value)||1));
+  const chosen=ids.map(id=>_products.find(p=>String(p.id)===String(id))).filter(Boolean);
+  const labels=SbpReports.labelData(chosen,sizeKey);
+  const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+  const w=window.open('','_blank','width=700,height=700');
+  if(!w){toast('Pop-up blocked — allow pop-ups to print labels','e',5000);return}
+  let body='';
+  labels.forEach(l=>{
+    for(let i=0;i<copies;i++){
+      body+='<div class="label">'
+        +'<div class="shop">'+_escLabel(shop.name||'ShopBill Pro')+'</div>'
+        +'<div class="name">'+_escLabel(l.name)+'</div>'
+        +_labelSvg(l.bars,l.size.h>=25?8:7)
+        +'<div class="code">'+_escLabel(l.barcodeText)+'</div>'
+        +'<div class="price">₹'+l.price.toLocaleString('en-IN')
+        +(l.mrp>l.price?' <span class="mrp">MRP ₹'+l.mrp.toLocaleString('en-IN')+'</span>':'')
+        +'</div></div>';
+    }
+  });
+  const size=labels[0].size;
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Barcode Labels</title><style>'
+    +'@page{size:'+size.w+'mm '+size.h+'mm;margin:0}'
+    +'*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#000}'
+    +'.label{width:'+size.w+'mm;height:'+size.h+'mm;padding:1.2mm 2mm;overflow:hidden;page-break-after:always;text-align:center}'
+    +'.shop{font-size:6pt;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    +'.name{font-size:7.5pt;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0.4mm 0}'
+    +'.code{font-size:6.5pt;letter-spacing:1px}'
+    +'.price{font-size:9pt;font-weight:900}.mrp{font-size:7pt;font-weight:400;text-decoration:line-through}'
+    +'.print-btn{display:block;margin:12px auto;padding:10px 26px;font-weight:700;cursor:pointer}'
+    +'@media print{.print-btn{display:none}}'
+    +'</style></head><body><button class="print-btn" onclick="window.print()">Print Labels</button>'
+    +body+'</body></html>');
+  w.document.close();
+}
+
 (function(){
   if(window.innerWidth<1024||window.SBPSidebar)return;/* BATCH 1B-C/F-Scale: bail if lib is loaded */
   var page=(window.location.pathname.split('/').pop()||'dashboard.html');

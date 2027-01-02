@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" translate="no" class="notranslate">
+<head>
+<script src="lib/auth-guard.js?v=127"></script>
+<meta charset="UTF-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#F5A623">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
+<title>ShopBill Pro — Purchase Entry</title>
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;800;900&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>function sbpToday(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}</script>
+<script src="lang.js"></script>
+<script src="lib/sidebar-engine.js"></script>
+<script src="lib/reports-core.js?v=batch3-20270102"></script>
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="fix.css">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Noto Sans',sans-serif;-webkit-font-smoothing:antialiased}
+:root{--acc:#F5A623;--acc2:#EF4444;--acc3:#10B981;--bg:#0A0A12;--surf:#13131C;--surf2:#1C1C28;--bord:#2A2A3A;--text:#F0EFF8;--t2:#8A8AA8;--font-h:'Outfit',sans-serif;--rs:12px}
+[data-theme="light"]{--bg:#F0EEFF;--surf:#FFF;--surf2:#F5F2FF;--bord:#DDD8F5;--text:#0F0E18;--t2:#5E5A7A}
+body{background:var(--bg);color:var(--text)}
+#app{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.sb{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px}
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surf);border-bottom:1px solid var(--bord);flex-shrink:0}
+.back-btn{width:34px;height:34px;border-radius:10px;background:var(--surf2);border:1px solid var(--bord);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
+.tb-title{font-family:var(--font-h);font-size:17px;font-weight:800}
+.card{background:var(--surf);border:1px solid var(--bord);border-radius:16px;padding:14px;margin-bottom:12px}
+.card-t{font-family:var(--font-h);font-size:13px;font-weight:800;margin-bottom:10px}
+.ff{margin-bottom:10px}.ff label{display:block;font-size:11px;font-weight:700;color:var(--t2);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
+.ff input,.ff select{width:100%;padding:11px;border-radius:10px;background:var(--surf2);border:1px solid var(--bord);color:var(--text);font-size:14px;font-family:inherit}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.item-row{border:1px dashed var(--bord);border-radius:12px;padding:10px;margin-bottom:10px}
+.btn-pri{width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(135deg,var(--acc),#FF8A00);color:#0A0E1A;font-family:var(--font-h);font-size:15px;font-weight:800;cursor:pointer}
+.btn-sec{width:100%;padding:12px;border:1px solid var(--bord);border-radius:12px;background:var(--surf2);color:var(--text);font-weight:700;cursor:pointer;margin-bottom:10px}
+.tot-row{display:flex;justify-content:space-between;padding:6px 0;font-size:13px;color:var(--t2)}
+.tot-row b{color:var(--text)}
+.note{font-size:11.5px;color:var(--t2);line-height:1.55}
+#toast-container{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:999;display:flex;flex-direction:column;gap:8px;width:min(92vw,420px)}
+.toast{background:var(--surf2);border:1px solid var(--bord);color:var(--text);padding:12px 14px;border-radius:12px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.toast.e{border-color:var(--acc2)}.toast.s{border-color:var(--acc3)}
+</style>
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
+</head>
+<body>
+<div id="app">
+  <div id="sbpBetaBanner"></div>
+  <div class="topbar">
+    <div class="back-btn" onclick="location.href='supplier.html'">←</div>
+    <div class="tb-title">🧾 Purchase Entry</div>
+  </div>
+  <div class="sb">
+    <div class="card">
+      <div class="card-t">Supplier Invoice</div>
+      <div class="ff"><label>Supplier</label><select id="pur-supplier" onchange="onSupplierPick()"><option value="">— Select supplier —</option></select></div>
+      <div class="ff"><label>Supplier Name (if not in list)</label><input id="pur-sup-name" type="text" placeholder="e.g. Rajesh Wholesale Traders"></div>
+      <div class="row2">
+        <div class="ff"><label>Supplier GSTIN</label><input id="pur-sup-gstin" type="text" style="text-transform:uppercase" placeholder="Optional — needed for ITC"></div>
+        <div class="ff"><label>Invoice No.</label><input id="pur-invoice" type="text" placeholder="e.g. INV-1042"></div>
+      </div>
+      <div class="row2">
+        <div class="ff"><label>Purchase Date</label><input id="pur-date" type="date"></div>
+        <div class="ff"><label>Supply Type</label><select id="pur-supply" onchange="recalc()"><option value="intra">Within state (CGST+SGST)</option><option value="inter">Other state (IGST)</option></select></div>
+      </div>
+      <div class="row2">
+        <div class="ff"><label>Amount Paid Now ₹</label><input id="pur-paid" type="number" min="0" placeholder="0 = full credit"></div>
+        <div class="ff"><label>Payment Mode</label><select id="pur-mode"><option>Cash</option><option>UPI / QR</option><option>Bank Transfer</option><option>Cheque</option><option>Credit</option></select></div>
+      </div>
+      <p class="note">Saving adds the items to stock, increases what you owe the supplier by the unpaid amount, and records GST input credit (ITC) for your CA summary. The same invoice number from the same supplier cannot be entered twice.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-t">Items Received</div>
+      <div id="pur-items"></div>
+      <datalist id="pur-product-names"></datalist>
+      <button class="btn-sec" onclick="addItemRow()">＋ Add Item</button>
+      <div class="tot-row"><span>Taxable value</span><b id="t-taxable">₹0</b></div>
+      <div class="tot-row"><span>CGST</span><b id="t-cgst">₹0</b></div>
+      <div class="tot-row"><span>SGST</span><b id="t-sgst">₹0</b></div>
+      <div class="tot-row"><span>IGST</span><b id="t-igst">₹0</b></div>
+      <div class="tot-row" style="border-top:1px solid var(--bord);padding-top:10px"><span style="color:var(--text);font-weight:800">Invoice Total</span><b id="t-total" style="color:var(--acc)">₹0</b></div>
+      <button class="btn-pri" id="pur-save" onclick="savePurchase()" style="margin-top:10px">✅ Save Purchase &amp; Add to Stock</button>
+    </div>
+
+    <div class="card">
+      <div class="card-t">Input Tax Credit (ITC) — Last 30 Days</div>
+      <div id="itc-box" class="note">Loading…</div>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+  <div class="bnav"></div>
+  <div class="bnav-overlay" onclick="SBPSidebar&&SBPSidebar._closeDrawer&&SBPSidebar._closeDrawer()"></div>
+  <div class="bnav-drawer"></div>
+</div>
+<div id="toast-container"></div>
+<script>
+const SB_URL='https://jfqeirfrkjdkqqixivru.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
+const _sb=supabase.createClient(SB_URL,SB_KEY);
+window._sb=_sb;
+let _shopId=localStorage.getItem('sbp_shop_id')||'';
+let _suppliers=[],_products=[];
+function toast(msg,type){const c=document.getElementById('toast-container');const t=document.createElement('div');t.className='toast '+(type||'');t.textContent=msg;c.appendChild(t);setTimeout(()=>t.remove(),5200)}
+function fINR(n){return '₹'+(parseFloat(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2})}
+function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+function itemRowHtml(){
+  return '<div class="ff"><label>Item Name *</label><input class="it-name" list="pur-product-names" placeholder="Type or pick existing product" oninput="onItemName(this)"></div>'
+  +'<div class="row3"><div class="ff"><label>Qty *</label><input class="it-qty" type="number" min="0" step="any" oninput="recalc()"></div>'
+  +'<div class="ff"><label>Unit</label><input class="it-unit" value="Piece"></div>'
+  +'<div class="ff"><label>Cost ₹/unit *</label><input class="it-cost" type="number" min="0" step="any" oninput="recalc()"></div></div>'
+  +'<div class="row3"><div class="ff"><label>MRP ₹</label><input class="it-mrp" type="number" min="0" step="any"></div>'
+  +'<div class="ff"><label>Selling ₹</label><input class="it-price" type="number" min="0" step="any"></div>'
+  +'<div class="ff"><label>GST %</label><select class="it-gst" onchange="recalc()"><option>0</option><option>5</option><option selected>18</option><option>12</option><option>28</option><option>3</option><option>40</option></select></div></div>'
+  +'<div class="row2"><div class="ff"><label>Barcode / Code</label><input class="it-barcode" placeholder="Optional"></div>'
+  +'<div class="ff"><label>HSN</label><input class="it-hsn" placeholder="Optional"></div></div>'
+  +'<button class="btn-sec" style="margin:0" onclick="this.closest(\'.item-row\').remove();recalc()">Remove Item</button>';
+}
+function addItemRow(prefill){
+  const d=document.createElement('div');d.className='item-row';d.innerHTML=itemRowHtml();
+  document.getElementById('pur-items').appendChild(d);
+  if(prefill){const q=s=>d.querySelector(s);
+    q('.it-name').value=prefill.name||'';q('.it-qty').value=prefill.qty||'';
+    q('.it-cost').value=prefill.cost_price||'';q('.it-price').value=prefill.price||'';
+    q('.it-barcode').value=prefill.barcode||prefill.code||'';
+    q('.it-hsn').value=prefill.hsn_code||prefill.hsn||'';
+    q('.it-unit').value=prefill.unit||'Piece';
+    if(prefill.gst_rate!=null)q('.it-gst').value=String(prefill.gst_rate);}
+  recalc();return d;
+}
+function onItemName(inp){
+  const p=_products.find(x=>(x.name||'').toLowerCase()===inp.value.trim().toLowerCase());
+  if(!p)return;const row=inp.closest('.item-row'),q=s=>row.querySelector(s);
+  if(!q('.it-cost').value)q('.it-cost').value=p.cost_price||'';
+  if(!q('.it-price').value)q('.it-price').value=p.price||'';
+  if(!q('.it-barcode').value)q('.it-barcode').value=p.barcode||p.code||'';
+  if(!q('.it-hsn').value)q('.it-hsn').value=p.hsn_code||'';
+  q('.it-unit').value=p.unit||'Piece';
+  if(p.gst_rate!=null)q('.it-gst').value=String(p.gst_rate);
+  recalc();
+}
+function readItems(){
+  return [...document.querySelectorAll('.item-row')].map(r=>{const q=s=>r.querySelector(s);
+    return {item_name:q('.it-name').value.trim(),qty:parseFloat(q('.it-qty').value)||0,
+      unit:q('.it-unit').value.trim()||'Piece',cost_price:parseFloat(q('.it-cost').value)||0,
+      mrp:parseFloat(q('.it-mrp').value)||0,selling_price:parseFloat(q('.it-price').value)||0,
+      gst_rate:parseFloat(q('.it-gst').value)||0,barcode:q('.it-barcode').value.trim(),
+      hsn:q('.it-hsn').value.trim()};}).filter(x=>x.item_name&&x.qty>0);
+}
+function recalc(){
+  const inter=document.getElementById('pur-supply').value==='inter';
+  const t=SbpReports.purchaseLineTotals(readItems(),inter).totals;
+  document.getElementById('t-taxable').textContent=fINR(t.taxable);
+  document.getElementById('t-cgst').textContent=fINR(t.cgst);
+  document.getElementById('t-sgst').textContent=fINR(t.sgst);
+  document.getElementById('t-igst').textContent=fINR(t.igst);
+  document.getElementById('t-total').textContent=fINR(t.total);
+  return t;
+}
+function onSupplierPick(){
+  const id=document.getElementById('pur-supplier').value;
+  const s=_suppliers.find(x=>String(x.id)===String(id));
+  if(s){document.getElementById('pur-sup-name').value=s.name||'';
+        document.getElementById('pur-sup-gstin').value=(s.gstin||'').toUpperCase();}
+}
+
+async function loadData(){
+  document.getElementById('pur-date').value=sbpToday();
+  addItemRow();
+  if(!_shopId){toast('Shop not loaded yet — open Dashboard once, then come back','e');return}
+  const [sup,prod]=await Promise.all([
+    _sb.from('suppliers').select('*').eq('shop_id',_shopId).order('name'),
+    _sb.from('products').select('*').eq('shop_id',_shopId).order('name').limit(1000)
+  ]);
+  if(sup.error)toast('⚠️ Suppliers could not load: '+sup.error.message,'e');
+  else{
+    _suppliers=sup.data||[];
+    const sel=document.getElementById('pur-supplier');
+    _suppliers.forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.name;sel.appendChild(o)});
+    const pre=new URLSearchParams(location.search).get('supplier');
+    if(pre&&_suppliers.some(s=>String(s.id)===String(pre))){sel.value=pre;onSupplierPick();}
+  }
+  if(!prod.error){_products=prod.data||[];
+    document.getElementById('pur-product-names').innerHTML=_products.map(p=>'<option value="'+esc(p.name)+'">').join('');}
+  loadItc();
+}
+async function loadItc(){
+  const box=document.getElementById('itc-box');
+  const from=new Date(Date.now()-30*86400000);
+  const fromISO=from.getFullYear()+'-'+String(from.getMonth()+1).padStart(2,'0')+'-'+String(from.getDate()).padStart(2,'0');
+  const res=await _sb.from('purchases').select('*').eq('shop_id',_shopId).gte('purchase_date',fromISO);
+  if(res.error){box.textContent='Purchase records are not available yet ('+res.error.message+'). If this is the first use, migration 130 must be run by the owner.';return}
+  const itc=SbpReports.itcSummary(res.data||[]);
+  box.innerHTML=itc.count
+    ? itc.count+' purchase invoice(s) · Taxable '+fINR(itc.taxable)+' · <b style="color:var(--text)">ITC '+fINR(itc.totalTax)+'</b> (CGST '+fINR(itc.cgst)+' + SGST '+fINR(itc.sgst)+' + IGST '+fINR(itc.igst)+'). CA summary — verify with your CA before filing.'
+    : 'No purchases recorded in the last 30 days yet. Your first purchase entry will appear here as input tax credit.';
+}
+
+/* Stock wiring: match by barcode/code first, then exact name; create the
+   product if new. Returns a warning string or '' — never silent. */
+async function applyStock(line){
+  const byCode=line.barcode?_products.find(p=>String(p.barcode||'')===line.barcode||String(p.code||'')===line.barcode):null;
+  const byName=_products.find(p=>(p.name||'').toLowerCase()===line.item_name.toLowerCase());
+  const existing=byCode||byName;
+  if(existing&&!String(existing.id).startsWith('local_')){
+    const patch={stock_qty:(parseFloat(existing.stock_qty)||0)+line.qty,cost_price:line.cost_price};
+    if(line.selling_price>0)patch.price=line.selling_price;
+    if(line.hsn)patch.hsn_code=line.hsn;
+    const res=await _sb.from('products').update(patch).eq('id',existing.id).eq('shop_id',_shopId);
+    if(res.error)return line.item_name+': stock update failed ('+res.error.message+')';
+    existing.stock_qty=patch.stock_qty;existing.cost_price=line.cost_price;
+    return '';
+  }
+  const prod={shop_id:_shopId,name:line.item_name,code:line.barcode||('PRD-'+String(Date.now()).slice(-6)),
+    category:'General',unit:line.unit||'Piece',
+    price:line.selling_price||line.mrp||line.cost_price,cost_price:line.cost_price,
+    gst_rate:line.gst_rate,stock_qty:line.qty,low_stock_alert:10,hsn_code:line.hsn||''};
+  let res=await _sb.from('products').insert({...prod,barcode:line.barcode||null}).select('*').single();
+  if(res.error&&/barcode/.test(res.error.message||''))
+    res=await _sb.from('products').insert(prod).select('*').single();
+  if(res.error)return line.item_name+': new product could not be created ('+res.error.message+')';
+  _products.push(res.data);
+  return '';
+}
+
+async function savePurchase(){
+  const supplierId=document.getElementById('pur-supplier').value||null;
+  const supplierName=document.getElementById('pur-sup-name').value.trim();
+  const invoiceNo=document.getElementById('pur-invoice').value.trim();
+  const items=readItems();
+  if(!supplierName){toast('Select or type the supplier name','e');return}
+  if(!items.length){toast('Add at least one item with name and quantity','e');return}
+  if(items.some(x=>!(x.cost_price>=0))){toast('Check item cost prices','e');return}
+  const btn=document.getElementById('pur-save');btn.disabled=true;btn.textContent='⏳ Saving...';
+  try{
+    /* Duplicate invoice block (pharmacy pattern): same invoice from the
+       same supplier must not add stock or ITC twice. */
+    if(invoiceNo){
+      const dup=await _sb.from('purchases').select('id').eq('shop_id',_shopId)
+        .eq('invoice_no',invoiceNo).ilike('supplier_name',supplierName).limit(1);
+      if(dup.error)throw new Error('Duplicate check failed: '+dup.error.message);
+      if(dup.data&&dup.data.length)
+        throw new Error('Invoice '+invoiceNo+' from '+supplierName+' is already entered. Stock was not added again.');
+    }
+    const inter=document.getElementById('pur-supply').value==='inter';
+    const calc=SbpReports.purchaseLineTotals(items,inter);
+    const paid=Math.min(parseFloat(document.getElementById('pur-paid').value)||0,calc.totals.total);
+    const ins=await _sb.from('purchases').insert({
+      shop_id:_shopId,supplier_id:supplierId,supplier_name:supplierName,
+      supplier_gstin:document.getElementById('pur-sup-gstin').value.trim().toUpperCase()||null,
+      invoice_no:invoiceNo||null,
+      purchase_date:document.getElementById('pur-date').value||sbpToday(),
+      supply_type:inter?'inter':'intra',
+      taxable_amount:calc.totals.taxable,cgst_amount:calc.totals.cgst,
+      sgst_amount:calc.totals.sgst,igst_amount:calc.totals.igst,
+      total_amount:calc.totals.total,paid_amount:paid,
+      payment_mode:document.getElementById('pur-mode').value,status:'received'
+    }).select('id').single();
+    if(ins.error)throw new Error('Purchase could not be saved: '+ins.error.message);
+    const itemRows=calc.lines.map(l=>({shop_id:_shopId,purchase_id:ins.data.id,
+      item_name:l.item_name,barcode:l.barcode||null,hsn:l.hsn||null,qty:l.qty,unit:l.unit,
+      cost_price:l.cost_price,mrp:l.mrp||null,selling_price:l.selling_price||null,
+      gst_rate:l.gst_rate,taxable_amount:l.taxable_amount,cgst_amount:l.cgst_amount,
+      sgst_amount:l.sgst_amount,igst_amount:l.igst_amount,line_total:l.line_total}));
+    const itemRes=await _sb.from('purchase_items').insert(itemRows);
+    if(itemRes.error)throw new Error('Purchase saved but items failed: '+itemRes.error.message+' — tell support before re-entering.');
+    const warnings=[];
+    for(const line of calc.lines){const w=await applyStock(line);if(w)warnings.push(w);}
+    /* Supplier payable grows by the unpaid amount. */
+    const due=SbpReports.round2(calc.totals.total-paid);
+    if(supplierId&&due!==0){
+      const s=_suppliers.find(x=>String(x.id)===String(supplierId));
+      if(s){const upd=await _sb.from('suppliers').update({balance:(parseFloat(s.balance)||0)+due})
+        .eq('id',supplierId).eq('shop_id',_shopId);
+        if(upd.error)warnings.push('Supplier balance update failed: '+upd.error.message);
+        else s.balance=(parseFloat(s.balance)||0)+due;}
+    }
+    if(warnings.length)toast('⚠️ Purchase saved with warnings: '+warnings.join(' · '),'e');
+    else toast('✅ Purchase saved — stock updated, ITC '+fINR(calc.totals.cgst+calc.totals.sgst+calc.totals.igst)+' recorded','s');
+    document.getElementById('pur-items').innerHTML='';addItemRow();
+    document.getElementById('pur-invoice').value='';document.getElementById('pur-paid').value='';
+    recalc();loadItc();
+  }catch(e){toast('❌ '+e.message,'e')}
+  finally{btn.disabled=false;btn.textContent='✅ Save Purchase & Add to Stock'}
+}
+if(localStorage.getItem('sbp_theme')==='light')document.documentElement.setAttribute('data-theme','light');
+loadData();
+</script>
+<script>
+(function(){
+  if(!window.SBPSidebar||typeof window.SBPSidebar.render!=='function')return;
+  function render(){if(window.innerWidth>=1024)window.SBPSidebar.render({layout:'desktop',currentPage:'supplier'});
+    else{window.SBPSidebar.render({layout:'mobile-bottom',currentPage:'supplier',container:'.bnav'});
+         window.SBPSidebar.render({layout:'mobile-drawer',currentPage:'supplier',container:'.bnav-drawer'});}}
+  render();let last=window.innerWidth>=1024,t=null;
+  window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(function(){
+    const now=window.innerWidth>=1024;if(now!==last){last=now;render();}},150);});
+})();
+</script>
+<script src="lib/beta-banner.js"></script>
+</body>
+</html>

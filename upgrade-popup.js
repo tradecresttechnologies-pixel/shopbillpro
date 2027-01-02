@@ -1,63 +1,58 @@
 /* ══════════════════════════════════════════════════════════════════
-   ShopBill Pro — Upgrade Popup System v1.0
+   ShopBill Pro — Upgrade Popup (Batch 1 pricing/quota, 2027-01-02)
    TradeCrest Technologies Pvt. Ltd.
-   
-   Triggers:
-   1. After 10 bills  → soft nudge (informational)
-   2. After 100 bills  → hard gate (block + upgrade)
-   3. WhatsApp send   → wa_nudge (feature gate)
-   4. Settings page   → trust message (passive)
-   
-   Usage:
-     SBPUpgrade.check('bill_saved');   // after saving a bill
-     SBPUpgrade.check('whatsapp');     // before WhatsApp send
-     SBPUpgrade.check('settings');     // on settings page load
-     SBPUpgrade.showUpgrade('manual'); // open directly
+
+   Free-plan quota UX: warn at 80 bills, hard gate at 100 bills in the
+   current IST calendar month (non-voided). Prices/limits come from
+   lib/plan-truth.js (window.SBPPlanTruth) — include it BEFORE this file.
+   Server truth is db/migrations/128_free_bill_quota.sql (trigger);
+   this popup is the friendly face, not the enforcement.
+
+   Usage (billing integration = another batch):
+     <script src="lib/plan-truth.js"></script>
+     <script src="upgrade-popup.js"></script>
+     // before saving a bill:
+     const q = await SBPPlanTruth.checkQuota(window._sb, shop, localBills);
+     if (q.state === 'block') { SBPUpgrade.show('hard', q); return; }
+     if (q.state === 'warn')  SBPUpgrade.show('warn80', q); // dismissible
+     // or legacy local-only: SBPUpgrade.check('bill_saved') → true = block
 ══════════════════════════════════════════════════════════════════ */
 
 window.SBPUpgrade = (function () {
+  'use strict';
 
-  /* ── Config ── */
-  const SOFT_LIMIT = 10;
-  const HARD_LIMIT = 50;
-  const DISMISS_SOFT_KEY = 'sbp_upgrade_soft_dismissed';   // timestamp
-  const DISMISS_SOFT_COOLDOWN = 3 * 24 * 60 * 60 * 1000;  // 3 days
+  var PT = window.SBPPlanTruth || null;
+  var FREE_LIMIT = PT ? PT.PLANS.free.billsPerMonth : 100;
+  var WARN_AT = PT ? PT.PLANS.free.warnAt : 80;
+  var PRO_MONTHLY = PT ? PT.PLANS.pro.monthly : 99;
+  var DISMISS_WARN_KEY = 'sbp_upgrade_warn80_dismissed_month';
 
-  /* ── Bill Count ── */
-  function getBillCount() {
+  function shop() {
+    try { return JSON.parse(localStorage.getItem('sbp_shop') || '{}'); } catch (e) { return {}; }
+  }
+  function isPaid() {
+    var s = shop();
+    if (PT) return PT.effectivePlan(s) !== 'free';
+    return s.plan === 'pro' || s.plan === 'business' || s.plan === 'enterprise';
+  }
+  /* Monthly (IST) non-voided count from local cache — NOT lifetime. */
+  function monthlyBillCount() {
     try {
-      const bills = JSON.parse(localStorage.getItem('sbp_bills') || '[]');
+      var bills = JSON.parse(localStorage.getItem('sbp_bills') || '[]');
+      if (PT) return PT.countThisMonthIST(bills);
       return bills.length;
-    } catch { return 0; }
+    } catch (e) { return 0; }
+  }
+  function istMonthKey() {
+    var d = new Date(Date.now() + 5.5 * 3600 * 1000);
+    return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1);
   }
 
-  /* ── Plan Check ── */
-  function isPro() {
-    try {
-      // BATCH 1B-E: read from sbp_shop (canonical source) instead of broken sbp_plan key.
-      // Recognize active beta and business plans as "pro" for upsell-suppression purposes.
-      const s = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
-
-      // Active beta signup (within active or grace window) → full features → no upsells
-      if (s.is_beta_signup === true) {
-        const now = new Date();
-        const expires = s.plan_expires_at ? new Date(s.plan_expires_at) : null;
-        const grace   = s.beta_grace_until ? new Date(s.beta_grace_until) : null;
-        if (expires && expires > now) return true;
-        if (grace && grace > now) return true;
-      }
-
-      // Paid plans
-      return s.plan === 'pro' || s.plan === 'enterprise' || s.plan === 'business';
-    } catch { return false; }
-  }
-
-  /* ── Inject CSS once ── */
-  let _cssInjected = false;
+  var _cssInjected = false;
   function injectCSS() {
     if (_cssInjected) return;
     _cssInjected = true;
-    const style = document.createElement('style');
+    var style = document.createElement('style');
     style.textContent = `
 .sbp-up-overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:99999;display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .25s ease;pointer-events:none}
 .sbp-up-overlay.open{opacity:1;pointer-events:all}
@@ -84,207 +79,115 @@ window.SBPUpgrade = (function () {
     document.head.appendChild(style);
   }
 
-  /* ── Build popup HTML ── */
-  function buildHTML(config) {
-    const { badge, emoji, title, sub, perks, price, cta, dismissLabel, trust, blockDismiss } = config;
-    return `
-<div class="sbp-up-overlay" id="sbp-up-overlay" onclick="SBPUpgrade._onOverlayClick(event)">
-  <div class="sbp-up-sheet">
-    <div class="sbp-up-handle"></div>
-    <div class="sbp-up-body">
-      <div class="sbp-up-badge">⚡ ${badge}</div>
-      <span class="sbp-up-emoji">${emoji}</span>
-      <div class="sbp-up-title">${title}</div>
-      <div class="sbp-up-sub">${sub}</div>
-      <div class="sbp-up-perks">
-        ${perks.map(p => `<div class="sbp-up-perk"><div class="sbp-up-perk-dot">✓</div><span>${p}</span></div>`).join('')}
-      </div>
-      <div class="sbp-up-price">
-        <div>
-          <div class="sbp-up-price-main">₹${price}/mo</div>
-          <div class="sbp-up-price-per">per mahina · cancel anytime</div>
-        </div>
-        <div class="sbp-up-price-tag">7-day FREE trial</div>
-      </div>
-      <button class="sbp-up-btn-pri" onclick="SBPUpgrade._goUpgrade()">🚀 ${cta}</button>
-      ${!blockDismiss ? `<button class="sbp-up-btn-sec" onclick="SBPUpgrade.close('dismissed')">${dismissLabel || 'Abhi nahi'}</button>` : `<button class="sbp-up-btn-sec" onclick="SBPUpgrade._goUpgrade()">Plans dekhein →</button>`}
-      <div class="sbp-up-trust">${trust}</div>
-    </div>
-  </div>
-</div>`;
+  function buildHTML(c) {
+    return '<div class="sbp-up-overlay" id="sbp-up-overlay" onclick="SBPUpgrade._onOverlayClick(event)">'
+      + '<div class="sbp-up-sheet"><div class="sbp-up-handle"></div><div class="sbp-up-body">'
+      + '<div class="sbp-up-badge">' + c.badge + '</div>'
+      + '<span class="sbp-up-emoji">' + c.emoji + '</span>'
+      + '<div class="sbp-up-title">' + c.title + '</div>'
+      + '<div class="sbp-up-sub">' + c.sub + '</div>'
+      + '<div class="sbp-up-perks">' + c.perks.map(function (p) {
+          return '<div class="sbp-up-perk"><div class="sbp-up-perk-dot">✓</div><span>' + p + '</span></div>';
+        }).join('') + '</div>'
+      + '<div class="sbp-up-price"><div><div class="sbp-up-price-main">₹' + PRO_MONTHLY + '/month</div>'
+      + '<div class="sbp-up-price-per">Pro plan · cancel anytime · no setup fee</div></div>'
+      + '<div class="sbp-up-price-tag">Unlimited bills</div></div>'
+      + '<button class="sbp-up-btn-pri" onclick="SBPUpgrade._goUpgrade()">Upgrade to Pro</button>'
+      + (c.blockDismiss
+          ? '<button class="sbp-up-btn-sec" onclick="SBPUpgrade._goUpgrade()">See all plans</button>'
+          : '<button class="sbp-up-btn-sec" onclick="SBPUpgrade.close(\'dismissed\')">Not now</button>')
+      + '<div class="sbp-up-trust">' + c.trust + '</div>'
+      + '</div></div></div>';
   }
 
-  /* ── Popup Configs (Hinglish) ── */
-  const CONFIGS = {
+  function configs(q) {
+    var used = q && typeof q.used === 'number' ? q.used : monthlyBillCount();
+    var left = Math.max(0, FREE_LIMIT - used);
+    return {
+      warn80: {
+        badge: 'Free plan', emoji: '⚠️',
+        title: used + ' of ' + FREE_LIMIT + ' free bills used this month',
+        sub: 'You have ' + left + ' free bill' + (left === 1 ? '' : 's') + ' left this month. '
+           + 'Upgrade to Pro for unlimited bills so billing never stops at the counter.',
+        perks: ['Unlimited bills', 'Cloud backup & sync', 'No watermark on bills', 'Advanced GST reports'],
+        trust: 'No setup fee · setup and training free with a paid plan',
+        blockDismiss: false
+      },
+      hard: {
+        badge: 'Free limit reached', emoji: '🚫',
+        title: 'Free plan limit reached',
+        sub: 'The Free plan includes ' + FREE_LIMIT + ' bills per month and this month\'s limit is complete. '
+           + 'Upgrade to Pro (₹' + PRO_MONTHLY + '/month) or Business to keep billing. '
+           + 'Your existing bills and data stay safe either way.',
+        perks: ['Unlimited bills', 'Cloud backup & sync', 'No watermark on bills', 'Priority support included'],
+        trust: 'No setup fee · no add-on charges · cancel anytime',
+        blockDismiss: true
+      },
+      soft: {
+        badge: 'ShopBill Pro', emoji: '💎',
+        title: 'Grow beyond the Free plan',
+        sub: 'Pro removes the ' + FREE_LIMIT + '-bill monthly limit and adds cloud backup, so your data is safe even if the phone is lost.',
+        perks: ['Unlimited bills', 'Cloud backup & sync', 'No watermark on bills', '1-tap WhatsApp bill sharing'],
+        trust: 'No setup fee · cancel anytime',
+        blockDismiss: false
+      }
+    };
+  }
 
-    soft: {
-      badge: 'ShopBill Pro+',
-      emoji: '🎉',
-      title: '10 bills ho gaye!\nAb upgrade karein?',
-      sub: 'Aapne 10 bills bana liye — bahut achha! Pro plan mein unlimited bills, cloud backup, aur WhatsApp automation milega.',
-      perks: [
-        'Unlimited bills — koi limit nahi',
-        'Cloud backup — data kabhi nahi jayega',
-        'WhatsApp pe auto bill bhejo',
-        'Staff login add kar sako',
-      ],
-      price: 99,
-      cta: 'Pro Plan Try Karein — Free!',
-      dismissLabel: 'Baad mein dekhenge',
-      trust: '🔒 No credit card needed · Cancel kabhi bhi',
-      blockDismiss: false,
-    },
+  var _currentTrigger = null;
 
-    hard: {
-      badge: 'Free Limit Reached',
-      emoji: '🚫',
-      title: '100 bills complete.\nFree plan limit reached.',
-      sub: 'The Free plan includes 100 bills per month. Upgrade to Pro for unlimited bills.',
-      perks: [
-        'Unlimited bills — ab koi rokne wala nahi',
-        'Cloud backup — data safe rahega',
-        'GST reports & export',
-        'Priority support',
-      ],
-      price: 99,
-      cta: 'Abhi Upgrade Karein ₹99/mo',
-      dismissLabel: '',
-      trust: '✅ 7-day free trial · Pasand na aaye toh cancel karo',
-      blockDismiss: true,
-    },
-
-    whatsapp: {
-      badge: 'Pro Feature',
-      emoji: '📲',
-      title: 'WhatsApp pe seedha bhejo!',
-      sub: 'Pro plan mein customer ko directly WhatsApp bill bhej sakte ho — manually copy-paste nahi karna padega.',
-      perks: [
-        'Auto WhatsApp bill — ek click mein',
-        'Payment reminder auto-send',
-        'Customer ko branded message',
-        'Delivery confirmation',
-      ],
-      price: 99,
-      cta: 'Pro Unlock Karein',
-      dismissLabel: 'Manual bhejenge filhaal',
-      trust: '📱 1000+ shopkeepers already use this',
-      blockDismiss: false,
-    },
-
-    settings: {
-      badge: 'Your Data is Safe',
-      emoji: '☁️',
-      title: 'Data ka full backup chahiye?',
-      sub: 'Free plan mein data sirf aapke phone mein hai. Pro plan mein cloud backup milega — phone kho jaaye toh bhi data safe!',
-      perks: [
-        'Cloud backup automatic',
-        'Kisi bhi device se login karo',
-        'Data export (Excel / PDF)',
-        '₹5 crore+ billing already done by Pro users',
-      ],
-      price: 99,
-      cta: 'Cloud Backup Enable Karein',
-      dismissLabel: 'Free plan theek hai abhi',
-      trust: '🔐 Bank-level encryption · Made in India',
-      blockDismiss: false,
-    },
-
-  };
-
-  /* ── Show popup ── */
-  let _currentTrigger = null;
-
-  function show(trigger) {
-    if (isPro()) return;
+  function show(trigger, quota) {
+    if (isPaid()) return;
     injectCSS();
-
-    const config = CONFIGS[trigger] || CONFIGS.soft;
+    var all = configs(quota);
+    var config = all[trigger] || all.soft;
     _currentTrigger = trigger;
-
-    // Remove existing
-    const existing = document.getElementById('sbp-up-overlay');
+    var existing = document.getElementById('sbp-up-overlay');
     if (existing) existing.remove();
-
-    // Inject
     document.body.insertAdjacentHTML('beforeend', buildHTML(config));
-
-    // Animate in
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const el = document.getElementById('sbp-up-overlay');
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        var el = document.getElementById('sbp-up-overlay');
         if (el) el.classList.add('open');
       });
     });
   }
 
-  /* ── Check trigger ── */
+  /* Legacy local check. Returns true when billing must be blocked. */
   function check(trigger) {
-    if (isPro()) return false;
-
-    if (trigger === 'bill_saved') {
-      const count = getBillCount();
-      if (count >= HARD_LIMIT) {
-        show('hard');
-        return true; // block
-      }
-      if (count >= SOFT_LIMIT) {
-        const dismissed = parseInt(localStorage.getItem(DISMISS_SOFT_KEY) || '0');
-        if (Date.now() - dismissed > DISMISS_SOFT_COOLDOWN) {
-          show('soft');
-        }
+    if (isPaid()) return false;
+    if (trigger === 'bill_saved' || trigger === 'before_bill') {
+      var used = monthlyBillCount();
+      var dec = PT ? PT.quotaDecision(shop(), used)
+                   : { state: used >= FREE_LIMIT ? 'block' : (used >= WARN_AT ? 'warn' : 'ok'), used: used };
+      if (dec.state === 'block') { show('hard', dec); return true; }
+      if (dec.state === 'warn'
+          && localStorage.getItem(DISMISS_WARN_KEY) !== istMonthKey()) {
+        show('warn80', dec);
       }
       return false;
     }
-
-    if (trigger === 'whatsapp') {
-      // Only show once per session
-      if (sessionStorage.getItem('sbp_wa_nudge_shown')) return false;
-      sessionStorage.setItem('sbp_wa_nudge_shown', '1');
-      show('whatsapp');
-      return false; // don't block, just nudge
-    }
-
-    if (trigger === 'settings') {
-      // Passive — show once per day
-      const last = parseInt(localStorage.getItem('sbp_settings_nudge') || '0');
-      if (Date.now() - last > 24 * 60 * 60 * 1000) {
-        localStorage.setItem('sbp_settings_nudge', Date.now().toString());
-        setTimeout(() => show('settings'), 1500); // delay so page loads first
-      }
-      return false;
-    }
-
     return false;
   }
 
-  /* ── Close ── */
   function close(reason) {
-    const el = document.getElementById('sbp-up-overlay');
+    var el = document.getElementById('sbp-up-overlay');
     if (!el) return;
     el.classList.remove('open');
-    setTimeout(() => el.remove(), 300);
-
-    if (reason === 'dismissed' && _currentTrigger === 'soft') {
-      localStorage.setItem(DISMISS_SOFT_KEY, Date.now().toString());
+    setTimeout(function () { el.remove(); }, 300);
+    if (reason === 'dismissed' && _currentTrigger === 'warn80') {
+      try { localStorage.setItem(DISMISS_WARN_KEY, istMonthKey()); } catch (e) {}
     }
     _currentTrigger = null;
   }
 
-  /* ── Overlay click (dismiss on backdrop) ── */
   function _onOverlayClick(e) {
-    if (e.target.id === 'sbp-up-overlay') {
-      const config = CONFIGS[_currentTrigger];
-      if (config && !config.blockDismiss) close('dismissed');
-    }
+    if (e.target.id === 'sbp-up-overlay' && _currentTrigger !== 'hard') close('dismissed');
   }
-
-  /* ── Go to upgrade page ── */
   function _goUpgrade() {
     close();
     window.location.href = 'subscription.html';
   }
 
-  /* ── Public API ── */
-  return { check, show, close, _goUpgrade, _onOverlayClick };
-
+  return { check: check, show: show, close: close, _goUpgrade: _goUpgrade, _onOverlayClick: _onOverlayClick };
 })();

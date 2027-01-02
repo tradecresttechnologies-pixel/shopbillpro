@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=127"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -22,6 +23,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="lib/staff-invite.js?v=125"></script>
+<script src="lib/sector-taxonomy.js?v=131"></script>
 <!-- BATCH UI-5: bilingual system (was missing on team.html — closed the i18n gap) -->
 <script src="lang.js"></script>
 <script src="conversion.js"></script>
@@ -174,6 +176,7 @@ html,body{height:100%;overflow:hidden}
 
 </style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <script>(function(){var ds=localStorage.getItem("sbp_digit_style")||"default";var fs=parseInt(localStorage.getItem("sbp_font_size")||"15");var fm={default:"inherit",mono:"Courier New,monospace",rounded:"DM Sans,sans-serif",sharp:"Outfit,sans-serif"};var st=document.getElementById("sbp-font-override");if(!st){st=document.createElement("style");st.id="sbp-font-override";document.head.appendChild(st);}st.textContent="body{font-size:"+fs+"px}.sc-val,.cm-val,.bc-amt,.cust-bal-val,.cms-val,.cart-total-val,.pos-item-price,.tot-row span:last-child,.gst-row span,.stat-val,.stat-num,.report-val,.bill-total,.bdoc-inv-no,.bc-inv,.lv{font-family:"+fm[ds]+"!important}";})();</script>
@@ -318,12 +321,18 @@ html,body{height:100%;overflow:hidden}
         <div class="ff"><label>Password (min 8 chars)</label><input type="password" id="inv-pass" placeholder="Create login password" minlength="8" autocomplete="new-password"></div>
         <div class="ff"><label>Role</label>
           <select id="inv-role">
-            <option value="manager">Manager — Full access except settings</option>
+            <option value="manager">Manager — Almost full access (no plan/billing)</option>
             <option value="pharmacist">Pharmacist — Pharmacy billing, stock, purchase, registers (no licence/public page)</option>
             <option value="cashier" selected>Cashier — Billing only</option>
+            <option value="receptionist">Receptionist — Front desk, rooms, bookings, billing</option>
+            <option value="kitchen">Kitchen — Kitchen board only</option>
             <option value="housekeeper">Housekeeper — Room status only</option>
             <option value="viewer">Viewer — Read only</option>
           </select>
+          <label style="display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12px;color:var(--t2);cursor:pointer">
+            <input type="checkbox" id="inv-show-all-roles" onchange="applyInviteRoleFilter()"> Show all roles
+          </label>
+          <div id="inv-role-note" style="font-size:11px;color:var(--t2);margin-top:4px"></div>
         </div>
         <button class="btn-pri" onclick="inviteUser()">➕ Create Staff Account</button>
       </div>
@@ -394,6 +403,30 @@ function toast(msg,type='',dur=3000){const c=document.getElementById('toast-cont
 
 let _shopId=localStorage.getItem('sbp_shop_id');
 let _shopUsers=_sbpSafeParse('sbp_shop_users',[]);
+
+
+/* Sector-filtered invite roles (batch 4): offer only roles that fit
+   this shop's sector (lib/sector-taxonomy.js is the source); the
+   owner can reveal every role with the show-all toggle. Options stay
+   in the HTML and are hidden/disabled, never removed. */
+function applyInviteRoleFilter(){
+  var sel=document.getElementById('inv-role'); if(!sel) return;
+  var showAll=!!(document.getElementById('inv-show-all-roles')||{}).checked;
+  var shop=(typeof _sbpSafeParse==='function')?_sbpSafeParse('sbp_shop',{}):{};
+  var shopType=shop.shop_type||shop.business_type||'';
+  var allowed=(window.SBPSectorTaxonomy&&SBPSectorTaxonomy.inviteRolesForShopType)
+    ? SBPSectorTaxonomy.inviteRolesForShopType(shopType,showAll)
+    : ['manager','cashier','viewer'];
+  var firstVisible=null;
+  Array.prototype.forEach.call(sel.options,function(o){
+    var ok=allowed.indexOf(o.value)!==-1;
+    o.hidden=!ok; o.disabled=!ok;
+    if(ok&&!firstVisible) firstVisible=o.value;
+  });
+  if(allowed.indexOf(sel.value)===-1&&firstVisible) sel.value=firstVisible;
+  var note=document.getElementById('inv-role-note');
+  if(note) note.textContent=showAll?'Showing all roles.':'Showing roles for your business type. Tick "Show all roles" for more.';
+}
 
 function renderTeam(){
   // Render permissions matrix once
@@ -566,6 +599,7 @@ async function init(){
   document.getElementById('dsb-logout').addEventListener('click',function(){if(_sb){_sb.auth.signOut().then(function(){window.location.href='index.html';});}else{window.location.href='index.html';}});
 })();
 
+applyInviteRoleFilter();
 init().catch(function(){window.__sbpTeamReady=true;if(window.__sbpTeamShowError)window.__sbpTeamShowError('Something went wrong while loading your team. Please check your internet and tap Retry.');});
 
 // Track activity

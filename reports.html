@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script>/* sbp-staff-url-guard: staff roles cannot open this page by URL; server RLS remains the real enforcement. */(function(){try{var st=localStorage.getItem('sbp_is_staff');var role=(localStorage.getItem('sbp_role')||'').toLowerCase();if((st==='1'||st==='true')&&['cashier','receptionist','kitchen','housekeeper'].indexOf(role)!==-1){location.replace('dashboard.html?blocked=staff-role');}}catch(e){}})();</script>
+
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -35,13 +37,12 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
+<script src="lib/reports-core.js?v=batch3-20270102"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
 <script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
-<script src="lib/sbp-swr.js?v=pharmacy-reports-20261231"></script>
-<script src="lib/pharmacy-reports.js?v=pharmacy-reports-20261231"></script>
 <script src="conversion.js"></script>
 
 
@@ -410,29 +411,9 @@ html[lang="hi"] .lang-en{display:none!important}
 }
 /* End drawer CSS */
 
-
-/* Pharmacy Reports hub */
-.phr-chips{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0 12px}
-.phr-chips::-webkit-scrollbar{display:none}
-.phr-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--bord);border-radius:var(--rs);background:var(--surf)}
-.phr-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
-.phr-table th{background:var(--surf2);color:var(--t2);font-size:10px;text-transform:uppercase;letter-spacing:.4px;text-align:left;padding:10px 12px;border-bottom:1px solid var(--bord)}
-.phr-table td{padding:9px 12px;border-bottom:1px solid var(--bord);color:var(--text)}
-.phr-table tr:last-child td{border-bottom:none}
-.phr-table tr.phr-total td{font-weight:800;background:rgba(245,166,35,.07)}
-.phr-note{font-size:12px;color:var(--t2);line-height:1.6;margin-bottom:12px}
-.phr-note a{color:var(--acc);font-weight:700}
-.phr-sub{font-family:var(--font-h);font-size:13px;font-weight:800;margin:16px 0 8px}
-.phr-empty{padding:22px 14px;text-align:center;color:var(--t2);font-size:13px;background:var(--surf);border:1px solid var(--bord);border-radius:var(--rs)}
-.phr-actions{display:flex;gap:8px;margin-top:14px}
-.phr-actions .btn-pri{flex:1}
-.phr-print-btn{background:linear-gradient(135deg,#6366F1,#4F46E5)}
-.phr-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:var(--surf2);color:var(--t2)}
-.phr-badge.ok{background:rgba(16,185,129,.15);color:var(--acc3)}
-.phr-badge.warn{background:rgba(245,158,11,.16);color:#D97706}
-.phr-badge.bad{background:rgba(239,68,68,.15);color:var(--acc2)}
 </style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <script>(function(){var ds=localStorage.getItem("sbp_digit_style")||"default";var fs=parseInt(localStorage.getItem("sbp_font_size")||"15");var fm={default:"inherit",mono:"Courier New,monospace",rounded:"DM Sans,sans-serif",sharp:"Outfit,sans-serif"};var st=document.getElementById("sbp-font-override");if(!st){st=document.createElement("style");st.id="sbp-font-override";document.head.appendChild(st);}st.textContent="body{font-size:"+fs+"px}.sc-val,.cm-val,.bc-amt,.cust-bal-val,.cms-val,.cart-total-val,.pos-item-price,.tot-row span:last-child,.gst-row span,.stat-val,.stat-num,.report-val,.bill-total,.bdoc-inv-no,.bc-inv,.lv{font-family:"+fm[ds]+"!important}";})();</script>
@@ -448,7 +429,7 @@ html[lang="hi"] .lang-en{display:none!important}
     </div>
     <div class="tb-r">
       <div class="ic-btn" onclick="toggleTheme()" id="theme-btn">☀️</div>
-      <div class="ic-btn" onclick="_printReport(({dayclose:'Day Close',sales:'Sales Report',daily:'Daily Report',gst:'GST Summary',gstr1:'GSTR-1',gstr3b:'GSTR-3B',pl:'P&L Statement',payments:'Payments',customers:'Top Customers',items:'Top Items',voids:'Voids',insights:'Smart Insights',forecast:'Forecast',pharmacy:'Pharmacy Reports'})[_curTab]||'Report')" title="Print">🖨️</div>
+      <div class="ic-btn" onclick="_printReport(({dayclose:'Day Close',sales:'Sales Report',daily:'Daily Report',gst:'GST Summary',gstr1:'GSTR-1',gstr3b:'GSTR-3B',pl:'P&L Statement',payments:'Payments',customers:'Top Customers',items:'Top Items',voids:'Voids',sector:'Sector Report',insights:'Smart Insights',forecast:'Forecast'})[_curTab]||'Report')" title="Print">🖨️</div>
       <div class="ic-btn" onclick="exportReport()" title="Export CSV">📤</div>
       <!-- 022D Link Wiring: Audit Log entry point -->
       <div class="ic-btn" onclick="window.location.href='audit-log.html'" title="Audit Log — who did what">🔒</div>
@@ -468,17 +449,17 @@ html[lang="hi"] .lang-en{display:none!important}
     <div class="sub-tab"    id="tab-customers" onclick="showTab('customers')">👥 Customers</div>
     <div class="sub-tab"    id="tab-items"   onclick="showTab('items')">📦 Items</div>
     <div class="sub-tab"    id="tab-voids"   onclick="showTab('voids')">🚫 Voids</div>
+    <div class="sub-tab"    id="tab-sector"  onclick="showTab('sector')">🏢 Sector</div>
     <div class="sub-tab"    id="tab-insights" onclick="showTab('insights')">🧠 Insights <span style="font-size:9px;background:linear-gradient(135deg,#F5A623,#FF8A00);color:#fff;border-radius:8px;padding:1px 5px;margin-left:3px">PRO</span></div>
-    <div class="sub-tab"    id="tab-pharmacy" onclick="showTab('pharmacy')" style="display:none">💊 Pharmacy</div>
     <div class="sub-tab"    id="tab-forecast" onclick="showTab('forecast')">🔮 Forecast <span style="font-size:9px;background:linear-gradient(135deg,#F59E0B,#EF4444);color:#fff;border-radius:8px;padding:1px 5px;margin-left:3px">BIZ</span></div>
   </div>
 
   <!-- Period Chips -->
   <div class="period-chips">
     <div class="chip" onclick="setPeriod('today',this)"><span class="lang-en">Today</span><span class="lang-hi">आज</span></div>
-    <div class="chip on" onclick="setPeriod('month',this)"><span class="lang-en">This Month</span><span class="lang-hi">इस महीने</span></div>
+    <div class="chip on" onclick="setPeriod('last30',this)">Last 30 Days</div>
+    <div class="chip" onclick="setPeriod('month',this)"><span class="lang-en">This Month</span><span class="lang-hi">इस महीने</span></div>
     <div class="chip" onclick="setPeriod('week',this)"><span class="lang-en">This Week</span><span class="lang-hi">इस सप्ताह</span></div>
-    <div class="chip" onclick="setPeriod('30d',this)">Last 30 Days</div>
     <div class="chip" onclick="setPeriod('quarter',this)">Quarter</div>
     <div class="chip" onclick="setPeriod('year',this)">This Year</div>
     <div class="chip" onclick="setPeriod('all',this)">All Time</div>
@@ -535,8 +516,8 @@ function isFree(){return _sbpPlanInfo().plan==='free';}
 
 let _shop=null,_shopId=null,_user=null;
 let _theme=localStorage.getItem('sbp_theme')||'dark';
-let _bills=[],_expenses=[],_custs=[];
-let _curTab='dayclose',_curPeriod='month';
+let _bills=[],_expenses=[],_custs=[],_purchases=[],_purchasesError='',_expensesSource='saved on this device (local)';
+let _curTab='dayclose',_curPeriod='last30';
 let _sessionTimeout=parseInt(localStorage.getItem('sbp_session_timeout')||'30');
 let _actTimer;
 
@@ -590,7 +571,7 @@ function _filterByPeriod(bills){
   switch(_curPeriod){
     case 'today':   return bills.filter(b=>(b.invoice_date||b.created_at||'').startsWith(today));
     case 'week':{const w=sbpFmt(new Date(now-7*86400000));return bills.filter(b=>(b.invoice_date||b.created_at||'')>=w)}
-    case '30d':{const w=sbpFmt(new Date(now-29*86400000));return bills.filter(b=>(b.invoice_date||b.created_at||'')>=w)}
+    case 'last30':{const w=sbpFmt(new Date(now-30*86400000));return bills.filter(b=>(b.invoice_date||b.created_at||'')>=w)}
     case 'month':   return bills.filter(b=>(b.invoice_date||b.created_at||'').startsWith(today.substring(0,7)));
     case 'quarter':{const q=sbpFmt(new Date(now-90*86400000));return bills.filter(b=>(b.invoice_date||b.created_at||'')>=q)}
     case 'year':    return bills.filter(b=>(b.invoice_date||b.created_at||'').startsWith(today.substring(0,4)));
@@ -609,7 +590,7 @@ function _filterByPeriod(bills){
 function showTab(tab){
   _curTab=tab;
   document.querySelectorAll('.sub-tab').forEach(t=>t.classList.remove('on'));
-  const _tabEl=document.getElementById('tab-'+tab); if(_tabEl) _tabEl.classList.add('on');
+  document.getElementById('tab-'+tab).classList.add('on');
   renderTab(tab);
 }
 
@@ -626,9 +607,9 @@ function renderTab(tab){
     case 'customers':renderTopCustomers();break;
     case 'items':    renderTopItems();break;
     case 'voids':    renderVoidsReport();break;
+    case 'sector':   renderSector();break;
     case 'insights': renderInsights();break;
     case 'forecast': renderForecast();break;
-    case 'pharmacy': renderPharmacyReports();break;
   }
 }
 
@@ -715,7 +696,7 @@ function renderDayClose(){
   const walkInCount = bills.filter(b=>!b.customer_name||b.customer_name==='Walk-in Customer').length;
 
   // ── RENDER ─────────────────────────────────────────────
-  const periodLbl = ({today:'Today',week:'This Week',month:'This Month',quarter:'Quarter',year:'This Year',custom:'Custom Range',all:'All Time'})[_curPeriod]||'Period';
+  const periodLbl = ({today:'Today',week:'This Week',last30:'Last 30 Days',month:'This Month',quarter:'Quarter',year:'This Year',custom:'Custom Range',all:'All Time'})[_curPeriod]||'Period';
 
   let html = `
   <div style="padding:12px 14px 30px">
@@ -966,112 +947,33 @@ function renderSales(){
     </div>`;
 }
 
-// ── GST Report ──
+// ── GST Report (Batch 3: per-line rates, paise-exact split) ──
 function renderGST(){
   const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided');
-  const gstMap={0:0,5:0,12:0,18:0,28:0};
-  let totalGST=0,totalTaxable=0,totalCGST=0,totalSGST=0,totalIGST=0;
-
-  bills.forEach(b=>{
-    const gst=parseFloat(b.gst_amount||0);
-    const sub=parseFloat(b.subtotal||0);
-    // FIX #7 — Taxable value = post-discount (Section 15 CGST Act)
-    const taxable=SbpBillCalc.taxableFromBill(b); // SBP-01: not subtotal-discount
-    totalGST+=gst; totalTaxable+=taxable;
-    // FIX #4 — per-bill split
-    const supplyType=(b.supply_type||b.supplyType||'intra').toLowerCase();
-    if(supplyType==='inter') totalIGST+=gst;
-    else { totalCGST+=gst/2; totalSGST+=gst/2; }
-    if(b.bill_items?.length){
-      b.bill_items.forEach(it=>{
-        const rate=_itGSTRate(it);
-        if(gstMap[rate]!==undefined){
-          const itemGST=parseFloat(it.gst_amount||it.lineGST||0);
-          const lineTotal=parseFloat(it.line_total||it.lineAmt||it.tot||0);
-          if(itemGST>0){
-            gstMap[rate]+=itemGST;
-          } else if(rate>0 && lineTotal>0){
-            const baseAmt=lineTotal/(1+rate/100);
-            gstMap[rate]+=(lineTotal-baseAmt);
-          }
-        }
-      });
-    } else if(gst>0 && sub>0){
-      const effectiveRate=Math.round((gst/sub)*100);
-      const closest=[0,5,12,18,28].reduce((prev,curr)=>Math.abs(curr-effectiveRate)<Math.abs(prev-effectiveRate)?curr:prev);
-      if(gstMap[closest]!==undefined) gstMap[closest]+=gst;
-    }
-  });
-
-  // FIX #4 — use real per-bill split
-  const cgst=totalCGST, sgst=totalSGST, igst=totalIGST;
+  const g=SbpReports.gstSummary(bills);
   const thisMonth=todayISO().substring(0,7);
   const monthBills=_bills.filter(b=>(b.status||'').toLowerCase()!=='voided' && (b.invoice_date||b.created_at||'').startsWith(thisMonth));
-
   const el=document.getElementById('report-content');
   el.innerHTML=`
     <div style="padding-bottom:80px">
       <div style="padding:12px 14px 4px;font-family:var(--font-h);font-size:13px;font-weight:700;color:var(--t2)">GST SUMMARY</div>
       <div class="stats-grid">
-        <div class="scard p">
-          <div class="sc-lbl">Total GST Collected</div>
-          <div class="sc-val p">${fINR(totalGST)}</div>
-          <div class="sc-sub">${bills.length} bills</div>
-          <div class="sc-ic">🏛️</div>
-        </div>
-        <div class="scard g">
-          <div class="sc-lbl">Taxable Amount</div>
-          <div class="sc-val g">${fINR(totalTaxable)}</div>
-          <div class="sc-sub">Before GST</div>
-          <div class="sc-ic">📊</div>
-        </div>
-        <div class="scard c">
-          <div class="sc-lbl">CGST</div>
-          <div class="sc-val c">${fINR(cgst)}</div>
-          <div class="sc-sub">Central Tax</div>
-          <div class="sc-ic">🏦</div>
-        </div>
-        <div class="scard a">
-          <div class="sc-lbl">SGST</div>
-          <div class="sc-val a">${fINR(sgst)}</div>
-          <div class="sc-sub">State Tax</div>
-          <div class="sc-ic">🏛️</div>
-        </div>
+        <div class="scard p"><div class="sc-lbl">Total GST Collected</div><div class="sc-val p">${fINR(g.totals.tax)}</div><div class="sc-sub">${bills.length} bills</div><div class="sc-ic">🏛️</div></div>
+        <div class="scard g"><div class="sc-lbl">Taxable Amount</div><div class="sc-val g">${fINR(g.totals.taxable)}</div><div class="sc-sub">Before GST</div><div class="sc-ic">📊</div></div>
+        <div class="scard c"><div class="sc-lbl">CGST</div><div class="sc-val c">${fINR(g.totals.cgst)}</div><div class="sc-sub">Central Tax</div><div class="sc-ic">🏦</div></div>
+        <div class="scard a"><div class="sc-lbl">SGST</div><div class="sc-val a">${fINR(g.totals.sgst)}</div><div class="sc-sub">State Tax · IGST ${fINR(g.totals.igst)}</div><div class="sc-ic">🏛️</div></div>
       </div>
-
-      <div class="sec">
-        <div class="sec-t">GST Slab Breakdown</div>
-        <div class="gst-table">
-          <div class="gst-row hd"><span>GST Rate</span><span>Taxable</span><span>CGST</span><span>SGST</span></div>
-          ${[0,5,12,18,28].map(rate=>{
-            const gstAmt=gstMap[rate]||0;
-            const taxable=rate>0&&gstAmt>0?(gstAmt/(rate/100)):((rate===0)?bills.reduce((s,b)=>{
-              if(!b.bill_items?.length) return s;
-              return s+b.bill_items.filter(it=>_itGSTRate(it)===0).reduce((ss,it)=>ss+parseFloat(it.line_total||it.lineAmt||it.tot||0),0);
-            },0):0);
-            return `<div class="gst-row">
-              <span style="font-weight:700;color:var(--acc)">${rate}%</span>
-              <span>${fINR(taxable)}</span>
-              <span style="color:var(--acc3)">${fINR(gstAmt/2)}</span>
-              <span style="color:var(--amber)">${fINR(gstAmt/2)}</span>
-            </div>`;
-          }).join('')}
-          <div class="gst-row">
-            <span style="font-weight:800">TOTAL</span>
-            <span style="font-weight:800">${fINR(totalTaxable)}</span>
-            <span style="font-weight:800;color:var(--acc3)">${fINR(cgst)}</span>
-            <span style="font-weight:800;color:var(--amber)">${fINR(sgst)}</span>
-          </div>
-        </div>
-      </div>
-
+      <div class="sec"><div class="sec-t">GST Rate Breakdown (per line)</div>${_rateTableHtml(g)}</div>
+      ${_hsnTableHtml(g)}
+      ${_itcHtml()}
       <div class="sec">
         <div style="background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.2);border-radius:var(--rs);padding:13px">
           <div style="font-family:var(--font-h);font-size:13px;font-weight:700;color:var(--acc);margin-bottom:6px">📅 Filing Reminder</div>
           <div style="font-size:12px;color:var(--t2);line-height:1.7">
             GSTR-1: Due <strong style="color:var(--text)">11th of every month</strong><br>
             GSTR-3B: Due <strong style="color:var(--text)">20th of every month</strong><br>
-            This month's GST payable: <strong style="color:var(--acc)">${fINR(monthBills.reduce((s,b)=>s+parseFloat(b.gst_amount||0),0))}</strong>
+            This month's GST collected: <strong style="color:var(--acc)">${fINR(monthBills.reduce((s,b)=>s+parseFloat(b.gst_amount||0),0))}</strong><br>
+            CA summary, not portal filing. E-invoice (IRN) is not available in ShopBill Pro yet.
           </div>
         </div>
       </div>
@@ -1171,7 +1073,6 @@ function exportTopItems(){
 }
 
 function exportReport(){
-  if(_curTab==='pharmacy'&&window.PharmacyReports){ _phrExportCsv(); return; }
   const bills=_filterByPeriod(_bills);
   const rows=['Invoice No,Date,Customer,Subtotal,GST,Grand Total,Paid,Balance,Status'];
   bills.forEach(b=>rows.push([b.invoice_no,b.invoice_date,b.customer_name,b.subtotal||0,b.gst_amount||0,b.grand_total||0,b.paid_amount||0,b.balance_due||0,b.status||''].join(',')));
@@ -1257,250 +1158,279 @@ function _printReport(title){
 }
 
 
-// ─── GSTR-1: Outward supplies ─────────────────────────
+// ─── GSTR-1: Outward supplies (Batch 3: per-line rates, paise-exact) ───
+function _caNote(){
+  return '<div style="background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.3);border-radius:10px;padding:11px 12px;font-size:12px;color:var(--t2)">'
+    + '⚠️ <strong style="color:var(--text)">CA summary, not portal filing.</strong> Give this to your CA or use it to fill the GST portal — it is not a portal-ready JSON and does not file anything. E-invoice (IRN) is <strong style="color:var(--text)">not available</strong> in ShopBill Pro yet.</div>';
+}
+function _rateTableHtml(g){
+  if(!g.byRate.length)return '<div style="padding:14px;color:var(--t2);font-size:12px">No sales in this period.</div>';
+  return '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">'
+    + '<tr style="color:var(--t2);text-align:left"><th style="padding:8px">GST Rate</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th></tr>'
+    + g.byRate.map(r=>'<tr style="border-top:1px solid var(--bord)"><td style="padding:8px;font-weight:700">'+r.rate+'%'+(r.inter?' (inter-state)':'')+(r.blended?' *':'')+'</td><td>'+fINR(r.taxable)+'</td><td>'+fINR(r.cgst)+'</td><td>'+fINR(r.sgst)+'</td><td>'+fINR(r.igst)+'</td></tr>').join('')
+    + '</table></div>'
+    + (g.blendedBills?'<div style="padding:8px 14px;font-size:11px;color:var(--acc)">* '+g.blendedBills+' bill(s) have no line detail saved, so their rate is blended from the bill total — mixed-rate bills among them may be grouped wrongly.</div>':'');
+}
+function _hsnTableHtml(g){
+  if(!g.byHsn.length)return '';
+  return '<div class="sec"><div class="sec-t">HSN / SAC Summary</div>'
+    + '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">'
+    + '<tr style="color:var(--t2);text-align:left"><th style="padding:8px">HSN/SAC</th><th>Lines</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th></tr>'
+    + g.byHsn.map(r=>'<tr style="border-top:1px solid var(--bord)"><td style="padding:8px;font-weight:700">'+escHtml(r.hsn)+'</td><td>'+r.lines+'</td><td>'+fINR(r.taxable)+'</td><td>'+fINR(r.cgst)+'</td><td>'+fINR(r.sgst)+'</td><td>'+fINR(r.igst)+'</td></tr>').join('')
+    + '</table></div>'
+    + (g.byHsn.some(r=>r.hsn==='Not recorded')?'<div style="padding:8px 14px;font-size:11px;color:var(--t2)">Add HSN codes to products in Stock/POS Admin so this summary is filing-grade.</div>':'')
+    + '</div>';
+}
+function _itcHtml(){
+  const purchases=_filterByPeriod((_purchases||[]).map(p=>({...p,invoice_date:p.purchase_date})));
+  const itc=SbpReports.itcSummary(purchases);
+  if(_purchasesError)
+    return '<div class="sec"><div class="sec-t">Input Tax Credit (ITC) — Purchases</div><div style="padding:14px;font-size:12px;color:var(--t2)">Purchase records could not be loaded ('+escHtml(_purchasesError)+'). Enter purchases in Purchase Entry so ITC appears here; if this is first use, migration 130 must be run by the owner.</div></div>';
+  return '<div class="sec"><div class="sec-t">Input Tax Credit (ITC) — Purchases</div><div style="padding:14px">'
+    + (itc.count
+      ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+        + '<div style="background:var(--surf2);padding:10px;border-radius:8px"><div style="font-size:10px;color:var(--t2)">Purchase invoices</div><div style="font-weight:800;font-size:18px">'+itc.count+'</div></div>'
+        + '<div style="background:var(--surf2);padding:10px;border-radius:8px"><div style="font-size:10px;color:var(--t2)">Total ITC</div><div style="font-weight:800;font-size:18px;color:var(--acc3)">'+fINR(itc.totalTax)+'</div></div>'
+        + '<div style="background:var(--surf2);padding:10px;border-radius:8px;font-size:12px">CGST '+fINR(itc.cgst)+'</div>'
+        + '<div style="background:var(--surf2);padding:10px;border-radius:8px;font-size:12px">SGST '+fINR(itc.sgst)+' · IGST '+fINR(itc.igst)+'</div></div>'
+      : '<div style="font-size:12px;color:var(--t2)">No purchases recorded in this period — ITC is ₹0 here. Record supplier invoices in <strong>Purchase Entry</strong> (Supplier Book → 🧾) so input credit is not lost.</div>')
+    + '</div></div>';
+}
 function renderGSTR1(){
   const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided');
-  const shop = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
-  const b2b = bills.filter(b => (b.customer_gstin||b.custGSTIN||'').trim());
-  const b2c = bills.filter(b => !(b.customer_gstin||b.custGSTIN||'').trim());
-  const sumOf = arr => arr.reduce((s,b)=>{
-    const tax = SbpBillCalc.taxableFromBill(b);
-    const gst = parseFloat(b.gst_amount||0);
-    const isInter = (b.supply_type||'intra')==='inter';
-    return {
-      taxable: s.taxable + tax,
-      igst:    s.igst + (isInter ? gst : 0),
-      cgst:    s.cgst + (isInter ? 0 : gst/2),
-      sgst:    s.sgst + (isInter ? 0 : gst/2),
-      total:   s.total + parseFloat(b.grand_total||0)
-    };
-  }, {taxable:0,igst:0,cgst:0,sgst:0,total:0});
-  const b2bSum = sumOf(b2b);
-  const b2cSum = sumOf(b2c);
-
+  const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+  const g=SbpReports.gstSummary(bills);
   const el=document.getElementById('report-content');
-  el.innerHTML = '<div style="padding:14px;display:flex;flex-direction:column;gap:14px">'
+  el.innerHTML='<div style="padding:14px;display:flex;flex-direction:column;gap:14px">'
     + '<div style="background:rgba(245,166,35,.06);border:1px solid rgba(245,166,35,.2);border-radius:12px;padding:12px;font-size:12px;color:var(--t2)">'
-    + '📋 <strong style="color:var(--text)">GSTR-1</strong> — Outward supplies (sales) for ' + _curPeriod + '.<br>'
-    + '<span style="font-size:11px">GSTIN: <strong>' + escHtml(shop.gstin || '—') + '</strong> · ' + bills.length + ' invoices, exclusive of voided.</span></div>'
+    + '📋 <strong style="color:var(--text)">GSTR-1</strong> — Outward supplies (sales), per-line GST rates.<br>'
+    + '<span style="font-size:11px">GSTIN: <strong>'+escHtml(shop.gstin||'—')+'</strong> · '+bills.length+' invoices, exclusive of voided.</span></div>'
+    + _caNote()
     + '<div class="stats-grid">'
-    + '<div class="scard g"><div class="sc-lbl">Total Taxable Value</div><div class="sc-val g">'+fINR(b2bSum.taxable+b2cSum.taxable)+'</div><div class="sc-sub">'+bills.length+' invoices</div></div>'
-    + '<div class="scard p"><div class="sc-lbl">Total Tax</div><div class="sc-val p">'+fINR(b2bSum.igst+b2bSum.cgst+b2bSum.sgst+b2cSum.igst+b2cSum.cgst+b2cSum.sgst)+'</div><div class="sc-sub">CGST+SGST+IGST</div></div>'
+    + '<div class="scard g"><div class="sc-lbl">Total Taxable Value</div><div class="sc-val g">'+fINR(g.totals.taxable)+'</div><div class="sc-sub">'+bills.length+' invoices</div></div>'
+    + '<div class="scard p"><div class="sc-lbl">Total Tax</div><div class="sc-val p">'+fINR(g.totals.tax)+'</div><div class="sc-sub">CGST '+fINR(g.totals.cgst)+' · SGST '+fINR(g.totals.sgst)+' · IGST '+fINR(g.totals.igst)+'</div></div>'
     + '</div>'
-    + '<div class="sec"><div class="sec-t">B2B Invoices (with GSTIN)</div>'
-    + '<div style="padding:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px">'
-    + '<div style="background:var(--surf2);padding:10px;border-radius:8px"><div style="font-size:10px;color:var(--t2)">Invoices</div><div style="font-weight:800;font-size:18px">'+b2b.length+'</div></div>'
-    + '<div style="background:var(--surf2);padding:10px;border-radius:8px"><div style="font-size:10px;color:var(--t2)">Taxable</div><div style="font-weight:800;font-size:18px">'+fINR(b2bSum.taxable)+'</div></div>'
-    + '<div style="background:var(--surf2);padding:10px;border-radius:8px"><div style="font-size:10px;color:var(--t2)">CGST + SGST</div><div style="font-weight:800;font-size:14px">'+fINR(b2bSum.cgst+b2bSum.sgst)+'</div></div>'
-    + '<div style="background:var(--surf2);padding:10px;border-radius:8px"><div style="font-size:10px;color:var(--t2)">IGST</div><div style="font-weight:800;font-size:14px">'+fINR(b2bSum.igst)+'</div></div>'
-    + '</div></div>'
-    + '<div class="sec"><div class="sec-t">B2C Invoices (no GSTIN)</div>'
-    + '<div style="padding:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px">'
-    + '<div style="background:var(--surf2);padding:10px;border-radius:8px"><div style="font-size:10px;color:var(--t2)">Invoices</div><div style="font-weight:800;font-size:18px">'+b2c.length+'</div></div>'
-    + '<div style="background:var(--surf2);padding:10px;border-radius:8px"><div style="font-size:10px;color:var(--t2)">Taxable</div><div style="font-weight:800;font-size:18px">'+fINR(b2cSum.taxable)+'</div></div>'
-    + '<div style="background:var(--surf2);padding:10px;border-radius:8px"><div style="font-size:10px;color:var(--t2)">CGST + SGST</div><div style="font-weight:800;font-size:14px">'+fINR(b2cSum.cgst+b2cSum.sgst)+'</div></div>'
-    + '<div style="background:var(--surf2);padding:10px;border-radius:8px"><div style="font-size:10px;color:var(--t2)">IGST</div><div style="font-weight:800;font-size:14px">'+fINR(b2cSum.igst)+'</div></div>'
-    + '</div></div>'
+    + '<div class="sec"><div class="sec-t">B2B Invoices (with GSTIN) — '+g.b2b.count+'</div><div style="padding:14px;font-size:13px">Taxable <strong>'+fINR(g.b2b.taxable)+'</strong> · CGST '+fINR(g.b2b.cgst)+' · SGST '+fINR(g.b2b.sgst)+' · IGST '+fINR(g.b2b.igst)+'</div></div>'
+    + '<div class="sec"><div class="sec-t">B2C Invoices (no GSTIN) — '+g.b2c.count+'</div><div style="padding:14px;font-size:13px">Taxable <strong>'+fINR(g.b2c.taxable)+'</strong> · CGST '+fINR(g.b2c.cgst)+' · SGST '+fINR(g.b2c.sgst)+' · IGST '+fINR(g.b2c.igst)+'</div></div>'
+    + '<div class="sec"><div class="sec-t">Rate-wise Summary (per line)</div>'+_rateTableHtml(g)+'</div>'
+    + _hsnTableHtml(g)
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn-pri" onclick="exportGSTR1B2B()">📤 Export B2B (CSV)</button><button class="btn-pri" onclick="exportGSTR1B2C()" style="background:linear-gradient(135deg,#06B6D4,#0891B2)">📤 Export B2C (CSV)</button></div>'
     + '<button class="btn-pri" onclick="_printReport(\'GSTR-1 — Outward Supplies\')" style="background:linear-gradient(135deg,#6366F1,#4F46E5)">🖨️ Print GSTR-1</button>'
-    + '<div style="font-size:11px;color:var(--t2);text-align:center;padding:10px">💡 Use these CSVs as a base for filing on the GST portal or with your CA.</div>'
     + '<div class="spacer"></div></div>';
 }
-
 function exportGSTR1B2B(){
-  const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided' && (b.customer_gstin||b.custGSTIN||'').trim());
-  const rows = [['GSTIN of Recipient','Receiver Name','Invoice No','Invoice Date','Invoice Value','Place of Supply','Reverse Charge','Invoice Type','Rate','Taxable Value','Integrated Tax','Central Tax','State Tax']];
-  bills.forEach(b => {
-    const gstin = (b.customer_gstin || b.custGSTIN || '').toUpperCase();
-    const isInter = (b.supply_type || 'intra') === 'inter';
-    const taxable = SbpBillCalc.taxableFromBill(b);
-    const gst = parseFloat(b.gst_amount||0);
-    const rate = taxable > 0 ? Math.round((gst/taxable)*100) : 0;
-    rows.push([gstin, b.customer_name||'', b.invoice_no||'', (b.invoice_date||'').slice(0,10), parseFloat(b.grand_total||0).toFixed(2), b.place_of_supply||'', 'N', 'Regular', rate, taxable.toFixed(2), isInter?gst.toFixed(2):'0', isInter?'0':(gst/2).toFixed(2), isInter?'0':(gst/2).toFixed(2)]);
+  const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided'&&(b.customer_gstin||b.custGSTIN||'').trim());
+  const rows=[['CA summary — not portal filing. Verify with your CA.'],['GSTIN of Recipient','Receiver Name','Invoice No','Invoice Date','Invoice Value','Place of Supply','Reverse Charge','Invoice Type','Rate','Taxable Value','Integrated Tax','Central Tax','State Tax','HSN/SAC']];
+  bills.forEach(b=>{
+    const gstin=(b.customer_gstin||b.custGSTIN||'').toUpperCase();
+    const inter=(b.supply_type||'intra')==='inter';
+    const items=_billItems(b);
+    if(!items.length){
+      const gst=parseFloat(b.gst_amount||0),taxable=SbpBillCalc.taxableFromBill(b);
+      const split=SbpReports.splitGst(gst,inter);
+      rows.push([gstin,b.customer_name||'',b.invoice_no||'',(b.invoice_date||'').slice(0,10),parseFloat(b.grand_total||0).toFixed(2),b.place_of_supply||'','N','Regular',taxable>0?Math.round(gst/taxable*100):0,taxable.toFixed(2),split.igst.toFixed(2),split.cgst.toFixed(2),split.sgst.toFixed(2),'Not recorded']);
+      return;
+    }
+    /* One row per GST rate on the invoice (portal GSTR-1 B2B shape). */
+    const g=SbpReports.gstSummary([b]);
+    g.byRate.forEach(r=>{
+      const hsn=[...new Set(items.filter(it=>_itGSTRate(it)===r.rate).map(it=>SbpReports.itHsn(it)||'Not recorded'))].join(';');
+      rows.push([gstin,b.customer_name||'',b.invoice_no||'',(b.invoice_date||'').slice(0,10),parseFloat(b.grand_total||0).toFixed(2),b.place_of_supply||'','N','Regular',r.rate,r.taxable.toFixed(2),r.igst.toFixed(2),r.cgst.toFixed(2),r.sgst.toFixed(2),hsn]);
+    });
   });
-  _csvDownload('GSTR1_B2B_'+_curPeriod+'.csv', rows);
+  _csvDownload('GSTR1_B2B_'+_curPeriod+'.csv',rows);
   toast('📤 GSTR-1 B2B exported','s');
 }
-
 function exportGSTR1B2C(){
-  const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided' && !(b.customer_gstin||b.custGSTIN||'').trim());
-  const groups = {};
-  bills.forEach(b => {
-    const taxable = SbpBillCalc.taxableFromBill(b);
-    const gst = parseFloat(b.gst_amount||0);
-    const rate = taxable > 0 ? Math.round((gst/taxable)*100) : 0;
-    const pos = b.place_of_supply || 'Same State';
-    const isInter = (b.supply_type || 'intra') === 'inter';
-    const key = pos+'|'+rate+'|'+(isInter?'inter':'intra');
-    if(!groups[key]) groups[key] = { pos, rate, isInter, taxable:0, igst:0, cgst:0, sgst:0, count:0 };
-    groups[key].taxable += taxable;
-    groups[key].igst += isInter ? gst : 0;
-    groups[key].cgst += isInter ? 0 : gst/2;
-    groups[key].sgst += isInter ? 0 : gst/2;
-    groups[key].count++;
+  const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided'&&!(b.customer_gstin||b.custGSTIN||'').trim());
+  const groups={};
+  bills.forEach(b=>{
+    const inter=(b.supply_type||'intra')==='inter';
+    const pos=b.place_of_supply||'Same State';
+    SbpReports.gstSummary([b]).byRate.forEach(r=>{
+      const key=pos+'|'+r.rate+'|'+(inter?'inter':'intra');
+      if(!groups[key])groups[key]={pos,rate:r.rate,inter,taxable:0,igst:0,cgst:0,sgst:0,count:0};
+      const x=groups[key];
+      x.taxable=SbpReports.round2(x.taxable+r.taxable);x.igst=SbpReports.round2(x.igst+r.igst);
+      x.cgst=SbpReports.round2(x.cgst+r.cgst);x.sgst=SbpReports.round2(x.sgst+r.sgst);x.count++;
+    });
   });
-  const rows = [['Place of Supply','Rate','Type','Invoices','Taxable Value','IGST','CGST','SGST']];
-  Object.values(groups).forEach(g => rows.push([g.pos, g.rate, g.isInter?'Inter-state':'Intra-state', g.count, g.taxable.toFixed(2), g.igst.toFixed(2), g.cgst.toFixed(2), g.sgst.toFixed(2)]));
-  _csvDownload('GSTR1_B2C_'+_curPeriod+'.csv', rows);
+  const rows=[['CA summary — not portal filing. Verify with your CA.'],['Place of Supply','Rate','Type','Invoices','Taxable Value','IGST','CGST','SGST']];
+  Object.values(groups).forEach(x=>rows.push([x.pos,x.rate,x.inter?'Inter-state':'Intra-state',x.count,x.taxable.toFixed(2),x.igst.toFixed(2),x.cgst.toFixed(2),x.sgst.toFixed(2)]));
+  _csvDownload('GSTR1_B2C_'+_curPeriod+'.csv',rows);
   toast('📤 GSTR-1 B2C exported','s');
 }
 
-// ─── GSTR-3B: Tax summary ──────────────────────────
+// ─── GSTR-3B: Tax summary + ITC ──────────────────────────
 function renderGSTR3B(){
   const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided');
-  let taxable=0, igst=0, cgst=0, sgst=0, exemptTaxable=0;
-  bills.forEach(b => {
-    const tax = SbpBillCalc.taxableFromBill(b);
-    const gst = parseFloat(b.gst_amount||0);
-    const isInter = (b.supply_type || 'intra') === 'inter';
-    if(gst > 0){
-      taxable += tax;
-      if(isInter) igst += gst;
-      else { cgst += gst/2; sgst += gst/2; }
-    } else exemptTaxable += tax;
-  });
-  const totalTax = igst + cgst + sgst;
-
+  const g=SbpReports.gstSummary(bills);
+  const taxableTaxable=SbpReports.round2(g.totals.taxable-g.totals.exemptTaxable);
+  const purchases=_filterByPeriod((_purchases||[]).map(p=>({...p,invoice_date:p.purchase_date})));
+  const itc=SbpReports.itcSummary(purchases);
+  const netPayable=SbpReports.round2(g.totals.tax-itc.totalTax);
   const el=document.getElementById('report-content');
-  el.innerHTML = '<div style="padding:14px;display:flex;flex-direction:column;gap:14px">'
-    + '<div style="background:rgba(99,102,241,.06);border:1px solid rgba(99,102,241,.2);border-radius:12px;padding:12px;font-size:12px;color:var(--t2)">'
-    + '📋 <strong style="color:var(--text)">GSTR-3B</strong> — Monthly summary return for ' + _curPeriod + '.</div>'
-    + '<div class="sec"><div class="sec-t">3.1 (a) Outward taxable supplies (other than zero rated, nil rated and exempted)</div>'
+  el.innerHTML='<div style="padding:14px;display:flex;flex-direction:column;gap:14px">'
+    + '<div style="background:rgba(99,102,241,.06);border:1px solid rgba(99,102,241,.2);border-radius:12px;padding:12px;font-size:12px;color:var(--t2)">📋 <strong style="color:var(--text)">GSTR-3B</strong> — Monthly summary, per-line GST rates.</div>'
+    + _caNote()
+    + '<div class="sec"><div class="sec-t">3.1 (a) Outward taxable supplies</div>'
     + '<div style="padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px">'
-    + '<div style="background:var(--surf2);padding:12px;border-radius:10px"><div style="font-size:10px;color:var(--t2)">Total Taxable Value</div><div style="font-weight:900;font-size:20px;color:var(--acc3)">'+fINR(taxable)+'</div></div>'
-    + '<div style="background:var(--surf2);padding:12px;border-radius:10px"><div style="font-size:10px;color:var(--t2)">Total Tax</div><div style="font-weight:900;font-size:20px;color:var(--acc)">'+fINR(totalTax)+'</div></div>'
-    + '<div style="background:var(--surf2);padding:12px;border-radius:10px"><div style="font-size:10px;color:var(--t2)">IGST</div><div style="font-weight:900;font-size:18px">'+fINR(igst)+'</div></div>'
-    + '<div style="background:var(--surf2);padding:12px;border-radius:10px"><div style="font-size:10px;color:var(--t2)">CGST</div><div style="font-weight:900;font-size:18px">'+fINR(cgst)+'</div></div>'
-    + '<div style="background:var(--surf2);padding:12px;border-radius:10px;grid-column:span 2"><div style="font-size:10px;color:var(--t2)">SGST/UTGST</div><div style="font-weight:900;font-size:18px">'+fINR(sgst)+'</div></div>'
+    + '<div style="background:var(--surf2);padding:12px;border-radius:10px"><div style="font-size:10px;color:var(--t2)">Total Taxable Value</div><div style="font-weight:900;font-size:20px;color:var(--acc3)">'+fINR(taxableTaxable)+'</div></div>'
+    + '<div style="background:var(--surf2);padding:12px;border-radius:10px"><div style="font-size:10px;color:var(--t2)">Total Tax</div><div style="font-weight:900;font-size:20px;color:var(--acc)">'+fINR(g.totals.tax)+'</div></div>'
+    + '<div style="background:var(--surf2);padding:12px;border-radius:10px"><div style="font-size:10px;color:var(--t2)">IGST</div><div style="font-weight:900;font-size:18px">'+fINR(g.totals.igst)+'</div></div>'
+    + '<div style="background:var(--surf2);padding:12px;border-radius:10px"><div style="font-size:10px;color:var(--t2)">CGST</div><div style="font-weight:900;font-size:18px">'+fINR(g.totals.cgst)+'</div></div>'
+    + '<div style="background:var(--surf2);padding:12px;border-radius:10px;grid-column:span 2"><div style="font-size:10px;color:var(--t2)">SGST/UTGST</div><div style="font-weight:900;font-size:18px">'+fINR(g.totals.sgst)+'</div></div>'
     + '</div></div>'
-    + '<div class="sec"><div class="sec-t">3.1 (c) Other outward supplies (Nil rated, exempted)</div>'
-    + '<div style="padding:14px"><div style="background:var(--surf2);padding:12px;border-radius:10px"><div style="font-size:10px;color:var(--t2)">Nil-rated / Exempt Taxable Value</div><div style="font-weight:900;font-size:20px">'+fINR(exemptTaxable)+'</div></div></div></div>'
+    + '<div class="sec"><div class="sec-t">3.1 (c) Other outward supplies (Nil rated, exempted)</div><div style="padding:14px"><div style="background:var(--surf2);padding:12px;border-radius:10px"><div style="font-size:10px;color:var(--t2)">Nil-rated / Exempt Taxable Value</div><div style="font-weight:900;font-size:20px">'+fINR(g.totals.exemptTaxable)+'</div></div></div></div>'
+    + '<div class="sec"><div class="sec-t">Rate-wise Summary (per line)</div>'+_rateTableHtml(g)+'</div>'
+    + _hsnTableHtml(g)
+    + _itcHtml()
+    + '<div class="sec"><div class="sec-t">Net Tax Position (summary only)</div><div style="padding:14px;font-size:13px">Output tax '+fINR(g.totals.tax)+' − ITC '+fINR(itc.totalTax)+' = <strong style="color:'+(netPayable>=0?'var(--acc2)':'var(--acc3)')+'">'+fINR(Math.abs(netPayable))+(netPayable>=0?' payable':' credit carried forward')+'</strong><div style="font-size:11px;color:var(--t2);margin-top:6px">Head-wise set-off (IGST/CGST/SGST order) is done on the portal — your CA applies it.</div></div></div>'
     + '<div style="display:flex;gap:8px"><button class="btn-pri" style="flex:1" onclick="exportGSTR3B()">📤 Export CSV</button><button class="btn-pri" style="flex:1;background:linear-gradient(135deg,#6366F1,#4F46E5)" onclick="_printReport(\'GSTR-3B — Tax Summary\')">🖨️ Print</button></div>'
-    + '<div style="font-size:11px;color:var(--t2);text-align:center;padding:10px">💡 GSTR-3B is filed by 20th of the following month.</div>'
     + '<div class="spacer"></div></div>';
 }
-
 function exportGSTR3B(){
   const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided');
-  let taxable=0, igst=0, cgst=0, sgst=0, exemptTaxable=0;
-  bills.forEach(b => {
-    const tax = SbpBillCalc.taxableFromBill(b);
-    const gst = parseFloat(b.gst_amount||0);
-    const isInter = (b.supply_type || 'intra') === 'inter';
-    if(gst > 0){ taxable += tax; if(isInter) igst += gst; else { cgst += gst/2; sgst += gst/2; } }
-    else exemptTaxable += tax;
-  });
-  const rows = [
-    ['GSTR-3B Summary — Period', _curPeriod], [''],
-    ['3.1 Outward & inward supplies liable to reverse charge'],
+  const g=SbpReports.gstSummary(bills);
+  const purchases=_filterByPeriod((_purchases||[]).map(p=>({...p,invoice_date:p.purchase_date})));
+  const itc=SbpReports.itcSummary(purchases);
+  const rows=[
+    ['GSTR-3B Summary — Period',_curPeriod],
+    ['CA summary — not portal filing. Verify with your CA.'],[''],
+    ['3.1 Outward supplies'],
     ['Nature','Total Taxable Value','IGST','CGST','SGST/UTGST','Cess'],
-    ['(a) Outward taxable supplies', taxable.toFixed(2), igst.toFixed(2), cgst.toFixed(2), sgst.toFixed(2), '0.00'],
-    ['(b) Outward taxable supplies (zero rated)','0.00','0.00','-','-','0.00'],
-    ['(c) Other outward supplies (Nil rated, exempted)', exemptTaxable.toFixed(2),'-','-','-','-'],
-    ['(d) Inward supplies (liable to reverse charge)','0.00','0.00','0.00','0.00','0.00'],
-    ['(e) Non-GST outward supplies','0.00','-','-','-','-'], [''],
-    ['Generated by ShopBill Pro — Verify with your CA before filing']
+    ['(a) Outward taxable supplies',SbpReports.round2(g.totals.taxable-g.totals.exemptTaxable).toFixed(2),g.totals.igst.toFixed(2),g.totals.cgst.toFixed(2),g.totals.sgst.toFixed(2),'0.00'],
+    ['(c) Other outward supplies (Nil rated, exempted)',g.totals.exemptTaxable.toFixed(2),'-','-','-','-'],[''],
+    ['Rate-wise (per line)'],['Rate','Type','Taxable','IGST','CGST','SGST']
   ];
-  _csvDownload('GSTR3B_'+_curPeriod+'.csv', rows);
+  g.byRate.forEach(r=>rows.push([r.rate,r.inter?'Inter-state':'Intra-state',r.taxable.toFixed(2),r.igst.toFixed(2),r.cgst.toFixed(2),r.sgst.toFixed(2)]));
+  rows.push([''],['HSN/SAC summary'],['HSN/SAC','Lines','Taxable','IGST','CGST','SGST']);
+  g.byHsn.forEach(r=>rows.push([r.hsn,r.lines,r.taxable.toFixed(2),r.igst.toFixed(2),r.cgst.toFixed(2),r.sgst.toFixed(2)]));
+  rows.push([''],['4. Input Tax Credit (from purchase entries)'],
+    ['Purchase invoices',itc.count],['Taxable purchases',itc.taxable.toFixed(2)],
+    ['ITC IGST',itc.igst.toFixed(2)],['ITC CGST',itc.cgst.toFixed(2)],['ITC SGST',itc.sgst.toFixed(2)],
+    ['Total ITC',itc.totalTax.toFixed(2)],
+    ['Net tax (output - ITC, before head-wise set-off)',SbpReports.round2(g.totals.tax-itc.totalTax).toFixed(2)],
+    [''],['Generated by ShopBill Pro — CA summary, verify before filing']);
+  _csvDownload('GSTR3B_'+_curPeriod+'.csv',rows);
   toast('📤 GSTR-3B exported','s');
 }
 
-// ─── Profit & Loss ──────────────────────────
-function renderProfitLoss(){
+// ─── Profit & Loss (Batch 3: cost snapshot + coverage truth) ───
+function _plData(){
   const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided');
   const expenses=_filterByPeriod(_expenses.map(e=>({...e,invoice_date:e.expense_date})));
-  const products=JSON.parse(localStorage.getItem('sbp_products')||'[]');
-  const productMap={};
-  products.forEach(p => { productMap[String(p.id)] = p; productMap[(p.name||'').toLowerCase().trim()] = p; });
-
-  let grossSales=0, gstCollected=0, totalDiscount=0, cogs=0, missingCost=0, totalUnits=0, matchedUnits=0;
-  bills.forEach(b => {
-    grossSales += parseFloat(b.grand_total||0);
-    gstCollected += parseFloat(b.gst_amount||0);
-    totalDiscount += parseFloat(b.discount||0) + parseFloat(b.item_discount||0);
-    _billItems(b).forEach(it => {
-      const qty = _itQty(it);
-      if(qty <= 0) return;
-      totalUnits += qty;
-      const prod = productMap[String(_itProductId(it))] || productMap[_itName(it).toLowerCase().trim()];
-      if(prod && parseFloat(prod.cost_price||0) > 0){
-        cogs += qty * parseFloat(prod.cost_price);
-        matchedUnits += qty;
-      } else {
-        missingCost += qty;
-      }
-    });
-  });
-  const netSales = grossSales - gstCollected;
-  const grossProfit = netSales - cogs;
-  const totalExpenses = expenses.reduce((s,e)=>s+parseFloat(e.amount||0),0);
-  const netProfit = grossProfit - totalExpenses;
-  const grossMarginPct = netSales > 0 ? Math.round((grossProfit / netSales) * 100) : 0;
-  const cogsCoveragePct = totalUnits > 0 ? Math.round((matchedUnits/totalUnits)*100) : 0;
-
+  let products=[];
+  try{products=JSON.parse(localStorage.getItem('sbp_products_'+_shopId)||localStorage.getItem('sbp_products')||'[]')}catch(e){}
+  return {bills,expenses,pl:SbpReports.computePL(bills,expenses,products)};
+}
+function renderProfitLoss(){
+  const {expenses,pl}=_plData();
   const el=document.getElementById('report-content');
-  el.innerHTML = '<div style="padding:14px;display:flex;flex-direction:column;gap:12px">'
+  const est=pl.isEstimate?' (estimate)':'';
+  el.innerHTML='<div style="padding:14px;display:flex;flex-direction:column;gap:12px">'
     + '<div class="stats-grid">'
-    + '<div class="scard g"><div class="sc-lbl">Net Sales</div><div class="sc-val g">'+fINR(netSales)+'</div><div class="sc-sub">excl. GST</div></div>'
-    + '<div class="scard p"><div class="sc-lbl">Gross Profit</div><div class="sc-val p">'+fINR(grossProfit)+'</div><div class="sc-sub">'+grossMarginPct+'% margin</div></div>'
-    + '<div class="scard '+(netProfit>=0?'g':'r')+'"><div class="sc-lbl">Net Profit</div><div class="sc-val '+(netProfit>=0?'g':'r')+'">'+fINR(netProfit)+'</div><div class="sc-sub">after expenses</div></div>'
-    + '<div class="scard a"><div class="sc-lbl">Total Expenses</div><div class="sc-val a">'+fINR(totalExpenses)+'</div><div class="sc-sub">'+expenses.length+' entries</div></div>'
+    + '<div class="scard g"><div class="sc-lbl">Net Sales</div><div class="sc-val g">'+fINR(pl.netSales)+'</div><div class="sc-sub">excl. GST</div></div>'
+    + '<div class="scard p"><div class="sc-lbl">Gross Profit'+est+'</div><div class="sc-val p">'+fINR(pl.grossProfit)+'</div><div class="sc-sub">'+pl.grossMarginPct+'% margin</div></div>'
+    + '<div class="scard '+(pl.netProfit>=0?'g':'r')+'"><div class="sc-lbl">Net Profit'+est+'</div><div class="sc-val '+(pl.netProfit>=0?'g':'r')+'">'+fINR(pl.netProfit)+'</div><div class="sc-sub">after expenses</div></div>'
+    + '<div class="scard a"><div class="sc-lbl">Total Expenses</div><div class="sc-val a">'+fINR(pl.totalExpenses)+'</div><div class="sc-sub">'+expenses.length+' entries · '+escHtml(_expensesSource)+'</div></div>'
     + '</div>'
+    + (pl.isEstimate?'<div style="background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.3);border-radius:10px;padding:12px;font-size:12px;color:var(--acc)">⚠️ <strong>Cost not recorded — profit is an estimate.</strong> '+escHtml(pl.warning)+'</div>':'')
     + '<div class="sec"><div class="sec-t">P&L Breakdown</div><div style="padding:14px">'
-    + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord)"><span>Gross Sales (incl. GST)</span><span style="font-weight:800">'+fINR(grossSales)+'</span></div>'
-    + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);color:var(--t2);font-size:13px"><span>(−) GST collected (pass-through)</span><span>'+fINR(gstCollected)+'</span></div>'
-    + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);color:var(--t2);font-size:13px"><span>(−) Discounts given</span><span>'+fINR(totalDiscount)+'</span></div>'
-    + '<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:2px solid var(--bord);font-weight:800"><span>Net Sales</span><span style="color:var(--acc3)">'+fINR(netSales)+'</span></div>'
-    + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);color:var(--t2);font-size:13px"><span>(−) Cost of goods sold (COGS)</span><span>'+fINR(cogs)+'</span></div>'
-    + '<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:2px solid var(--bord);font-weight:800"><span>Gross Profit</span><span style="color:'+(grossProfit>=0?'var(--acc3)':'var(--acc2)')+'">'+fINR(grossProfit)+' ('+grossMarginPct+'%)</span></div>'
-    + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);color:var(--t2);font-size:13px"><span>(−) Operating expenses</span><span>'+fINR(totalExpenses)+'</span></div>'
-    + '<div style="display:flex;justify-content:space-between;padding:12px 0;font-weight:900;font-size:16px;background:rgba(245,166,35,.05);margin:0 -14px;padding:12px 14px"><span>Net Profit</span><span style="color:'+(netProfit>=0?'var(--acc3)':'var(--acc2)')+'">'+fINR(netProfit)+'</span></div>'
+    + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord)"><span>Gross Sales (incl. GST, after discount)</span><span style="font-weight:800">'+fINR(pl.grossSales)+'</span></div>'
+    + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);color:var(--t2);font-size:13px"><span>(−) GST collected (pass-through)</span><span>'+fINR(pl.gstCollected)+'</span></div>'
+    + '<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:2px solid var(--bord);font-weight:800"><span>Net Sales</span><span style="color:var(--acc3)">'+fINR(pl.netSales)+'</span></div>'
+    + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);color:var(--t2);font-size:12px"><span>Discounts given (already in Gross Sales — not subtracted again)</span><span>'+fINR(pl.discountInfo)+'</span></div>'
+    + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);color:var(--t2);font-size:13px"><span>(−) Cost of goods sold (COGS) · snapshot coverage '+pl.coveragePct+'%</span><span>'+fINR(pl.cogs)+'</span></div>'
+    + '<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:2px solid var(--bord);font-weight:800"><span>Gross Profit'+est+'</span><span style="color:'+(pl.grossProfit>=0?'var(--acc3)':'var(--acc2)')+'">'+fINR(pl.grossProfit)+' ('+pl.grossMarginPct+'%)</span></div>'
+    + '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bord);color:var(--t2);font-size:13px"><span>(−) Operating expenses ('+escHtml(_expensesSource)+')</span><span>'+fINR(pl.totalExpenses)+'</span></div>'
+    + '<div style="display:flex;justify-content:space-between;padding:12px 14px;font-weight:900;font-size:16px;background:rgba(245,166,35,.05);margin:0 -14px"><span>Net Profit'+est+'</span><span style="color:'+(pl.netProfit>=0?'var(--acc3)':'var(--acc2)')+'">'+fINR(pl.netProfit)+'</span></div>'
     + '</div></div>'
-    + (missingCost > 0
-       ? '<div style="background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.25);border-radius:10px;padding:12px;font-size:12px;color:var(--acc)">⚠️ COGS coverage: <strong>'+cogsCoveragePct+'%</strong> ('+matchedUnits+' of '+totalUnits+' units matched). '+missingCost+' units sold had no cost price set in Stock — add them for accurate profit.</div>'
-       : (cogs === 0 && totalUnits > 0
-          ? '<div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);border-radius:10px;padding:12px;font-size:12px;color:var(--acc2)">⚠️ <strong>COGS = ₹0</strong>: No matching products found in Stock. Profit shown is INFLATED — add cost prices in Stock → Edit product → Cost price.</div>'
-          : ''))
     + '<div style="display:flex;gap:8px"><button class="btn-pri" style="flex:1" onclick="exportProfitLoss()">📤 Export CSV</button><button class="btn-pri" style="flex:1;background:linear-gradient(135deg,#6366F1,#4F46E5)" onclick="_printReport(\'Profit & Loss Statement\')">🖨️ Print</button></div>'
     + '<div class="spacer"></div></div>';
 }
-
 function exportProfitLoss(){
+  const {expenses,pl}=_plData();
+  _csvDownload('Profit_Loss_'+_curPeriod+'.csv',SbpReports.plCsvRows(pl,expenses,_curPeriod,_expensesSource));
+  toast('📤 P&L exported'+(pl.isEstimate?' (with cost-coverage warning)':''),'s');
+}
+
+// ─── Sector reports (Batch 3) ───
+function _sectorEmpty(msg){
+  return '<div style="padding:14px;font-size:12px;color:var(--t2)">'+msg+'</div>';
+}
+function _miniTable(headers,rows){
+  if(!rows.length)return '';
+  return '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">'
+    + '<tr style="color:var(--t2);text-align:left">'+headers.map(h=>'<th style="padding:8px">'+escHtml(h)+'</th>').join('')+'</tr>'
+    + rows.map(r=>'<tr style="border-top:1px solid var(--bord)">'+r.map(c=>'<td style="padding:8px">'+escHtml(c)+'</td>').join('')+'</tr>').join('')
+    + '</table></div>';
+}
+async function renderSector(){
+  const el=document.getElementById('report-content');
   const bills=_filterByPeriod(_bills).filter(b=>(b.status||'').toLowerCase()!=='voided');
-  const expenses=_filterByPeriod(_expenses.map(e=>({...e,invoice_date:e.expense_date})));
-  const products=JSON.parse(localStorage.getItem('sbp_products')||'[]');
-  const productMap={}; products.forEach(p => { productMap[String(p.id)] = p; productMap[(p.name||'').toLowerCase().trim()] = p; });
-  let grossSales=0, gstCollected=0, totalDiscount=0, cogs=0;
-  bills.forEach(b => {
-    grossSales += parseFloat(b.grand_total||0);
-    gstCollected += parseFloat(b.gst_amount||0);
-    totalDiscount += parseFloat(b.discount||0) + parseFloat(b.item_discount||0);
-    _billItems(b).forEach(it => {
-      const qty = _itQty(it);
-      const prod = productMap[String(_itProductId(it))] || productMap[_itName(it).toLowerCase().trim()];
-      if(prod && parseFloat(prod.cost_price||0) > 0) cogs += qty * parseFloat(prod.cost_price);
-    });
-  });
-  const netSales = grossSales - gstCollected;
-  const grossProfit = netSales - cogs;
-  const totalExpenses = expenses.reduce((s,e)=>s+parseFloat(e.amount||0),0);
-  const netProfit = grossProfit - totalExpenses;
-  const rows = [
-    ['Profit & Loss Statement — '+_curPeriod], [''],
-    ['REVENUE'],
-    ['Gross Sales (incl. GST)', grossSales.toFixed(2)],
-    ['Less: GST collected (pass-through)', gstCollected.toFixed(2)],
-    ['Less: Discounts given', totalDiscount.toFixed(2)],
-    ['Net Sales', netSales.toFixed(2)], [''],
-    ['COST OF GOODS SOLD'],
-    ['Total COGS', cogs.toFixed(2)], [''],
-    ['Gross Profit', grossProfit.toFixed(2)], [''],
-    ['OPERATING EXPENSES']
-  ];
-  expenses.forEach(e => rows.push([(e.title || e.category || 'Expense'), parseFloat(e.amount||0).toFixed(2)]));
-  rows.push(['Total Expenses', totalExpenses.toFixed(2)], [''], ['NET PROFIT', netProfit.toFixed(2)]);
-  _csvDownload('Profit_Loss_'+_curPeriod+'.csv', rows);
-  toast('📤 P&L exported','s');
+  const rest=SbpReports.restaurantReport(bills);
+  let products=[];
+  try{products=JSON.parse(localStorage.getItem('sbp_products_'+_shopId)||localStorage.getItem('sbp_products')||'[]')}catch(e){}
+  const retail=SbpReports.retailReport(products,bills);
+  const svcFromBills=SbpReports.serviceReport([],bills);
+  el.innerHTML='<div style="padding:14px;display:flex;flex-direction:column;gap:14px">'
+    + '<div style="font-size:12px;color:var(--t2)">Sector views for the selected period. Sections with no data for your business type stay honestly empty.</div>'
+    + '<div class="sec"><div class="sec-t">🍽️ Restaurant — Table / Day</div>'
+    + (rest.billCount
+        ? '<div style="padding:12px 14px;font-size:13px">'+rest.billCount+' bills · '+fINR(rest.total)+' · average bill '+fINR(rest.avgBill)+'</div>'
+          + _miniTable(['Table','Bills','Total'],rest.byTable.slice(0,15).map(r=>[r.table,r.bills,fINR(r.total)]))
+          + _miniTable(['Day','Bills','Total'],rest.byDay.slice(-14).map(r=>[r.day,r.bills,fINR(r.total)]))
+        : _sectorEmpty('No bills in this period, so no table/day sales to show. KOT-level detail lives on the Kitchen board.'))
+    + '</div>'
+    + '<div class="sec" id="sector-hotel"><div class="sec-t">🏨 Hotel — Occupancy / Room Revenue</div>'+_sectorEmpty('Loading bookings…')+'</div>'
+    + '<div class="sec" id="sector-service"><div class="sec-t">💇 Salon / Clinic — Service-wise</div>'
+    + (svcFromBills.count
+        ? _miniTable(['Service / Item','Qty','Total'],svcFromBills.byService.slice(0,15).map(r=>[r.service,r.count,fINR(r.total)]))
+        : _sectorEmpty('No service bills in this period.'))
+    + '</div>'
+    + '<div class="sec"><div class="sec-t">🛒 Retail / Wholesale — Category &amp; Dead Stock</div>'
+    + (products.length
+        ? _miniTable(['Category','Products','Stock Value'],retail.byCategory.map(r=>[r.category,r.products,fINR(r.stockValue)]))
+          + '<div style="padding:12px 14px;font-size:12px;color:var(--t2)"><strong style="color:var(--text)">Dead stock</strong> (in stock, not sold in this period): '+retail.deadStock.length+' product(s), '+fINR(retail.deadStockValue)+' locked.</div>'
+          + _miniTable(['Dead-stock product','Category','Qty','Value'],retail.deadStock.slice(0,15).map(r=>[r.name,r.category,r.stock_qty,fINR(r.stockValue)]))
+        : _sectorEmpty('No products loaded yet — open Stock once so products are available, then come back.'))
+    + '</div>'
+    + '<div class="spacer"></div></div>';
+  /* Hotel + appointments come from their RPCs; failure = honest empty. */
+  if(_shopId&&navigator.onLine){
+    try{
+      const days=_curPeriod==='today'?1:_curPeriod==='week'?7:_curPeriod==='last30'?30:_curPeriod==='quarter'?90:_curPeriod==='year'?365:30;
+      const [bk,rm]=await Promise.all([
+        _sb.rpc('sbp_bookings_list',{p_shop_id:_shopId,p_filter:'all',p_status_filter:null}),
+        _sb.rpc('sbp_rooms_list',{p_shop_id:_shopId})
+      ]);
+      const bookings=(bk.data&&(bk.data.bookings||bk.data))||[];
+      const rooms=(rm.data&&(rm.data.rooms||rm.data))||[];
+      const hotel=SbpReports.hotelReport(Array.isArray(bookings)?bookings:[],Array.isArray(rooms)?rooms.length:0,days);
+      const box=document.getElementById('sector-hotel');
+      if(box)box.innerHTML='<div class="sec-t">🏨 Hotel — Occupancy / Room Revenue</div>'
+        + (bk.error||!hotel.bookings
+            ? _sectorEmpty(bk.error?'Bookings could not be loaded ('+escHtml(bk.error.message)+').':'No bookings recorded yet — occupancy appears after the first check-in.')
+            : '<div style="padding:14px;font-size:13px;line-height:1.9">'+hotel.bookings+' booking(s) · Room revenue <strong>'+fINR(hotel.roomRevenue)+'</strong> · '+hotel.roomNights+' room-night(s)'
+              + (hotel.occupancyPct!=null?' · Occupancy <strong>'+hotel.occupancyPct+'%</strong> ('+(Array.isArray(rooms)?rooms.length:0)+' rooms × '+days+' days)':'')
+              + ' · ADR '+fINR(hotel.adr)+'</div>');
+    }catch(e){
+      const box=document.getElementById('sector-hotel');
+      if(box)box.innerHTML='<div class="sec-t">🏨 Hotel — Occupancy / Room Revenue</div>'+_sectorEmpty('Bookings could not be loaded right now.');
+    }
+    try{
+      const ap=await _sb.rpc('sbp_appointments_list',{p_shop_id:_shopId,p_from:null,p_to:null,p_provider_id:null,p_status:null});
+      const rows=(ap.data&&(ap.data.appointments||ap.data))||[];
+      if(!ap.error&&Array.isArray(rows)&&rows.length){
+        const svc=SbpReports.serviceReport(rows,[]);
+        const box=document.getElementById('sector-service');
+        if(box&&svc.count)box.innerHTML='<div class="sec-t">💇 Salon / Clinic — Service-wise (appointments)</div>'
+          + '<div style="padding:12px 14px;font-size:13px">'+svc.count+' appointment(s) · '+fINR(svc.total)+'</div>'
+          + _miniTable(['Service','Count','Total'],svc.byService.slice(0,15).map(r=>[r.service,r.count,fINR(r.total)]));
+      }
+    }catch(e){/* bill-line view already shown */}
+  }
 }
 
 // ─── Payments breakdown ──────────────────────────
@@ -1540,312 +1470,6 @@ function exportPayments(){
   toast('📤 Payments exported','s');
 }
 
-/* ════════════════════════════════════════════════════════════════
-   PHARMACY REPORTS HUB (2026-12-31) — pharmacy shops only.
-   Pure math in lib/pharmacy-reports.js; this block only loads rows,
-   maps them, and renders. Period chips above drive the date range
-   (Today / This Week = last 7 days / Last 30 Days / This Month /
-   Custom). Role gate: owner/manager/pharmacist only — cashier and
-   viewer never see profit, purchase or GST figures here.
-   ════════════════════════════════════════════════════════════════ */
-let _phrData=null,_phrView='daybook',_phrRegKind='h1',_phrLoading=false;
-const _PHR_VIEWS=[['daybook','Day Book'],['gst','GST Summary'],['purchases','Purchase Register'],
-  ['stock','Stock Report'],['expiry','Expiry & Returns'],['lowstock','Low Stock / Reorder'],
-  ['profit','Profit by Medicine'],['registers','Registers'],['outstanding','Outstanding']];
-
-function _phrIsPharmacyShop(){
-  const s=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
-  return !!(window.PharmacyReports&&PharmacyReports.isPharmacyShopType(s.shop_type||s.type||''));
-}
-function _phrRole(){ return (localStorage.getItem('sbp_role')||'').toLowerCase(); }
-function _phrRange(){
-  return PharmacyReports.rangeForPeriod(_curPeriod,todayISO(),_customFrom,_customTo);
-}
-function _phrMoney(n){ return '₹'+(parseFloat(n)||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
-function _phrQty(n){ const v=parseFloat(n)||0; return Number.isInteger(v)?String(v):v.toFixed(3).replace(/0+$/,'').replace(/\.$/,''); }
-
-async function _phrFetch(){
-  const sid=_shopId||localStorage.getItem('sbp_shop_id');
-  if(!sid) throw new Error('Shop not loaded yet. Reload the page.');
-  const q=(t)=>_sb.from(t).select('*').eq('shop_id',sid);
-  const [meds,batches,purs,purItems,register,pharms,insp,sups,custs]=await Promise.all([
-    q('pharmacy_medicines'),q('pharmacy_batches'),q('pharmacy_purchases'),
-    q('pharmacy_purchase_items'),q('pharmacy_sales_register'),
-    q('pharmacy_pharmacists'),q('pharmacy_inspections'),
-    q('suppliers'),q('customers')]);
-  const must=(r,what)=>{ if(r.error) throw new Error(what+': '+(r.error.message||r.error)); return r.data||[]; };
-  const medicines=must(meds,'Load medicines failed').map(m=>({
-    id:m.id,brand:m.brand||m.name||'',schedule:m.schedule||'OTC',
-    subcategory:m.category||'',category:m.category||'',mrp:parseFloat(m.mrp)||0,
-    gstRate:parseFloat(m.gst_rate)||0,hsn:m.hsn_code||'',
-    reorderLevel:parseFloat(m.reorder_level)||0,ptr:0}));
-  const medById={}; medicines.forEach(m=>{medById[m.id]=m;});
-  const batchRows=must(batches,'Load batches failed').map(b=>({
-    id:b.id,medicineId:b.medicine_id,batchNo:b.batch_number||'',
-    expiry:(b.expiry_date||'').slice(0,10),qty:parseFloat(b.quantity_on_hand)||0,
-    cost:parseFloat(b.purchase_price)||0,supplier:b.supplier_name||'',status:b.status||''}));
-  /* Medicine PTR = first known batch purchase price (no PTR column). */
-  batchRows.forEach(b=>{ const m=medById[b.medicineId];
-    if(m&&!m.ptr&&b.cost>0) m.ptr=b.cost; });
-  const purById={}; must(purs,'Load purchases failed').forEach(p=>{purById[p.id]=p;});
-  const purchases=must(purItems,'Load purchase items failed').map(i=>{
-    const p=purById[i.purchase_id]||{};
-    return {date:(p.purchase_date||'').slice(0,10),supplier:p.supplier_name||'',
-      supplierLicence:p.supplier_licence_number||'',supplierGstin:p.supplier_gstin||'',
-      invoiceNo:p.invoice_number||'',status:p.status||'',
-      medicineId:i.medicine_id,medicineName:(medById[i.medicine_id]||{}).brand||'',
-      batchNo:i.batch_number||'',expiry:(i.expiry_date||'').slice(0,10),
-      qty:parseFloat(i.quantity)||0,ptr:parseFloat(i.unit_cost)||0,
-      gstRate:parseFloat(i.gst_rate)||0,
-      amount:i.line_total!=null?parseFloat(i.line_total):null};});
-  const registerRows=must(register,'Load sales register failed').map(r=>({
-    date:(r.dispensed_at||'').slice(0,10),billNo:r.bill_number||'',
-    registerType:r.register_type||'',schedule:r.schedule||'',
-    medicineId:r.medicine_id,medicineName:r.medicine_name||'',
-    manufacturer:r.manufacturer||'',batchId:r.batch_id,batchNo:r.batch_number||'',
-    expiry:(r.expiry_date||'').slice(0,10),qty:parseFloat(r.quantity)||0,
-    unitPrice:parseFloat(r.unit_price)||0,total:parseFloat(r.total_amount)||0,
-    patientName:r.patient_name||'',patientAddress:r.patient_address||'',
-    prescriberName:r.prescriber_name||'',prescriberAddress:r.prescriber_address||'',
-    pharmacistName:r.pharmacist_name||'',isVoid:r.is_void===true}));
-  const pharmacists=(pharms.error?[]:(pharms.data||[])).map(p=>({
-    name:p.full_name||'',registrationNumber:p.registration_number||'',
-    isPrimary:p.is_primary===true||p.is_pharmacist_in_charge===true}));
-  const inspections=(insp.error?[]:(insp.data||[])).map(r=>({
-    date:(r.inspection_date||'').slice(0,10),inspectorName:r.inspector_name||'',
-    designation:r.inspector_designation||'',remarks:r.remarks||'',
-    actionTaken:r.action_taken||''}));
-  const lastPurBySupplier={};
-  purchases.forEach(p=>{ if(p.supplier&&(!lastPurBySupplier[p.supplier]||p.date>lastPurBySupplier[p.supplier])) lastPurBySupplier[p.supplier]=p.date; });
-  const suppliers=(sups.error?[]:(sups.data||[])).map(s=>({
-    name:s.name||'',balance:parseFloat(s.balance)||0,
-    lastDate:lastPurBySupplier[s.name]||''}));
-  const lastBillByCustomer={};
-  (_bills||[]).forEach(b=>{ const d=(b.invoice_date||b.created_at||'').slice(0,10);
-    if(b.customer_name&&(!lastBillByCustomer[b.customer_name]||d>lastBillByCustomer[b.customer_name])) lastBillByCustomer[b.customer_name]=d; });
-  const customers=(custs.error?[]:(custs.data||[])).map(c=>({
-    name:c.name||'',balance:parseFloat(c.balance)||0,
-    lastDate:lastBillByCustomer[c.name]||''}));
-  return {medicines,batches:batchRows,purchases,register:registerRows,
-    pharmacists,inspections,suppliers,customers};
-}
-function _phrBills(){
-  const hsnByName={};
-  ((_phrData&&_phrData.medicines)||[]).forEach(m=>{ if(m.hsn) hsnByName[m.brand.toLowerCase()]=m.hsn; });
-  return (_bills||[]).map(b=>({
-    date:(b.invoice_date||b.created_at||'').slice(0,10),
-    invoiceNo:b.invoice_no||'',customerName:b.customer_name||'',
-    customerGstin:b.customer_gstin||b.custGSTIN||'',
-    paymentMode:b.payment_mode||'Cash',status:b.status||'',
-    grandTotal:parseFloat(b.grand_total)||0,paidAmount:parseFloat(b.paid_amount)||0,
-    balanceDue:parseFloat(b.balance_due)||0,
-    discount:parseFloat(b.discount||b.discount_amount)||0,
-    gstAmount:parseFloat(b.gst_amount)||0,
-    taxableAmount:parseFloat(b.taxable_amount||b.subtotal)||0,
-    supplyType:b.supply_type||'intra',
-    items:_billItems(b).map(it=>({name:_itName(it),qty:_itQty(it),
-      rateExGst:_itRate(it),gstRate:_itGSTRate(it),
-      lineTotal:_itLineTotal(it),gstAmount:_itGSTAmt(it),
-      hsn:it.hsn_code||it.hsn||hsnByName[_itName(it).toLowerCase()]||''}))}));
-}
-function _phrTable(headers,rows,totalRow,emptyText){
-  if(!rows.length) return '<div class="phr-empty">'+escHtml(emptyText||'No data for this period.')+'</div>';
-  let h='<div class="phr-wrap"><table class="phr-table"><thead><tr>'
-    +headers.map(x=>'<th>'+escHtml(x)+'</th>').join('')+'</tr></thead><tbody>'
-    +rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('');
-  if(totalRow) h+='<tr class="phr-total">'+totalRow.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
-  return h+'</tbody></table></div>';
-}
-function _phrSection(title,note,bodyHtml,csvName){
-  return '<div class="sec"><div class="sec-t">'+escHtml(title)+'</div>'
-    +(note?'<div class="phr-note">'+escHtml(note)+'</div>':'')+bodyHtml
-    +'<div class="phr-actions"><button class="btn-pri" onclick="_phrExportCsv()">Export CSV</button>'
-    +'<button class="btn-pri phr-print-btn" onclick="_printReport(\'Pharmacy — '+escHtml(title)+'\')">Print</button></div></div>';
-}
-let _phrCsv={name:'pharmacy-report.csv',headers:[],rows:[]};
-function _phrSetCsv(name,headers,rows){ _phrCsv={name,headers,rows}; }
-function _phrExportCsv(){
-  const csv=PharmacyReports.toCsv(_phrCsv.headers,_phrCsv.rows);
-  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download=_phrCsv.name;a.click();
-  toast('Pharmacy report exported','s');
-}
-function _phrFlagBadge(flag,days){
-  if(flag==='expired') return '<span class="phr-badge bad">Expired</span>';
-  if(flag==='near30') return '<span class="phr-badge warn">Expires in '+days+' days</span>';
-  if(flag==='near90') return '<span class="phr-badge warn">Near expiry ('+days+' days)</span>';
-  if(flag==='unknown') return '<span class="phr-badge">Expiry not entered</span>';
-  return '<span class="phr-badge ok">OK</span>';
-}
-
-function renderPharmacyReports(){
-  const el=document.getElementById('report-content');
-  if(!window.PharmacyReports){ el.innerHTML='<div class="phr-empty">Pharmacy reports module could not load. Reload the page.</div>'; return; }
-  if(!PharmacyReports.canViewPharmacyReports(_phrRole())){
-    el.innerHTML='<div style="padding:14px"><div class="sec"><div class="sec-t">Pharmacy Reports</div>'
-      +'<div class="phr-note">Pharmacy reports (profit, purchases and GST) are available to the owner, manager and pharmacist only. Your role does not have access to this section.</div></div><div class="spacer"></div></div>';
-    return;
-  }
-  const chips='<div class="phr-chips">'+_PHR_VIEWS.map(v=>
-    '<button class="chip'+(_phrView===v[0]?' on':'')+'" onclick="_phrSetView(\''+v[0]+'\')">'+v[1]+'</button>').join('')+'</div>';
-  if(!_phrData){
-    el.innerHTML='<div style="padding:14px">'+chips
-      +((window.SbpSwr)?SbpSwr.skeletonRows(5):'<div class="loader"><div class="spinner"></div></div>')
-      +'<div class="spacer"></div></div>';
-    _phrLoad();
-    return;
-  }
-  const range=_phrRange(), today=todayISO(), d=_phrData;
-  let body='';
-  if(_phrView==='daybook'){
-    const r=PharmacyReports.dayBook(_phrBills(),range);
-    _phrSetCsv('pharmacy-day-book.csv',
-      ['Date','Bills','Gross Sales','Discount','Net Sales','GST Collected','Cash','UPI','Card','Other','Net Collected','Khata Outstanding Added'],
-      r.rows.map(x=>[x.date,x.billCount,x.grossSales,x.discount,x.netSales,x.gstCollected,x.cash,x.upi,x.card,x.other,x.netCollected,x.outstandingAdded]));
-    body=_phrSection('Daily Sales / Day Book','Cash, UPI and card show amount collected. Khata shows new outstanding added that day.',
-      _phrTable(['Date','Bills','Gross','Discount','Net Sales','GST','Cash','UPI','Card','Collected','Khata Added'],
-        r.rows.map(x=>[escHtml(x.date),x.billCount,_phrMoney(x.grossSales),_phrMoney(x.discount),_phrMoney(x.netSales),_phrMoney(x.gstCollected),_phrMoney(x.cash),_phrMoney(x.upi),_phrMoney(x.card),_phrMoney(x.netCollected),_phrMoney(x.outstandingAdded)]),
-        ['Total',r.totals.billCount,_phrMoney(r.totals.grossSales),_phrMoney(r.totals.discount),_phrMoney(r.totals.netSales),_phrMoney(r.totals.gstCollected),_phrMoney(r.totals.cash),_phrMoney(r.totals.upi),_phrMoney(r.totals.card),_phrMoney(r.totals.netCollected),_phrMoney(r.totals.outstandingAdded)],
-        'No bills in this period.'));
-  }else if(_phrView==='gst'){
-    const r=PharmacyReports.gstSummary(_phrBills(),range);
-    _phrSetCsv('pharmacy-gst-summary.csv',['GST Rate %','Taxable','CGST','SGST','IGST','Total GST'],
-      r.rateRows.map(x=>[x.rate,x.taxable,x.cgst,x.sgst,x.igst,x.totalGst]));
-    let inner=_phrTable(['GST Rate','Taxable','CGST','SGST','IGST','Total GST'],
-      r.rateRows.map(x=>[x.rate+'%',_phrMoney(x.taxable),_phrMoney(x.cgst),_phrMoney(x.sgst),_phrMoney(x.igst),_phrMoney(x.totalGst)]),
-      ['Total',_phrMoney(r.totals.taxable),_phrMoney(r.totals.cgst),_phrMoney(r.totals.sgst),_phrMoney(r.totals.igst),_phrMoney(r.totals.totalGst)],
-      'No GST sales in this period.');
-    inner+='<div class="phr-sub">B2B / B2C Split</div>'
-      +_phrTable(['Type','Bills','Taxable','GST','Total'],[
-        ['B2B (customer GSTIN entered)',r.b2b.billCount,_phrMoney(r.b2b.taxable),_phrMoney(r.b2b.gst),_phrMoney(r.b2b.total)],
-        ['B2C (no customer GSTIN)',r.b2c.billCount,_phrMoney(r.b2c.taxable),_phrMoney(r.b2c.gst),_phrMoney(r.b2c.total)]],null,'');
-    inner+='<div class="phr-sub">HSN Summary</div>'
-      +(r.hasHsn?_phrTable(['HSN','Qty','Taxable','GST'],
-          r.hsnRows.map(x=>[escHtml(x.hsn),_phrQty(x.qty),_phrMoney(x.taxable),_phrMoney(x.gst)]),null,'')
-        :'<div class="phr-empty">HSN code is not entered for these medicines, so an HSN summary cannot be prepared. Add HSN codes to medicine records to enable this section.</div>');
-    if(r.billsWithoutItems) inner+='<div class="phr-note">'+r.billsWithoutItems+' bill(s) in this period have no item lines loaded, so their GST is in the B2B/B2C split but not in the rate table.</div>';
-    body=_phrSection('GST Summary',r.note,inner);
-  }else if(_phrView==='purchases'){
-    const r=PharmacyReports.purchaseRegister(d.purchases,range);
-    _phrSetCsv('pharmacy-purchase-register.csv',
-      ['Date','Supplier','Supplier Licence','Supplier GSTIN','Invoice No','Medicine','Batch','Expiry','Qty','PTR','Amount','GST Rate %','Estimated Input GST'],
-      r.rows.map(x=>[x.date,x.supplier,x.supplierLicence,x.supplierGstin,x.invoiceNo,x.medicine,x.batchNo,x.expiry,x.qty,x.ptr,x.amount,x.gstRate,x.inputGstEst]));
-    body=_phrSection('Purchase Register','Estimated input GST treats PTR as GST-inclusive. Supplier licence and GSTIN show only when entered.',
-      _phrTable(['Date','Supplier','Licence','GSTIN','Invoice','Medicine','Batch','Expiry','Qty','PTR','Amount','Est. Input GST'],
-        r.rows.map(x=>[escHtml(x.date),escHtml(x.supplier),escHtml(x.supplierLicence||'Not entered'),escHtml(x.supplierGstin||'Not entered'),escHtml(x.invoiceNo||'—'),escHtml(x.medicine),escHtml(x.batchNo),escHtml(x.expiry),_phrQty(x.qty),_phrMoney(x.ptr),_phrMoney(x.amount),_phrMoney(x.inputGstEst)]),
-        ['Total','','','','','', '', '',_phrQty(r.totals.qty),'',_phrMoney(r.totals.amount),_phrMoney(r.totals.inputGstEst)],
-        'No purchases in this period.'));
-  }else if(_phrView==='stock'){
-    const r=PharmacyReports.stockReport(d.medicines,d.batches,today);
-    _phrSetCsv('pharmacy-stock-report.csv',
-      ['Medicine','Schedule','Subcategory','Batch','Expiry','Qty','MRP','PTR','MRP Value','Purchase Value','Status'],
-      r.rows.map(x=>[x.medicine,x.schedule,x.subcategory,x.batchNo,x.expiry,x.qty,x.mrp,x.ptr,x.mrpValue,x.purchaseValue,x.flag]));
-    body=_phrSection('Stock Report','Batch-wise stock value. Near-expiry flags: 30 days and 90 days (expiry month-end).',
-      _phrTable(['Medicine','Schedule','Subcategory','Batch','Expiry','Qty','MRP Value','Purchase Value','Status'],
-        r.rows.map(x=>['<strong>'+escHtml(x.medicine)+'</strong>',escHtml(x.schedule),escHtml(x.subcategory||'—'),escHtml(x.batchNo),escHtml(x.expiry),_phrQty(x.qty),_phrMoney(x.mrpValue),_phrMoney(x.purchaseValue),_phrFlagBadge(x.flag,x.daysToExpiry)]),
-        ['Total ('+r.totals.batches+' batches)','','','','',_phrQty(r.totals.qty),_phrMoney(r.totals.mrpValue),_phrMoney(r.totals.purchaseValue),''],
-        'No stock batches with quantity.'));
-  }else if(_phrView==='expiry'){
-    const r=PharmacyReports.expiryReport(d.medicines,d.batches,d.purchases,today);
-    _phrSetCsv('pharmacy-expiry-report.csv',
-      ['Status','Medicine','Batch','Expiry','Qty','Purchase Value','Supplier'],
-      r.expired.concat(r.near30,r.near90).map(x=>[x.flag,x.medicine,x.batchNo,x.expiry,x.qty,x.purchaseValue,x.supplier]));
-    const tbl=(rows,empty)=>_phrTable(['Medicine','Batch','Expiry','Qty','Purchase Value','Supplier'],
-      rows.map(x=>['<strong>'+escHtml(x.medicine)+'</strong>',escHtml(x.batchNo),escHtml(x.expiry),_phrQty(x.qty),_phrMoney(x.purchaseValue),escHtml(x.supplier||'Not entered')]),null,empty);
-    let inner='<div class="phr-sub">Expired — Loss '+_phrMoney(r.expiredLoss)+'</div>'+tbl(r.expired,'No expired batches.')
-      +'<div class="phr-sub">Expiring Within 30 Days — '+_phrMoney(r.near30Value)+'</div>'+tbl(r.near30,'Nothing expiring within 30 days.')
-      +'<div class="phr-sub">Expiring in 31–90 Days — '+_phrMoney(r.near90Value)+'</div>'+tbl(r.near90,'Nothing expiring in 31–90 days.')
-      +'<div class="phr-sub">Supplier Returns</div>'
-      +(r.returns.length?_phrTable(['Date','Supplier','Invoice','Medicine','Batch','Qty','Amount'],
-          r.returns.map(x=>[escHtml(x.date),escHtml(x.supplier),escHtml(x.invoiceNo||'—'),escHtml(x.medicine),escHtml(x.batchNo),_phrQty(x.qty),_phrMoney(x.amount)]),null,'')
-        :'<div class="phr-empty">'+escHtml(r.returnsNote)+'</div>');
-    body=_phrSection('Expiry & Returns','Expired stock is not for sale. Move near-expiry stock first or arrange supplier return in time.',inner);
-  }else if(_phrView==='lowstock'){
-    const r=PharmacyReports.lowStockReport(d.medicines,d.batches,d.purchases,today,10);
-    _phrSetCsv('pharmacy-low-stock.csv',
-      ['Medicine','Schedule','Subcategory','Sellable Qty','Reorder Threshold','Suggested Reorder Qty','Last Supplier'],
-      r.rows.map(x=>[x.medicine,x.schedule,x.subcategory,x.sellableQty,x.threshold,x.suggestedReorder,x.lastSupplier]));
-    body=_phrSection('Low Stock / Reorder','Sellable quantity excludes expired batches. Threshold is the medicine reorder level, or '+r.defaultThreshold+' when not set. Suggested reorder is a simple guide, not a purchase order.',
-      _phrTable(['Medicine','Schedule','Subcategory','Sellable Qty','Threshold','Suggested Reorder','Last Supplier'],
-        r.rows.map(x=>['<strong>'+escHtml(x.medicine)+'</strong>',escHtml(x.schedule),escHtml(x.subcategory||'—'),_phrQty(x.sellableQty),_phrQty(x.threshold),_phrQty(x.suggestedReorder),escHtml(x.lastSupplier||'Not entered')]),
-        null,'No medicine is at or below its reorder threshold.'));
-  }else if(_phrView==='profit'){
-    const r=PharmacyReports.profitReport(d.register,d.medicines,d.batches,range);
-    _phrSetCsv('pharmacy-profit-by-medicine.csv',
-      ['Medicine','Schedule','Qty Sold','Sales Value ex-GST','Purchase Cost','Gross Profit','Margin %'],
-      r.rows.map(x=>[x.medicine,x.schedule,x.qtySold,x.salesExGst,x.purchaseCost,x.grossProfit,x.marginPct]));
-    let inner=_phrTable(['Medicine','Schedule','Qty Sold','Sales ex-GST','Purchase Cost','Gross Profit','Margin'],
-      r.rows.map(x=>['<strong>'+escHtml(x.medicine)+'</strong>',escHtml(x.schedule),_phrQty(x.qtySold),_phrMoney(x.salesExGst),_phrMoney(x.purchaseCost),_phrMoney(x.grossProfit),x.marginPct.toFixed(1)+'%']),
-      ['Total','',_phrQty(r.totals.qtySold),_phrMoney(r.totals.salesExGst),_phrMoney(r.totals.purchaseCost),_phrMoney(r.totals.grossProfit),r.totals.marginPct.toFixed(1)+'%'],
-      'No pharmacy sales in this period.');
-    if(r.costUnknownRows) inner+='<div class="phr-note">'+r.costUnknownRows+' sale line(s) have no purchase cost recorded, so profit for those lines is overstated. Enter purchase PTR for accurate profit.</div>';
-    body=_phrSection('Profit by Medicine',r.note+' Cost is the sold batch purchase price (PTR).',inner);
-  }else if(_phrView==='registers'){
-    const kinds=[['prescription','Prescription'],['h1','Schedule H1'],['x','Schedule X'],['c','Schedule C']];
-    const r=PharmacyReports.registerReport(d.register,_phrRegKind,range,d.pharmacists);
-    _phrSetCsv('pharmacy-'+_phrRegKind+'-register.csv',
-      ['Serial','Date','Bill','Prescriber','Prescriber Address','Patient','Patient Address','Medicine','Manufacturer','Qty','Batch','Expiry','Pharmacist'],
-      r.rows.map(x=>[x.serial,x.date,x.billNo,x.prescriber,x.prescriberAddress,x.patient,x.patientAddress,x.medicine,x.manufacturer,x.qty,x.batchNo,x.expiry,x.pharmacist]));
-    let inner='<div class="phr-chips">'+kinds.map(k=>
-      '<button class="chip'+(_phrRegKind===k[0]?' on':'')+'" onclick="_phrSetRegKind(\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div>'
-      +'<div class="phr-note">Full registers with print: <a href="pharmacy.html#registers">Registers</a> · <a href="pharmacy.html#prescriptions">Prescriptions</a>. Inspection Book (Form 35) is maintained in Registers.</div>'
-      +_phrTable(['Serial','Date','Bill','Prescriber','Patient','Medicine','Qty','Batch','Expiry','Pharmacist'],
-        r.rows.map(x=>[x.serial,escHtml(x.date),escHtml(x.billNo),escHtml(x.prescriber||'—'),escHtml(x.patient||'—'),'<strong>'+escHtml(x.medicine)+'</strong>',_phrQty(x.qty),escHtml(x.batchNo),escHtml(x.expiry),escHtml(x.pharmacist||'Not entered')]),
-        null,'No entries in this register for the selected period.');
-    inner+='<div class="phr-sub">Inspection Book (Form 35) — '+d.inspections.length+' entries</div>'
-      +_phrTable(['Date','Inspector','Designation','Remarks','Action Taken'],
-        d.inspections.map(x=>[escHtml(x.date),escHtml(x.inspectorName),escHtml(x.designation||'—'),escHtml(x.remarks||'—'),escHtml(x.actionTaken||'—')]),
-        null,'No inspection entries yet. Add them in pharmacy Registers.');
-    body=_phrSection(r.label,'Date-filtered view for the selected period. Keep H1 register 3 years; prescription and Schedule X records at least 2 years.',inner);
-  }else if(_phrView==='outstanding'){
-    const r=PharmacyReports.outstandingReport(d.suppliers,d.customers);
-    _phrSetCsv('pharmacy-outstanding.csv',['Type','Name','Balance','Last Bill / Purchase Date'],
-      r.suppliers.map(x=>['Supplier payable',x.name,x.balance,x.lastDate])
-        .concat(r.customers.map(x=>['Customer khata',x.name,x.balance,x.lastDate])));
-    let inner='<div class="phr-sub">Supplier Outstanding — Total '+_phrMoney(r.supplierTotal)+'</div>'
-      +_phrTable(['Supplier','Balance Payable','Last Purchase Date'],
-        r.suppliers.map(x=>['<strong>'+escHtml(x.name)+'</strong>',_phrMoney(x.balance),escHtml(x.lastDate||'—')]),
-        null,'No supplier outstanding.')
-      +'<div class="phr-sub">Customer Khata Outstanding — Total '+_phrMoney(r.customerTotal)+'</div>'
-      +_phrTable(['Customer','Balance Due','Last Bill Date'],
-        r.customers.map(x=>['<strong>'+escHtml(x.name)+'</strong>',_phrMoney(x.balance),escHtml(x.lastDate||'—')]),
-        null,'No customer khata outstanding.');
-    body=_phrSection('Outstanding','Supplier payable from the supplier ledger; customer khata from customer balances.',inner);
-  }
-  el.innerHTML='<div style="padding:14px">'+chips+body+'<div class="spacer"></div></div>';
-}
-function _phrSetView(v){ _phrView=v; renderPharmacyReports(); }
-function _phrSetRegKind(k){ _phrRegKind=k; renderPharmacyReports(); }
-async function _phrLoad(){
-  if(_phrLoading) return;
-  _phrLoading=true;
-  const sid=_shopId||localStorage.getItem('sbp_shop_id');
-  try{
-    if(window.SbpSwr){
-      await SbpSwr.swr({storage:localStorage,base:'sbp_pharm_reports',shopId:sid,
-        ttlMs:60000,emptyIsMiss:false,
-        retryLabel:'Could not update pharmacy reports — showing saved data',
-        onSkeleton:function(){},
-        onData:function(data){ _phrData=data;
-          if(_curTab==='pharmacy') renderPharmacyReports(); },
-        fetcher:_phrFetch,
-        onError:function(e,info){ if(!info.hasCache) _phrLoadError(e); }});
-    }else{
-      _phrData=await _phrFetch();
-      if(_curTab==='pharmacy') renderPharmacyReports();
-    }
-  }catch(e){ if(!_phrData) _phrLoadError(e); }
-  _phrLoading=false;
-}
-function _phrLoadError(e){
-  const el=document.getElementById('report-content');
-  if(_curTab!=='pharmacy'||!el) return;
-  el.innerHTML='<div style="padding:14px"><div class="sec"><div class="sec-t">Pharmacy Reports</div>'
-    +'<div class="phr-note">Could not load pharmacy data: '+escHtml(e&&e.message?e.message:e)+'</div>'
-    +'<div class="phr-actions"><button class="btn-pri" onclick="_phrData=null;renderPharmacyReports()">Retry</button></div></div><div class="spacer"></div></div>';
-}
-
 async function init(){
   if(_theme==='light'){document.documentElement.setAttribute('data-theme','light');document.getElementById('theme-btn').textContent='🌙'}
   // STEP 1: Render immediately from local data — no network wait
@@ -1856,12 +1480,7 @@ async function init(){
   _custs=SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
   try{
     const params=new URLSearchParams(window.location.search);
-    if(_phrIsPharmacyShop()){
-      const _pt=document.getElementById('tab-pharmacy');
-      if(_pt) _pt.style.display='';
-    }
     if(params.get('tab')==='gst') showTab('gst');
-    else if(params.get('tab')==='pharmacy'&&_phrIsPharmacyShop()) showTab('pharmacy');
     else renderSales();
   }catch(e){
     document.getElementById('report-content').innerHTML='<div style="padding:40px;text-align:center;color:var(--t2)">📊 No data yet — create some bills first!</div>';
@@ -1885,6 +1504,18 @@ async function init(){
         renderTab(_curTab);
       }
     }catch(e){}
+    /* Batch 3: expenses from server when the table answers; local cache
+       stays the labelled fallback, never silently presented as server. */
+    try{
+      const ex=await _sb.from('expenses').select('*').eq('shop_id',_shopId).order('expense_date',{ascending:false}).limit(1000);
+      if(!ex.error&&ex.data){_expenses=ex.data;_expensesSource='server';}
+    }catch(e){}
+    try{
+      const pu=await _sb.from('purchases').select('*').eq('shop_id',_shopId).order('purchase_date',{ascending:false}).limit(1000);
+      if(pu.error)_purchasesError=pu.error.message||'load failed';
+      else{_purchases=pu.data||[];_purchasesError='';}
+    }catch(e){_purchasesError=String(e&&e.message||e)}
+    renderTab(_curTab);
   }
 }
 init();

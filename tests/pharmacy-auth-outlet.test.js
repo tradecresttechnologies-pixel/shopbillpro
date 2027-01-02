@@ -15,7 +15,7 @@ const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 ok(sameSet(W.visibleSidebarCodes('pharmacist', true),
   ['dashboard','billing','bills','customers','drug_db','stock',
    'pharmacy_purchase','pharmacy_ai_stock','expiry_alerts','prescriptions',
-   'pharmacy_registers','pharmacy_reports','reports']), 'pharmacist codes exact');
+   'pharmacy_registers','reports']), 'pharmacist codes exact');
 ok(sameSet(W.visibleSidebarCodes('cashier', true),
   ['dashboard','billing','bills','customers','stock','drug_db',
    'expiry_alerts','prescriptions']), 'cashier codes exact');
@@ -34,7 +34,7 @@ ok(sameSet(W.visibleSidebarCodes('housekeeper', true), ['dashboard']),
 /* ---- cashier blocked actions ---- */
 ['pharmacy_purchase','purchase','pharmacy_ai_stock','ai_stock_apply',
  'pharmacy_profile','profile','pharmacy_public','public',
- 'pharmacy_registers','registers','pharmacy_reports','reports','settings','team',
+ 'pharmacy_registers','registers','reports','settings','team',
  'authorized_users','authorized','supplier','marketing','subscription',
  'audit_log','cash_register','website','wa_center','loyalty','support']
  .forEach(a => ok(!W.roleCan('cashier', a), 'cashier blocked: ' + a));
@@ -96,23 +96,23 @@ ok(D.DEMO_KEY === 'sbp_pharmacy_demo_v1', 'legacy DEMO_KEY base unchanged');
 
 /* ---- source wiring: sidebar filter + sync + drawer opener ---- */
 const sidebar = read('lib/sidebar-engine.js');
-ok(sidebar.includes('PHARMACY_ROLE_CODES') && sidebar.includes('KEEP IN SYNC'),
-   'sidebar carries synced duplicate matrix');
+ok(sidebar.includes('ROLE_CODES') && sidebar.includes('PHARMACY_ROLE_CODES'),
+   'sidebar carries role matrix (all shops, pharmacy subsets in sync)');
 ok(sidebar.includes("localStorage.getItem('sbp_role')"), 'sidebar reads sbp_role');
-ok(/if \(isPharmacy\) \{\s*\n\s*const PHARMACY_ROLE_CODES/.test(sidebar),
-   'sidebar role filter runs for pharmacy shops only (retail unchanged)');
+ok(sidebar.includes('roleVisibleCodes'),
+   'sidebar role filter runs for every shop type (2027-01-02 role audit)');
 ok(sidebar.includes('drawer_only'), 'restricted roles keep mobile More/drawer opener');
 ok(sidebar.includes("layout !== 'mobile-bottom'") && sidebar.includes('!i.drawer_only'),
    'drawer_only settings never renders as a desktop/drawer link');
 ok(sidebar.includes("localStorage.removeItem('sbp_pharmacy_demo_v1')"),
    'outlet switch drops legacy global pharmacy demo key');
 /* sidebar duplicate must match the wire matrix exactly */
-const m = sidebar.match(/const PHARMACY_ROLE_CODES = \{([\s\S]*?)\};/);
+const m = sidebar.match(/const ROLE_CODES = \{([\s\S]*?)\n  \};/);
 ok(!!m, 'sidebar matrix extractable');
 const sidebarMatrix = eval('({' + m[1] + '})');
 ['pharmacist','cashier','viewer'].forEach(r =>
-  ok(sameSet(sidebarMatrix[r], W.PHARMACY_ROLE_CODES[r]),
-     'sidebar matrix in sync for ' + r));
+  ok(W.PHARMACY_ROLE_CODES[r].every(c => sidebarMatrix[r].includes(c)),
+     'sidebar matrix covers pharmacy-wire codes for ' + r));
 
 /* ---- source wiring: pharmacy.html guard + AI gate + scoped demo ---- */
 const pharm = read('pharmacy.html');
@@ -140,11 +140,11 @@ ok(team.includes('Pharmacist</th>'), 'team.html permissions matrix pharmacist co
 ok(team.includes('Pharmacy Registers (H1)'), 'team.html matrix pharmacy register row');
 ok(team.includes('Pharmacy Licence / Public Page'), 'team.html matrix licence row');
 const guard = read('lib/auth-guard.js');
-ok(guard.includes("'pharmacist':") && guard.includes('pharmacy.html'),
-   'auth-guard pharmacist pharmacy pages');
-ok(guard.includes("'cashier':") && guard.includes("'viewer':"),
-   'auth-guard cashier/viewer pharmacy pages');
-ok(guard.includes('UI gates only'), 'auth-guard honest about UI-only enforcement');
+ok(guard.includes("'pharmacy.html': ['pharmacist','cashier','viewer']"),
+   'auth-guard pharmacy page roles');
+ok(guard.includes("'reports.html': ['pharmacist','viewer']"),
+   'auth-guard reports roles (cashier blocked)');
+ok(guard.includes('UX layer only'), 'auth-guard honest about UX-only enforcement');
 
 /* ---- no other global pharmacy cache (demo key + lang pref only) ---- */
 ['lib/pharmacy-core.js','lib/pharmacy-builder.js','lib/pharmacy-data.js',

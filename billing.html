@@ -1,6 +1,7 @@
 ﻿<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=127"></script>
 <script src="einvoice.js"></script>
 <meta charset="UTF-8">
 <script>
@@ -51,6 +52,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 <script src="lang.js"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
+<script src="lib/stock-movement.js?v=batch2-20270102"></script>
+<script src="lib/plan-truth.js"></script><!-- one price/quota truth -->
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-swr.js?v=1"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
@@ -563,6 +566,7 @@ html,body{height:100%;overflow:hidden}
 
 </style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <div id="app">
@@ -750,6 +754,10 @@ html,body{height:100%;overflow:hidden}
       <input class="pos-srch-inp" id="pos-search-inp" placeholder="🔍 Search by name or code..." oninput="filterPOS(this.value)" style="flex:1">
       <button onclick="openScanner()" style="flex-shrink:0;width:42px;height:42px;border-radius:10px;background:var(--surf2);border:1.5px solid var(--bord);color:var(--text);font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="Scan Barcode">📷</button>
     </div>
+    <div id="pos-held-bar" style="display:none;margin:8px 12px 0;padding:10px 12px;border-radius:12px;background:var(--surf2);border:1.5px solid var(--bord);align-items:center;gap:10px">
+      <span id="pos-held-label" style="flex:1;font-size:13px;font-weight:800">⏸️ Held bills</span>
+      <button onclick="openHeldBills()" style="padding:8px 16px;border-radius:9px;border:0;background:linear-gradient(135deg,var(--acc),#FF8A00);color:#fff;font-weight:800;cursor:pointer">View / Resume</button>
+    </div>
     <div id="pos-pending-sync" style="display:none;margin:8px 12px 0;padding:10px 12px;border-radius:12px;background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;font-size:13px;font-weight:700"></div>
     <div class="pos-cats" id="pos-cats">
       <div class="cat-chip on" onclick="filterCat('all',this)">All</div>
@@ -763,6 +771,7 @@ html,body{height:100%;overflow:hidden}
       <div class="pos-cart-panel" id="pos-cart-panel">
         <div class="cart-hd">
           <div class="cart-title">🛒 Cart</div>
+          <button class="cart-clear" onclick="parkCurrentBill()" title="Hold this bill and start another">⏸️ Hold</button>
           <button class="cart-clear" onclick="clearCart()">Clear</button>
         </div>
         <div class="cart-list" id="cart-list">
@@ -852,7 +861,7 @@ html,body{height:100%;overflow:hidden}
     <div class="handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
       <div class="sheet-title" style="margin-bottom:0">🛒 Cart</div>
-      <button onclick="clearCart()" style="font-size:12px;color:var(--acc2);font-weight:700;background:none;border:none;cursor:pointer">Clear</button>
+      <span><button onclick="parkCurrentBill();closeModal('pos-cart-sheet')" style="font-size:12px;color:var(--acc);font-weight:800;background:none;border:none;cursor:pointer;margin-right:14px">⏸️ Hold</button><button onclick="clearCart()" style="font-size:12px;color:var(--acc2);font-weight:700;background:none;border:none;cursor:pointer">Clear</button></span>
     </div>
     <div id="cart-sheet-list" style="max-height:40vh;overflow-y:auto;margin-bottom:12px"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -860,6 +869,17 @@ html,body{height:100%;overflow:hidden}
       <div class="cart-total-val" id="cart-sheet-total">₹0</div>
     </div>
     <button class="btn-pri" onclick="closeModal('pos-cart-sheet');posCheckout()">🧾 Bill Now</button>
+    <div style="height:8px"></div>
+  </div>
+</div>
+
+<!-- ══ HELD BILLS MODAL (batch 2 hold/park) ══ -->
+<div class="overlay" id="held-bills-modal">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-title">⏸️ Held Bills</div>
+    <div id="held-bills-list" style="max-height:60vh;overflow-y:auto"></div>
+    <button class="btn-sec" onclick="closeModal('held-bills-modal')" style="width:100%;margin-top:8px">Close</button>
     <div style="height:8px"></div>
   </div>
 </div>
@@ -1030,6 +1050,270 @@ function _pharmShop(){
 }
 function _pharmIsItem(id){ return !!(window.PharmacyWire&&PharmacyWire.isPharmItemId(id)); }
 function _pharmBillProductId(id){ return _pharmIsItem(id)?null:(id||null); }
+
+/* ══ Batch 2 (overall-final): stock exactly-once, cost snapshot,
+   khata customer_id, free-limit gate, hold/park bill.
+   Pure decisions live in lib/stock-movement.js (SbpStock). ══ */
+function _snapForItem(it){
+  // Resolve cost sources at sale time; never invent a cost.
+  const pid=it.productId||it.product_id||'';
+  const pos=(_posItems||[]).find(x=>String(x.id)===String(pid))
+    ||(_posItems||[]).find(x=>(x.name||'').toLowerCase()===String(it.nm||it.item_name||'').toLowerCase());
+  let medicine=null,batch=null;
+  if(_pharmIsItem(pid)){
+    const medId=pid.slice(6);
+    medicine=(window._pharmMedicines||[]).find(m=>String(m.id)===String(medId))||(pos&&pos._medicine)||null;
+    const batches=(window._pharmBatches||[]).filter(b=>String(b.medicineId||b.medicine_id)===String(medId)&&(parseFloat(b.qty)||0)>0);
+    batch=batches[0]||null; // FEFO-first sellable batch cost/PTR
+  }
+  const kind=it.kind||'product';
+  return SbpStock.costSnapshot(it,{
+    product:pos||{}, medicine:medicine||{}, batch:batch||{},
+    dish:(kind==='dish'||kind==='menu')?(pos||{}):{},
+    service:kind==='service'?(pos||{}):{}});
+}
+function _billItemRow(billId,it){
+  const snap=_snapForItem(it);
+  return {bill_id:billId,item_name:it.nm||it.item_name,qty:it.q!=null?it.q:it.qty,
+    rate:it.r!=null?it.r:it.rate,gst_rate:it.nm?it.rate:(it.gst_rate||0),
+    discount:it.disc||it.discount||0,line_total:parseFloat(it.tot||it.line_total||0),
+    gst_amount:parseFloat(it.lineGST||it.gst_amount||0),kind:it.kind||'product',
+    // Pharmacy product_id stays NULL: void RPC restores core stock by
+    // product_id, a medicine id there could corrupt the restore.
+    // Identity is snapshotted in medicine_id/item_id (migration 129).
+    product_id:_pharmBillProductId(it.productId||it.product_id),
+    service_id:it.serviceId||it.service_id||null,
+    room_type_id:it.roomTypeId||it.room_type_id||null,
+    booking_id:it.bookingId||it.booking_id||null,
+    unit:it.unit||'piece',qty_unit_label:it.qtyUnitLabel||it.qty_unit_label||null,
+    cost_price:snap.cost_price,cost_source:snap.cost_source,
+    cost_estimated:snap.cost_estimated,item_name_snapshot:snap.item_name_snapshot,
+    item_id:snap.item_id,medicine_id:snap.medicine_id};
+}
+async function _insertBillItems(rows){
+  if(!rows.length) return {error:null};
+  let res=await _sb.from('bill_items').insert(rows);
+  if(!res.error) return res;
+  const msg=String(res.error.message||'');
+  if(/column .* does not exist|cost_price|cost_source|cost_estimated|item_name_snapshot|item_id|medicine_id/i.test(msg)){
+    // Pre-migration-129 DB: strip snapshot columns, keep the bill whole.
+    console.warn('[bill_items] snapshot columns missing — run migration 129',res.error);
+    const stripped=rows.map(r=>{const c={...r};['cost_price','cost_source','cost_estimated','item_name_snapshot','item_id','medicine_id'].forEach(k=>delete c[k]);return c;});
+    res=await _sb.from('bill_items').insert(stripped);
+    if(!res.error) return res;
+  }
+  if(/column .* does not exist|kind|product_id|service_id|room_type_id|qty_unit_label/i.test(String(res.error.message||''))){
+    const legacy=rows.map(r=>({bill_id:r.bill_id,item_name:r.item_name,qty:r.qty,rate:r.rate,
+      gst_rate:r.gst_rate,discount:r.discount,line_total:r.line_total,gst_amount:r.gst_amount}));
+    return _sb.from('bill_items').insert(legacy);
+  }
+  return res;
+}
+/* Khata identity: phone first, unique name only; ambiguous same-name
+   stays unassigned (walk-in bucket) instead of guessing a person. */
+async function _resolveBillCustomer(name,wa,gstin){
+  if(!name||SbpStock.isWalkInName(name)) return null;
+  let cust=SbpStock.resolveCustomer(_custs,name,wa);
+  if(!cust){
+    const sameName=_custs.filter(c=>(c.name||'').toLowerCase()===name.trim().toLowerCase());
+    const phone=String(wa||'').replace(/\D/g,'').slice(-10);
+    if(sameName.length&&phone.length<10) return null; // ambiguous, no phone
+    cust=await sbpAutoSaveCustomer(name,wa||'',gstin||'');
+  }
+  return (cust&&cust.id&&!String(cust.id).startsWith('local_'))?cust:null;
+}
+function _reconcileCustomerBalance(cust){
+  // customers.balance is a CACHE only; truth is derived from bills.
+  if(!cust) return;
+  const bills=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
+  const derived=SbpStock.derivedBalance(bills,cust,_custs);
+  const ci=_custs.findIndex(c=>String(c.id)===String(cust.id));
+  if(ci>=0){_custs[ci].balance=derived;
+    SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);}
+  if(navigator.onLine&&_sb&&cust.id&&!String(cust.id).startsWith('local_')){
+    _sb.from('customers').update({balance:derived}).eq('id',cust.id)
+      .then(r=>{if(r.error)console.warn('balance cache reconcile failed',r.error);}).catch(()=>{});
+  }
+  return derived;
+}
+function _stockRegistry(){
+  try{return JSON.parse(localStorage.getItem('sbp_stock_applied_'+(_shopId||localStorage.getItem('sbp_shop_id')||'shop'))||'[]');}
+  catch(e){return [];}
+}
+function _saveStockRegistry(reg){
+  try{localStorage.setItem('sbp_stock_applied_'+(_shopId||localStorage.getItem('sbp_shop_id')||'shop'),
+    JSON.stringify(reg.slice(-500)));}catch(e){}
+}
+/* Apply bill stock deltas exactly once. opts.serverOnly: local stock
+   was already moved (offline save), only the server catches up and
+   the stock_movements unique key is the guard. Oversell is warned
+   loudly, never silently clamped. */
+async function _applyStockDeltas(deltas,opts){
+  opts=opts||{}; const warnings=[];
+  if(!deltas||!deltas.length) return warnings;
+  const reg=_stockRegistry();
+  let products=[]; try{products=JSON.parse(localStorage.getItem('sbp_products')||'[]');}catch(e){}
+  let localChanged=false;
+  for(const d of deltas){
+    const key=SbpStock.movementKey({shopId:_shopId||localStorage.getItem('sbp_shop_id'),
+      billId:opts.billId,reason:opts.reason||'sale',version:opts.version||'v1',itemKey:d.key});
+    if(!opts.serverOnly&&!SbpStock.applyOnce(reg,key)) continue; // already applied
+    const pIdx=d.productId?products.findIndex(p=>String(p.id)===String(d.productId))
+      :products.findIndex(p=>(p.name||'').toLowerCase()===String(d.name||'').toLowerCase());
+    const prod=pIdx>=0?products[pIdx]:null;
+    if(!opts.serverOnly){
+      if(prod){
+        const cur=parseFloat(prod.stock_qty||0);
+        if(d.delta>cur) warnings.push(d.name+': sold '+d.delta+', only '+cur+' in stock (oversell)');
+        prod.stock_qty=Math.max(0,cur-d.delta); localChanged=true;
+        const pi=(_posItems||[]).findIndex(p=>String(p.id)===String(prod.id));
+        if(pi>=0)_posItems[pi].stock_qty=prod.stock_qty;
+      }else if(d.delta>0){
+        warnings.push(d.name+': no stock record found — stock not deducted');
+      }
+    }
+    if(_sb&&navigator.onLine&&opts.billId&&!String(opts.billId).startsWith('local_')){
+      // Movement row first: unique idempotency_key = server guard.
+      let duplicate=false,movementOk=false;
+      try{
+        const mv=await _sb.from('stock_movements').insert({shop_id:_shopId,
+          bill_id:opts.billId,item_key:d.key,qty_delta:d.delta,
+          reason:opts.reason||'sale',idempotency_key:key,
+          product_id:d.productId?String(d.productId):null,product_name:d.name,
+          move_type:d.delta>0?'sale':'return',qty:Math.abs(d.delta),
+          move_date:sbpToday()});
+        if(mv.error){
+          if(/duplicate|unique/i.test(String(mv.error.message||''))) duplicate=true;
+          else console.warn('stock movement insert failed (migration 129?)',mv.error);
+        }else movementOk=true;
+      }catch(e){console.warn('stock movement insert threw',e);}
+      if(duplicate) continue; // server already moved this stock
+      const pid=(prod&&prod.id)||d.productId;
+      if(pid&&!String(pid).startsWith('local_')&&!String(pid).startsWith('temp_')){
+        try{
+          let base=prod?parseFloat(prod.stock_qty||0):null;
+          if(opts.serverOnly||base==null){
+            const cur=await _sb.from('products').select('stock_qty').eq('id',pid).maybeSingle();
+            base=cur.data?parseFloat(cur.data.stock_qty||0):0;
+            if(d.delta>base) warnings.push(d.name+': sold '+d.delta+', only '+base+' in stock on server (oversell)');
+            base=Math.max(0,base-d.delta);
+          }
+          const up=await _sb.from('products').update({stock_qty:base}).eq('id',pid);
+          if(up.error) warnings.push(d.name+': server stock update failed — '+up.error.message);
+        }catch(e){warnings.push(d.name+': server stock update failed — '+(e.message||e));}
+      }
+      void movementOk;
+    }
+  }
+  _saveStockRegistry(reg);
+  if(localChanged){localStorage.setItem('sbp_products',JSON.stringify(products));
+    try{const sid=localStorage.getItem('sbp_shop_id');if(sid)localStorage.setItem('sbp_products_'+sid,JSON.stringify(products));}catch(e){}}
+  if(warnings.length) toast('⚠️ Stock warning: '+warnings.join('; '),'e',9000);
+  return warnings;
+}
+async function _stockForBill(oldItems,newItems,billId,reason,version){
+  return _applyStockDeltas(SbpStock.computeDeltas(oldItems||[],newItems||[]),
+    {billId:billId,reason:reason||'sale',version:version||'v1'});
+}
+/* Free-plan client gate: warn at 80, block at 100 bills this month.
+   Server trigger (batch 1, migration 128) is the real enforcement. */
+async function _checkFreeBillLimit(isEdit){
+  if(isEdit) return true;
+  try{
+    if(window.SBPPlanTruth&&typeof window.SBPPlanTruth.checkBillLimit==='function'){
+      const r=await window.SBPPlanTruth.checkBillLimit();
+      if(r&&(r.blocked||r.allowed===false)){
+        toast('🚫 Free plan limit reached ('+(r.count!=null?r.count:100)+'/100 bills this month). Upgrade to Business ₹499/month for unlimited bills.','e',9000);
+        return false;
+      }
+      if(r&&r.warn) toast('⚠️ Free plan: '+(r.count||'')+'/100 bills used this month. Upgrade to Business ₹499/month for unlimited bills.','e',7000);
+      return true;
+    }
+    if(typeof isFree==='function'&&!isFree()) return true;
+    let count=null;
+    const monthStart=sbpToday().slice(0,7)+'-01';
+    if(_sb&&navigator.onLine&&_shopId){
+      const res=await _sb.from('bills').select('id',{count:'exact',head:true})
+        .eq('shop_id',_shopId).gte('created_at',monthStart+'T00:00:00')
+        .neq('status','Voided');
+      if(!res.error&&res.count!=null) count=res.count;
+    }
+    if(count==null){
+      const cached=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
+      count=cached.filter(b=>String(b.invoice_date||b.created_at||'').slice(0,7)===sbpToday().slice(0,7)
+        &&String(b.status||'').toLowerCase()!=='voided').length;
+    }
+    const d=SbpStock.freeLimitDecision(count,100);
+    if(d.block){
+      toast('🚫 Free plan limit reached ('+d.count+'/100 bills this month). Upgrade to Business ₹499/month for unlimited bills — Plans & Pricing in the menu.','e',9000);
+      return false;
+    }
+    if(d.warn) toast('⚠️ Free plan: '+d.count+'/100 bills used this month ('+d.remaining+' left). Upgrade to Business ₹499/month for unlimited bills.','e',7000);
+    return true;
+  }catch(e){console.warn('free-limit check failed, allowing save',e);return true;}
+}
+/* ── Hold / park bill: localStorage per shop + user, counter-speed ── */
+function _heldKey(){return SbpStock.holdKey(_shopId||localStorage.getItem('sbp_shop_id'),
+  (_user&&(_user.id||_user.email))||localStorage.getItem('sbp_user_email')||'device');}
+function _heldList(){try{return JSON.parse(localStorage.getItem(_heldKey())||'[]');}catch(e){return[];}}
+function _saveHeld(list){try{localStorage.setItem(_heldKey(),JSON.stringify(list));}catch(e){}}
+function parkCurrentBill(){
+  const keys=Object.keys(cart);
+  if(!keys.length){toast('Cart is empty — nothing to hold','e');return;}
+  const items=keys.map(id=>{const it=_posItems.find(p=>String(p.id)===String(id));
+    return it?{id:id,name:it.name,qty:cart[id],price:it.price}:null;}).filter(Boolean);
+  const total=items.reduce((s,i)=>s+i.price*i.qty,0);
+  const custName=(document.getElementById('pco-cust-name')?.value||'').trim();
+  const entry={label:custName||('Held bill '+( _heldList().length+1)),
+    customer_name:custName,customer_wa:(document.getElementById('pco-cust-wa')?.value||'').trim(),
+    cart:{...cart},items:items,total:total};
+  _saveHeld(SbpStock.parkBill(_heldList(),entry));
+  cart={};renderCart();renderPOS(document.getElementById('pos-search-inp')?.value||'');
+  toast('⏸️ Bill held — tap Held Bills to resume','s',3500);
+}
+function _renderHeldBar(){
+  const bar=document.getElementById('pos-held-bar'); if(!bar) return;
+  const held=_heldList();
+  bar.style.display=held.length?'flex':'none';
+  const lbl=document.getElementById('pos-held-label');
+  if(lbl) lbl.textContent='⏸️ '+held.length+' held bill'+(held.length>1?'s':'');
+}
+function openHeldBills(){
+  const held=_heldList();
+  const list=document.getElementById('held-bills-list'); if(!list) return;
+  list.innerHTML=held.length?held.map(h=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--bord);border-radius:14px;margin-bottom:8px;background:var(--surf2)">
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:800;font-size:14px">${escHtml(h.label||'Held bill')}</div>
+        <div style="font-size:11px;color:var(--t2)">${(h.items||[]).length} item(s) · ₹${(h.total||0).toLocaleString('en-IN')} · ${escHtml(String(h.parked_at||'').slice(11,16))}</div>
+        <div style="font-size:11px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml((h.items||[]).map(i=>i.name+' ×'+i.qty).join(', '))}</div>
+      </div>
+      <button onclick="resumeHeldBill('${SbpEscape.js(h.id)}')" style="padding:10px 16px;border-radius:11px;border:0;background:linear-gradient(135deg,var(--acc),#FF8A00);color:#fff;font-weight:800;cursor:pointer">Resume</button>
+      <button onclick="deleteHeldBill('${SbpEscape.js(h.id)}')" aria-label="Delete held bill" style="padding:10px 12px;border-radius:11px;border:1px solid var(--bord);background:transparent;color:var(--acc2);font-weight:800;cursor:pointer">✕</button>
+    </div>`).join('')
+    :'<div style="text-align:center;padding:24px;color:var(--t2);font-size:13px">No held bills. Tap Hold to park the current cart.</div>';
+  openModal('held-bills-modal');
+}
+function resumeHeldBill(id){
+  if(Object.keys(cart).length&&!confirm('Current cart will be replaced by the held bill. Continue?')) return;
+  const r=SbpStock.resumeBill(_heldList(),id);
+  if(!r.entry){toast('Held bill not found','e');return;}
+  _saveHeld(r.list);
+  cart={}; let missing=0;
+  Object.keys(r.entry.cart||{}).forEach(pid=>{
+    if(_posItems.find(p=>String(p.id)===String(pid))) cart[pid]=r.entry.cart[pid];
+    else missing++;
+  });
+  closeModal('held-bills-modal');
+  renderCart();renderPOS(document.getElementById('pos-search-inp')?.value||'');
+  toast('▶️ Held bill resumed'+(missing?' ('+missing+' item(s) no longer available, skipped)':''),'s',4000);
+}
+function deleteHeldBill(id){
+  if(!confirm('Delete this held bill?')) return;
+  _saveHeld(SbpStock.deleteParked(_heldList(),id));
+  openHeldBills(); _renderHeldBar();
+}
+
 function _pharmPersistProducts(){
   // Persist core products only — merged medicine items must not enter cache.
   const core=_posItems.filter(p=>!_pharmIsItem(p.id));
@@ -1049,15 +1333,13 @@ function _pharmApplyPosData(data){
   window._pharmMedicines=(data&&data.medicines)||[];
   window._pharmBatches=(data&&data.batches)||[];
   window._pharmPharmacistId=(data&&data.pharmacistId)||null;
-  window._pharmPharmacistName=(data&&data.pharmacistName)||'';
   _pharmMergeLoaded();
   if(document.getElementById('pos-grid')) renderPOS(document.getElementById('pos-search-inp')?.value||'');
 }
 function _pharmPersistPosCache(){
   if(window.SbpSwr&&_shopId) SbpSwr.write(localStorage,'sbp_pharm_pos',_shopId,
     {medicines:window._pharmMedicines||[],batches:window._pharmBatches||[],
-     pharmacistId:window._pharmPharmacistId||null,
-     pharmacistName:window._pharmPharmacistName||''});
+     pharmacistId:window._pharmPharmacistId||null});
 }
 async function _pharmLoadIntoPOS(force){
   if(!_pharmShop()) return;
@@ -1275,6 +1557,8 @@ function addItem(prefill){
     if(prefill.kind==='service' && prefill.id) d.dataset.serviceId = prefill.id;
     if(prefill.kind==='room'    && prefill.id) d.dataset.roomTypeId = prefill.id;
     if(prefill.unit) d.dataset.unit = prefill.unit;
+    if(prefill.cost_price!=null) d.dataset.costPrice = prefill.cost_price;
+    if(prefill.dish_cost!=null) d.dataset.costPrice = prefill.dish_cost;
     calcTotals();
   } else {
     // Default new row is treated as a product (matches pre-019 behaviour)
@@ -1364,6 +1648,7 @@ function selectItemSuggestion(el,productId){
   row.dataset.kind = 'product';
   row.dataset.productId = p.id || '';
   row.dataset.unit = p.unit || 'piece';
+  if(p.cost_price!=null) row.dataset.costPrice = p.cost_price;
   el.closest('.item-suggestions').classList.remove('show');
   calcTotals();
   row.querySelector('.it-qty').focus();
@@ -1435,7 +1720,8 @@ function gatherBill(){
       serviceId:   row.dataset.serviceId   || null,
       roomTypeId:  row.dataset.roomTypeId  || null,
       unit:        row.dataset.unit        || null,
-      qtyUnitLabel: row.dataset.qtyUnitLabel || null
+      qtyUnitLabel: row.dataset.qtyUnitLabel || null,
+      cost_price:  row.dataset.costPrice!=null?parseFloat(row.dataset.costPrice):null
     });
   });
 
@@ -1956,10 +2242,13 @@ async function sbpAutoSaveCustomer(name, phone, gstin) {
   const cleanName = name.trim();
   const cleanPhone = (phone || '').replace(/\D/g, '').slice(-10);
   // Already in list?
-  let existing = _custs.find(c => (c.name||'').toLowerCase().trim() === cleanName.toLowerCase());
-  if (!existing && cleanPhone.length >= 10)
-    existing = _custs.find(c => String(c.whatsapp||c.phone||'').replace(/\D/g,'').slice(-10) === cleanPhone);
+  // Batch 2: phone identity first; name only when unique, so two
+  // same-name customers never merge into one khata.
+  let existing = SbpStock.resolveCustomer(_custs, cleanName, cleanPhone);
   if (existing) return existing;
+  if (cleanPhone.length < 10 &&
+      _custs.some(c => (c.name||'').toLowerCase().trim() === cleanName.toLowerCase()))
+    return null; // ambiguous same-name, no phone — do not guess
   const shopId = _shopId || localStorage.getItem('sbp_shop_id');
   const newC = {
     shop_id: shopId, name: cleanName,
@@ -2000,8 +2289,13 @@ async function confirmSettle(){
   btn.disabled=true;btn.textContent='⏳ Saving...';
 
   try{
+    if(!(await _checkFreeBillLimit(!!window._editBillId))){
+      btn.disabled=false;btn.textContent='✅ Confirm & Save — '+_payMethod;return;
+    }
+    const _billCust=await _resolveBillCustomer(b.nm,b.wa,b.custGSTIN||b.gst||'');
     const billData={
       shop_id:_shopId,invoice_no:b.invno,invoice_date:b.invdate,due_date:b.duedate||null,
+      customer_id:_billCust?_billCust.id:null,
       customer_name:b.nm,customer_wa:b.wa,customer_gstin:b.custGSTIN||b.gst||'',
       payment_mode:_payMethod,status,
       cash_tendered:_payMethod==='Cash'?sbpReadCashMeta('bm-cash-paid',b.grand).tendered:null,
@@ -2032,7 +2326,7 @@ async function confirmSettle(){
       // ════════════════════════════════════════════
       const updatePayload={
         invoice_date:billData.invoice_date,due_date:billData.due_date,
-        customer_name:billData.customer_name,customer_wa:billData.customer_wa,
+        customer_id:billData.customer_id,customer_name:billData.customer_name,customer_wa:billData.customer_wa,
         customer_gstin:billData.customer_gstin,payment_mode:billData.payment_mode,
         status:billData.status,subtotal:billData.subtotal,gst_amount:billData.gst_amount,
         discount:billData.discount,taxable_amount:billData.taxable_amount,item_discount:billData.item_discount,grand_total:billData.grand_total,
@@ -2050,17 +2344,8 @@ async function confirmSettle(){
             // Replace bill_items: delete old, insert new
             await _sb.from('bill_items').delete().eq('bill_id',editBillId);
             if(b.items.length){
-              await _sb.from('bill_items').insert(b.items.map(it=>({
-                bill_id:editBillId,item_name:it.nm,qty:it.q,rate:it.r,
-                gst_rate:it.rate,discount:it.disc||0,
-                line_total:parseFloat(it.tot),gst_amount:parseFloat(it.lineGST||0),
-                kind:           it.kind || 'product',
-                product_id:     _pharmBillProductId(it.productId),
-                service_id:     it.serviceId   || null,
-                room_type_id:   it.roomTypeId  || null,
-                unit:           it.unit        || null,
-                qty_unit_label: it.qtyUnitLabel || null
-              })));
+              const _ir=await _insertBillItems(b.items.map(it=>_billItemRow(editBillId,it)));
+              if(_ir.error) toast('⚠️ Bill updated but items not stored: '+_ir.error.message,'e',6000);
             }
             savedBill={...updatePayload,id:editBillId};
           }
@@ -2114,40 +2399,11 @@ async function confirmSettle(){
             // Previously this could fail silently if migration 020 columns
             // (kind/product_id/etc.) didn't exist, leaving bills with no items.
             try {
-              const fullPayload = b.items.map(it=>({
-                bill_id:data.id,item_name:it.nm,qty:it.q,rate:it.r,
-                gst_rate:it.rate,discount:it.disc||0,
-                line_total:parseFloat(it.tot),gst_amount:parseFloat(it.lineGST||0),
-                kind:           it.kind || 'product',
-                product_id:     _pharmBillProductId(it.productId),
-                service_id:     it.serviceId   || null,
-                room_type_id:   it.roomTypeId  || null,
-                booking_id:     it.bookingId   || null,
-                unit:           it.unit        || null,
-                qty_unit_label: it.qtyUnitLabel || null
-              }));
-              const { error: itemErr } = await _sb.from('bill_items').insert(fullPayload);
+              const { error: itemErr } = await _insertBillItems(
+                b.items.map(it=>_billItemRow(data.id,it)));
               if (itemErr) {
-                // If it's a "column does not exist" error, fall back to legacy columns
-                // so at least the items save. Migration 023 should be run to fix permanently.
-                if (String(itemErr.message||'').match(/column .* does not exist|kind|product_id|service_id|room_type_id|qty_unit_label/i)) {
-                  console.warn('[bill_items] new columns missing — falling back to legacy. Run migration 023.', itemErr);
-                  const legacyPayload = b.items.map(it=>({
-                    bill_id:data.id,item_name:it.nm,qty:it.q,rate:it.r,
-                    gst_rate:it.rate,discount:it.disc||0,
-                    line_total:parseFloat(it.tot),gst_amount:parseFloat(it.lineGST||0)
-                  }));
-                  const { error: legacyErr } = await _sb.from('bill_items').insert(legacyPayload);
-                  if (legacyErr) {
-                    console.error('[bill_items] legacy insert also failed:', legacyErr);
-                    if(typeof toast==='function') toast('⚠️ Bill saved but items not stored: '+(legacyErr.message||'unknown error'),'e',6000);
-                  } else {
-                    if(typeof toast==='function') toast('⚠️ Bill saved (legacy mode — run migration 023)','w',4000);
-                  }
-                } else {
-                  console.error('[bill_items] insert failed:', itemErr);
-                  if(typeof toast==='function') toast('⚠️ Bill saved but items not stored: '+(itemErr.message||'unknown error'),'e',6000);
-                }
+                console.error('[bill_items] insert failed:', itemErr);
+                if(typeof toast==='function') toast('⚠️ Bill saved but items not stored: '+(itemErr.message||'unknown error'),'e',6000);
               }
             } catch(e) {
               console.error('[bill_items] insert threw:', e);
@@ -2219,30 +2475,19 @@ async function confirmSettle(){
       }
     }
 
-    // FIX #15 — Deduct stock for matched products in manual mode (was missing)
-    // Batch 019: skip non-product items (services + rooms have no stock concept)
+    // Batch 2 stock exactly-once: new bill deducts its items; EDIT
+    // applies ONLY old-vs-new delta. If bills.html reopened the bill
+    // first, server already restored stock, so the baseline is empty
+    // and the full new qty deducts — same net, never double.
     try {
-      const products = JSON.parse(localStorage.getItem('sbp_products')||'[]');
-      let stockChanged = false;
-      for(const it of (b.items||[])){
-        // Only products deduct stock — services & rooms skip this entirely
-        if((it.kind || 'product') !== 'product') continue;
-        let pIdx = -1;
-        if(it.productId) pIdx = products.findIndex(p => String(p.id)===String(it.productId));
-        if(pIdx<0 && it.nm) pIdx = products.findIndex(p => (p.name||'').toLowerCase().trim()===String(it.nm).toLowerCase().trim());
-        if(pIdx<0) continue;
-        const cur = parseFloat(products[pIdx].stock_qty||0);
-        const newStock = Math.max(0, cur - parseFloat(it.q||0));
-        if(cur !== newStock){
-          products[pIdx].stock_qty = newStock;
-          stockChanged = true;
-          if(_sb && online && products[pIdx].id && !String(products[pIdx].id).startsWith('local_')){
-            try { await _sb.from('products').update({stock_qty:newStock}).eq('id', products[pIdx].id); } catch(e){}
-          }
-        }
-      }
-      if(stockChanged){ localStorage.setItem('sbp_products', JSON.stringify(products)); try{ var _sid=localStorage.getItem('sbp_shop_id'); if(_sid) localStorage.setItem('sbp_products_'+_sid, JSON.stringify(products)); }catch(e){} }
-    } catch(e){ console.warn('Stock deduction failed:', e.message); }
+      const _oldItems=(isEditMode&&!window._editBillStockRestored)
+        ?(window._editBillOldItems||[]):[];
+      await _stockForBill(_oldItems,b.items||[],
+        savedBill&&savedBill.id,isEditMode?'edit':'sale',
+        isEditMode?('edit-'+Date.now()):'v1');
+      window._editBillOldItems=null;window._editBillStockRestored=false;
+    } catch(e){ console.warn('Stock movement failed:', e.message);
+      toast('⚠️ Stock could not be updated: '+e.message,'e',7000); }
 
     // FIX #10 — Auto-record cash receipts in Cash Register if open today
     try {
@@ -2251,24 +2496,8 @@ async function confirmSettle(){
       }
     } catch(e){}
 
-    // ── Update customer balance if credit (both modes) ──
-    // FIX #9 — Match by ID first, phone, then name
-    if(balance>0){
-      let cust = null;
-      if(b.customer_id) cust = _custs.find(c => String(c.id)===String(b.customer_id));
-      if(!cust && b.wa) {
-        const phone = String(b.wa).replace(/\D/g,'').slice(-10);
-        if(phone) cust = _custs.find(c => String(c.whatsapp||c.phone||'').replace(/\D/g,'').slice(-10)===phone);
-      }
-      if(!cust && b.nm) cust = _custs.find(c => c.name===b.nm);
-      if(cust){
-        const newBal=(parseFloat(cust.balance)||0)+balance;
-        if(online&&cust.id&&!String(cust.id).startsWith('local_'))
-          if(_sb)await _sb.from('customers').update({balance:newBal}).eq('id',cust.id);
-        cust.balance=newBal;
-        SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);
-      }
-    }
+    // ── Khata: balance derived from bills, stored value is cache ──
+    if(_billCust) _reconcileCustomerBalance(_billCust);
 
     // ── AUTO-SAVE NEW CUSTOMER (injected fix) ──
     if (b.nm && b.nm.trim() && b.nm.trim() !== 'Walk-in Customer') {
@@ -3244,6 +3473,7 @@ function renderCart(){
   if(cartTotalEl)cartTotalEl.textContent=totalStr;
   if(cartSheetTotalEl)cartSheetTotalEl.textContent=totalStr;
   if(fabCountEl)fabCountEl.textContent=totalCount;
+  _renderHeldBar();
 }
 
 function openCartSheet(){openModal('pos-cart-sheet')}
@@ -3467,10 +3697,17 @@ function _renderPendingSyncBanner(){
     '<button onclick="retryPendingSync(this)" style="margin-left:8px;padding:6px 14px;border-radius:8px;border:0;background:#f59e0b;color:#fff;font-weight:800;cursor:pointer">Retry Sync</button>'+
     '<button onclick="discardPendingLocalBills()" style="margin-left:6px;padding:6px 12px;border-radius:8px;border:1.5px solid #f59e0b;background:transparent;color:#92400e;font-weight:800;cursor:pointer">Discard local copy</button>';
 }
-function discardPendingLocalBills(){
+async function discardPendingLocalBills(){
   const pend=_pendingSyncBills().filter(b=>String(b.id).startsWith('local_'));
   if(!pend.length){ toast('No local-only bill to discard. Server bills cannot be discarded here.','e',6000); return; }
-  if(!confirm('Discard '+pend.length+' local-only bill(s)? They were never saved on the server and stock was never deducted. You will need to make the bill again.')) return;
+  const _deducted=pend.filter(b=>b._stockDeductedLocally);
+  if(!confirm('Discard '+pend.length+' local-only bill(s)? They were never saved on the server.'
+    +(_deducted.length?' Local stock for '+_deducted.length+' bill(s) WAS deducted on this device and will be restored.':' Stock was not deducted for them.')
+    +' You will need to make the bill again.')) return;
+  for(const b of _deducted){
+    // Reverse the local deduction exactly once (registry-guarded).
+    await _stockForBill(b.bill_items||[],[],b.id,'discard-restore','v1');
+  }
   const cached=SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'))
     .filter(b=>!pend.some(x=>String(x.id)===String(b.id)));
   SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
@@ -3521,16 +3758,13 @@ async function retryPendingSync(btn){
         delete row.created_at; delete row.pending_sync;
         delete row.pending_pharmacy_sync; delete row._pharmSale;
         delete row._pharmPharmacistId; delete row.audit_log;
+        delete row._stockDeductedLocally; delete row._coreStockSynced;
         const ins=await SbpCache.insertBill(_sb,row);
         if(ins.error) throw new Error(SbpCache.friendlyBillError(ins.error));
         serverId=ins.data.id;
-        const items=(bill.bill_items||[]).map(it=>({bill_id:serverId,item_name:it.nm||it.item_name,
-          qty:it.q||it.qty,rate:it.r||it.rate,gst_rate:it.rate&&it.nm?it.rate:(it.gst_rate||0),
-          discount:it.disc||it.discount||0,line_total:parseFloat(it.tot||it.line_total||0),
-          gst_amount:it.lineGST||it.gst_amount||0,kind:'product',
-          product_id:_pharmBillProductId(it.productId),unit:it.unit||'piece'}));
+        const items=(bill.bill_items||[]).map(it=>_billItemRow(serverId,it));
         if(items.length){
-          const ir=await _sb.from('bill_items').insert(items);
+          const ir=await _insertBillItems(items);
           if(ir.error){ await _sb.from('bills').delete().eq('id',serverId);
             throw new Error('Bill items could not be saved: '+ir.error.message); }
         }
@@ -3544,11 +3778,18 @@ async function retryPendingSync(btn){
         if(reg.error||!(reg.data||[]).length){
           const PD=window.PharmacyData||window.SBPPharmacyData;
           await PD.create(_sb).recordSale(_shopId,sale,
-            {pharmacistId:bill._pharmPharmacistId||window._pharmPharmacistId||null,pharmacistName:window._pharmPharmacistName||'',skipBridge:true});
+            {pharmacistId:bill._pharmPharmacistId||window._pharmPharmacistId||null,skipBridge:true});
         }
       }
+      // Batch 2: core (non-pharmacy) stock catches up on retry too —
+      // local stock moved at offline save, server moves now, once
+      // (stock_movements idempotency key + _coreStockSynced flag).
+      if(!bill._coreStockSynced){
+        await _applyStockDeltas(SbpStock.computeDeltas([],bill.bill_items||[]),
+          {billId:serverId,reason:'offline-retry',version:'v1',serverOnly:true});
+      }
       cached=cached.map(b=>String(b.id)===String(bill.id)
-        ? {...b,id:serverId,pending_sync:false,pending_pharmacy_sync:false} : b);
+        ? {...b,id:serverId,pending_sync:false,pending_pharmacy_sync:false,_coreStockSynced:true} : b);
       SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
       done++;
     }
@@ -3573,7 +3814,7 @@ async function confirmPOSCheckout(){
     if(!item)return null;
     const lineAmt=item.price*(cart[id]||0);
     const _l=(pcoCalcTotal().calc.lines||[]).find(x=>String(x.item.id)===String(id))||{taxable:lineAmt,gst:0,lineTotal:lineAmt,billDiscount:0};
-    return{nm:item.name,q:cart[id],r:item.price,rate:item.gst_rate||0,disc:0,billDiscShare:_l.billDiscount,lineAmt,lineNet:_l.taxable,lineGST:_l.gst,tot:_l.lineTotal.toFixed(2),productId:item.id,hsn:item.hsn_code||''};
+    return{nm:item.name,q:cart[id],r:item.price,rate:item.gst_rate||0,disc:0,billDiscShare:_l.billDiscount,lineAmt,lineNet:_l.taxable,lineGST:_l.gst,tot:_l.lineTotal.toFixed(2),productId:item.id,hsn:item.hsn_code||'',kind:item.kind||'product',cost_price:item.cost_price!=null?item.cost_price:null};
   }).filter(Boolean);
 
   // Pharmacy: validate FEFO stock / MRP / DPCO / prescription before any bill is written.
@@ -3610,8 +3851,13 @@ async function confirmPOSCheckout(){
   btn.disabled=true;btn.textContent='⏳ Saving...';
 
   try{
+    if(!(await _checkFreeBillLimit(isEditMode))){
+      btn.disabled=false;btn.textContent='✅ Confirm — '+_pcoPayMethod+' · ₹'+grand.toLocaleString('en-IN');return;
+    }
+    const _posCust=await _resolveBillCustomer(custName,custWA,'');
     const billData={
       shop_id:_shopId,invoice_no:invNo,invoice_date:todayISO(),
+      customer_id:_posCust?_posCust.id:null,
       customer_name:custName,customer_wa:custWA,
       payment_mode:_pcoPayMethod,status:_pcoPayMethod==='Folio'?'Room Folio':status,
       cash_tendered:_pcoPayMethod==='Cash'?sbpReadCashMeta('pco-cash-paid',grand).tendered:null,
@@ -3630,12 +3876,13 @@ async function confirmPOSCheckout(){
     if(navigator.onLine&&_shopId){
       if(isEditMode){
         // ── EDIT MODE: UPDATE existing bill ──
-        const updatePayload={customer_name:billData.customer_name,customer_wa:billData.customer_wa,payment_mode:billData.payment_mode,status:billData.status,subtotal:billData.subtotal,gst_amount:billData.gst_amount,discount:billData.discount,taxable_amount:billData.taxable_amount,item_discount:billData.item_discount,supply_type:billData.supply_type,grand_total:billData.grand_total,paid_amount:billData.paid_amount,balance_due:billData.balance_due};
+        const updatePayload={customer_id:billData.customer_id,customer_name:billData.customer_name,customer_wa:billData.customer_wa,payment_mode:billData.payment_mode,status:billData.status,subtotal:billData.subtotal,gst_amount:billData.gst_amount,discount:billData.discount,taxable_amount:billData.taxable_amount,item_discount:billData.item_discount,supply_type:billData.supply_type,grand_total:billData.grand_total,paid_amount:billData.paid_amount,balance_due:billData.balance_due};
         try{
           const{error:uerr}=await SbpCache.updateBill(_sb,editBillId,updatePayload);
           if(!uerr){
             await _sb.from('bill_items').delete().eq('bill_id',editBillId);
-            await _sb.from('bill_items').insert(items.map(it=>({bill_id:editBillId,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:it.disc||0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:_pharmBillProductId(it.productId),unit:it.unit||'piece'})));
+            const _eir=await _insertBillItems(items.map(it=>_billItemRow(editBillId,it)));
+            if(_eir.error) toast('⚠️ Bill updated but items not stored: '+_eir.error.message,'e',6000);
             savedBill={...updatePayload,id:editBillId};
           }
         }catch(e){console.warn('POS edit save error:',e);}
@@ -3652,6 +3899,11 @@ async function confirmPOSCheckout(){
         }
         SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),cached);
         try{logAudit('bill_edited',{bill_id:editBillId,invoice_no:invNo,customer:custName,new_total:grand,new_status:status,mode:'pos'});}catch(e){}
+        // Batch 2: POS edit adjusts stock by delta only (baseline []
+        // when reopen already restored it on the server).
+        await _stockForBill(window._editBillStockRestored?[]:(window._editBillOldItems||[]),
+          items,editBillId,'pos-edit','edit-'+Date.now());
+        window._editBillOldItems=null;window._editBillStockRestored=false;
         window._editBillId=null;window._editBillOriginalStatus=null;
         // Remove edit banner
         const eb=document.getElementById('edit-mode-banner');if(eb)eb.remove();
@@ -3668,7 +3920,7 @@ async function confirmPOSCheckout(){
         }
         {
           savedBill=data;
-          const _itemRes=await _sb.from('bill_items').insert(items.map(it=>({bill_id:data.id,item_name:it.nm,qty:it.q,rate:it.r,gst_rate:it.rate,discount:it.disc||0,line_total:parseFloat(it.tot),gst_amount:it.lineGST,kind:'product',product_id:_pharmBillProductId(it.productId),unit:it.unit||'piece'})));
+          const _itemRes=await _insertBillItems(items.map(it=>_billItemRow(data.id,it)));
           if(_itemRes.error){
             console.error('POS bill_items insert failed:',_itemRes.error);
             await _sb.from('bills').delete().eq('id',data.id);
@@ -3677,18 +3929,9 @@ async function confirmPOSCheckout(){
             btn.textContent='✅ Confirm — '+_pcoPayMethod+' · ₹'+grand.toLocaleString('en-IN');
             return;
           }
-          // Deduct stock
-          for(const it of items){
-            const idx=_posItems.findIndex(p=>String(p.id)===String(it.productId));
-            if(idx>=0){
-              const ns=Math.max(0,(parseFloat(_posItems[idx].stock_qty)||0)-it.q);
-              _posItems[idx].stock_qty=ns;
-              // Pharmacy: batch deduction happens in recordSale — never touch core products.
-              if(!_pharmIsItem(it.productId)){
-                await _sb.from('products').update({stock_qty:ns}).eq('id',it.productId);
-              }
-            }
-          }
+          // Deduct core stock exactly once (pharmacy batches are
+          // recordSale's job); oversell warns, never silent-clamps.
+          await _stockForBill([],items,data.id,'pos-sale','v1');
           _pharmPersistProducts();
           // Increment counter
           const counter=shop.invoice_counter||1;
@@ -3707,7 +3950,7 @@ async function confirmPOSCheckout(){
     }else{
       // True offline only: local bill is PENDING SYNC, never a saved bill.
       if(!savedBill) savedBill={...billData,id:isEditMode?editBillId:'local_'+Date.now(),bill_items:items,created_at:new Date().toISOString(),
-        pending_sync:!isEditMode,
+        pending_sync:!isEditMode,_stockDeductedLocally:!isEditMode,
         _pharmSale:(_pharmBuilt&&_pharmBuilt.saleItems.length&&!isEditMode)
           ? PharmacyWire.saleFromCoreBill({invoiceNo:invNo,date:todayISO(),customerName:custName,customerWa:custWA,paymentMode:_pcoPayMethod,paidAmount:paid,discount:billDisc},_pharmBuilt.saleItems) : null,
         _pharmPharmacistId:window._pharmPharmacistId||null};
@@ -3716,9 +3959,15 @@ async function confirmPOSCheckout(){
         const cidx=cached.findIndex(x=>String(x.id)===String(editBillId));
         if(cidx>=0) cached[cidx]={...cached[cidx],...savedBill,bill_items:items};
         else cached.unshift({...savedBill,bill_items:items});
+        await _stockForBill(window._editBillStockRestored?[]:(window._editBillOldItems||[]),
+          items,editBillId,'pos-edit-offline','edit-'+Date.now());
+        window._editBillOldItems=null;window._editBillStockRestored=false;
         window._editBillId=null;window._editBillOriginalStatus=null;
       }else{
         cached.unshift({...savedBill,bill_items:items});
+        // Local stock moves now (counter truth); server catches up
+        // on Retry Sync. Discard restores it — see discard message.
+        await _stockForBill([],items,savedBill.id,'offline-sale','v1');
         // Loyalty hook (009_loyalty) — POS offline new bill
         if(typeof _loyaltyHookAfterBillSave === 'function') _loyaltyHookAfterBillSave(savedBill);
       }
@@ -3735,7 +3984,7 @@ async function confirmPOSCheckout(){
           const PD=window.PharmacyData||window.SBPPharmacyData;
           const _pharmRes=await PD.create(_sb).recordSale(_shopId,
             PharmacyWire.saleFromCoreBill({invoiceNo:invNo,date:todayISO(),customerName:custName,customerWa:custWA,paymentMode:_pcoPayMethod,paidAmount:paid,discount:billDisc},_pharmBuilt.saleItems),
-            {pharmacistId:window._pharmPharmacistId||null,pharmacistName:window._pharmPharmacistName||'',skipBridge:true});
+            {pharmacistId:window._pharmPharmacistId||null,skipBridge:true});
           // Reflect batch deduction locally so the next bill sees true stock.
           (_pharmBuilt.saleItems||[]).forEach(si=>{
             (si.allocations||[]).forEach(a=>{
@@ -3957,6 +4206,11 @@ function loadFromTemplateParams(){
         // ── Store edit context globally ──
         window._editBillId=editId;
         window._editBillOriginalStatus=b._old_status||b.status||'Pending';
+        // Batch 2: old lines are the stock-delta baseline. When the
+        // bill was reopened in bills.html, server stock was already
+        // restored (_stock_restored) and baseline becomes [] at save.
+        window._editBillOldItems=(b.bill_items||b.items||[]).filter(it=>!it.voided);
+        window._editBillStockRestored=b._stock_restored===true;
 
         // ── POS Mode Edit: populate cart ──
         if(b.bill_mode==='pos'){
@@ -4051,6 +4305,10 @@ function loadFromTemplateParams(){
             const row=rows[rows.length-1];
             if(row){
               row.querySelector('.it-nm').value=it.item_name||it.nm||'';
+              row.dataset.kind=it.kind||'product';
+              if(it.product_id||it.productId) row.dataset.productId=it.product_id||it.productId;
+              if(it.service_id||it.serviceId) row.dataset.serviceId=it.service_id||it.serviceId;
+              if(it.cost_price!=null) row.dataset.costPrice=it.cost_price;
               row.querySelector('.it-qty').value=it.qty||it.q||1;
               row.querySelector('.it-rt').value=it.rate||it.r||0;
               const gstSel=row.querySelector('.it-gst');

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate"><head>
+<script src="lib/auth-guard.js?v=127"></script>
 <script>(function(){try{if(localStorage.getItem('sbp_theme')==='light')document.documentElement.setAttribute('data-theme','light');document.documentElement.lang=localStorage.getItem('sbp_lang')||'en';}catch(e){}})();</script>
 <meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -26,6 +27,7 @@ try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:
 <script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
 <script src="lib/sbp-swr.js?v=1" charset="utf-8"></script>
 <script src="lib/bill-calc.js"></script>
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head><body>
 <div id="app">
   <div class="topbar">
@@ -1533,6 +1535,20 @@ function bindPublic(){
   });
 }
 
+/* Batch 5: expiry-loss value buckets. Value at batch cost (fallback
+   medicine PTR); expired value is money already lost if not returned. */
+function expiryBuckets(rows){
+  var b={expired:0,d30:0,d60:0,d90:0};
+  (rows||[]).forEach(function(x){
+    var v=num(x.b.qty)*(num(x.b.cost)||num(x.m.ptr));
+    if(x.days<0)b.expired+=v;
+    else if(x.days<=30)b.d30+=v;
+    else if(x.days<=60)b.d60+=v;
+    else if(x.days<=90)b.d90+=v;
+  });
+  return b;
+}
+window.SbpExpiryBuckets=expiryBuckets;
 function viewExpiry(){
   var alerts=P.stockAlerts(state.medicines,state.batches);
   var rows=state.batches.map(function(b){ var m=med(b.medicineId)||{}; var days=Math.ceil((new Date(b.expiry)-new Date())/864e5); return {m:m,b:b,days:days}; })
@@ -1541,6 +1557,21 @@ function viewExpiry(){
   html+='<div class="ph-grid">'+card('Expired Batches',alerts.expired.length,'Blocked — move to Not for Sale')
     +card('Expiring in 90 Days',alerts.expiring.length+' batches','Sell first or return to supplier')
     +card('Low Stock',alerts.low.length+' medicines','At or below reorder level')+'</div>';
+  var bk=expiryBuckets(rows);
+  html+='<div class="ph-grid" style="margin-top:16px">'
+    +card('Expired Stock Value (loss)',inr(bk.expired),'At cost — return to supplier or write off')
+    +card('Expiring in 30 Days (value)',inr(bk.d30),'Sell first (FEFO) or return')
+    +card('Expiring in 31-60 Days (value)',inr(bk.d60),'Plan discount or return')
+    +card('Expiring in 61-90 Days (value)',inr(bk.d90),'Watch list')+'</div>';
+  html+='<div class="ph-card" style="margin-top:16px;overflow-x:auto"><div class="k">Reorder List (low stock)</div>'
+    +(alerts.low.length?'<table class="ph"><tr><th>Medicine</th><th>Sellable Qty</th><th>Reorder Level</th><th>Suggested Order</th></tr>'
+      +alerts.low.map(function(m){
+          var q=batchesOf(m.id).filter(function(b){return !P.isExpired(b);}).reduce(function(a,b){return a+num(b.qty);},0);
+          var lvl=num(m.reorderLevel||10);
+          return '<tr><td><strong>'+esc(m.brand||'')+'</strong></td><td>'+q+'</td><td>'+lvl+'</td><td>'+Math.max(lvl*2-q,0)+'</td></tr>';
+        }).join('')+'</table><p class="ph-sub">Suggested order is a simple guide (twice the reorder level minus stock in hand). Check your sales before ordering.</p>'
+      :'<p class="ph-sub">No low-stock medicines. Medicines at or below their reorder level will appear here.</p>')
+    +'</div>';
   html+='<div class="ph-card" style="margin-top:16px;overflow-x:auto"><table class="ph"><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>Status</th></tr>'
     +(rows.length?rows.map(function(x){ return '<tr><td><strong>'+esc(x.m.brand||'')+'</strong>'+(x.m.coldChain?' <span class="ph-tag t-info">Cold Chain — check refrigerator</span>':'')+'<br><span style="color:var(--muted)">'+esc(x.m.generic||'')+'</span></td><td>'+esc(x.b.batchNo)+'</td><td>'+esc(String(x.b.expiry).slice(0,7))+'</td><td>'+x.b.qty+'</td><td>'+(x.days<0?'<span class="ph-tag t-bad">Expired — Not for Sale</span>':x.days<=90?'<span class="ph-tag t-warn">Expires in '+x.days+' days</span>':'<span class="ph-tag t-ok">OK</span>')+'</td></tr>'; }).join('')
       :'<tr><td colspan="5">No batches yet. Add medicines or purchase entry.</td></tr>')+'</table></div>';

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=127"></script>
 <script>(function(){try{var t=localStorage.getItem('sbp_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}})();</script>
 <script>(function(){try{document.documentElement.lang=localStorage.getItem('sbp_lang')||'en';}catch(e){}})();</script>
 <meta charset="UTF-8">
@@ -290,6 +291,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .bnav-drawer{display:none}
 @media(max-width:767px){.bnav{display:flex}.content{padding-bottom:72px}}
 </style>
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <div id="app-layout">
@@ -311,6 +313,23 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <button class="fc on" data-cat="all" onclick="setFilter('all',this)">
         All <span class="item-count" id="fc-count">0</span>
       </button>
+    </div>
+
+    <div style="margin:12px 16px 0;border:1px solid var(--bord);border-radius:14px;padding:14px;background:var(--surf)">
+      <strong>Import menu (review first)</strong>
+      <p style="font-size:12px;color:var(--t2);line-height:1.55;margin:6px 0">
+        Paste items or CSV (one per line: <em>Name, Price, Category, Cost</em>), or attach a menu photo for reference while you type.
+        Photo reading by AI is <strong>not connected yet</strong> — nothing is read from the photo automatically and no items are created without your review below.</p>
+      <textarea id="imp-text" rows="4" class="inp" placeholder="Butter Chicken, 320, Mains, 140&#10;Garlic Naan, 60, Breads, 18"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+        <label class="btn-sec" style="cursor:pointer;padding:9px 14px;border-radius:10px">Menu photo (reference only)
+          <input type="file" id="imp-photo" accept="image/*" style="display:none" onchange="previewMenuPhoto(this)"></label>
+        <button class="btn-sec" onclick="reviewImport()">Review items</button>
+        <button class="btn-pri" id="imp-apply" style="display:none" onclick="applyImport()">Add reviewed items</button>
+        <button class="btn-sec" id="imp-undo" style="display:none" onclick="undoImport()">Undo last import</button>
+      </div>
+      <img id="imp-photo-preview" alt="Menu photo preview" style="display:none;max-width:100%;max-height:320px;border-radius:12px;margin-top:10px">
+      <div id="imp-review" style="margin-top:10px"></div>
     </div>
 
     <div class="content" id="content">
@@ -344,6 +363,16 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div class="ff">
         <label>Price ₹</label>
         <input type="number" class="inp" id="f-price" placeholder="0" min="0" step="0.5">
+      </div>
+    </div>
+    <div class="row2">
+      <div class="ff">
+        <label>Dish Cost ₹ (optional)</label>
+        <input type="number" class="inp" id="f-cost" placeholder="Cost to make one plate" min="0" step="0.5" oninput="updateMarginHint()">
+      </div>
+      <div class="ff">
+        <label>Margin</label>
+        <div id="f-margin" style="font-size:13px;font-weight:700;padding:11px 0">Cost not set — profit unknown</div>
       </div>
     </div>
     <div class="ff">
@@ -438,6 +467,90 @@ function toast(msg,type='i'){const h=$('toast-host');const e=document.createElem
 function openModal(id){ if(id)$(id).classList.add('open'); }
 function closeModal(){ $('item-modal').classList.remove('open'); }
 
+
+/* Batch 5: dish costing + menu import foundation.
+   Margin needs an owner-entered cost; missing cost = profit unknown,
+   never shown as full profit. Import is manual review-grid only;
+   AI photo reading is NOT connected (no fake AI). Remainder: wire a
+   menu-photo edge function (same quota/review pattern as
+   pharmacy-ai-stock) + ingredient-level costing — parked, see report. */
+function dishMargin(item){
+  const price=parseFloat(item&&item.price)||0;
+  const cost=(item&&item.cost_price!=null&&item.cost_price!=='')?parseFloat(item.cost_price):null;
+  if(cost==null||isNaN(cost)) return null;
+  return {amount:price-cost, pct:price>0?Math.round((price-cost)/price*100):0};
+}
+function marginText(item){
+  const m=dishMargin(item);
+  return m?('Margin '+fINR(m.amount)+' ('+m.pct+'%)'):'Cost not set — profit unknown';
+}
+function updateMarginHint(){
+  const el=$('f-margin'); if(!el) return;
+  el.textContent=marginText({price:parseFloat($('f-price').value)||0,
+    cost_price:$('f-cost').value===''?null:parseFloat($('f-cost').value)});
+}
+function parseMenuImport(text){
+  const rows=[], seen={};
+  String(text||'').split(/\r?\n/).forEach(function(line){
+    const parts=line.split(',').map(function(p){return p.trim();});
+    const name=parts[0]||'';
+    if(!name||/^name$/i.test(name)) return;
+    const key=name.toLowerCase();
+    if(seen[key]) return; /* dedupe within the paste */
+    seen[key]=true;
+    rows.push({name:name, price:parseFloat(parts[1])||0,
+      category:parts[2]||'Mains',
+      cost_price:(parts[3]==null||parts[3]==='')?null:(parseFloat(parts[3])||0)});
+  });
+  return rows;
+}
+window.SbpMenuImport={parseMenuImport:parseMenuImport,dishMargin:dishMargin,marginText:marginText};
+let _importRows=[], _lastImportIds=[];
+function previewMenuPhoto(input){
+  const f=input.files&&input.files[0]; if(!f) return;
+  const img=$('imp-photo-preview');
+  img.src=URL.createObjectURL(f); img.style.display='block';
+  toast('Photo attached for reference. Type or paste the items — AI reading is not connected yet.','i');
+}
+function reviewImport(){
+  const existing={}; _items.forEach(function(i){existing[String(i.name||'').toLowerCase()]=true;});
+  _importRows=parseMenuImport($('imp-text').value)
+    .map(function(r){return Object.assign({},r,{duplicate:!!existing[r.name.toLowerCase()]});});
+  const el=$('imp-review');
+  if(!_importRows.length){el.innerHTML='<p style="font-size:12px;color:var(--t2)">No items found. Paste one item per line: Name, Price, Category, Cost.</p>';$('imp-apply').style.display='none';return;}
+  el.innerHTML='<table style="width:100%;font-size:13px;border-collapse:collapse"><tr><th style="text-align:left">Item</th><th>Price</th><th>Category</th><th>Cost</th><th>Margin</th><th></th></tr>'+
+    _importRows.map(function(r,i){
+      return '<tr style="border-top:1px solid var(--bord)"><td>'+esc(r.name)+'</td><td>'+fINR(r.price)+'</td><td>'+esc(r.category)+'</td><td>'+
+        (r.cost_price==null?'—':fINR(r.cost_price))+'</td><td>'+esc(marginText(r))+'</td><td>'+
+        (r.duplicate?'<span style="color:#F59E0B;font-weight:700">Already on menu — will skip</span>':'<span style="color:#10B981;font-weight:700">New</span>')+'</td></tr>';
+    }).join('')+'</table>';
+  $('imp-apply').style.display='';
+}
+async function applyImport(){
+  const fresh=_importRows.filter(function(r){return !r.duplicate;});
+  if(!fresh.length){toast('Nothing new to add — all items already on menu','i');return;}
+  _lastImportIds=[];
+  for(const r of fresh){
+    const {data,error}=await _sb.rpc('sbp_services_upsert',{p_shop_id:_shopId,p_data:{
+      name:r.name,category:r.category,price:r.price,cost_price:r.cost_price,
+      gst_rate:5,hsn_sac_code:'9963',is_available:true,active:true}});
+    if(error||!data?.ok){toast('Import stopped at '+r.name+': '+(data?.error||error?.message||'?'),'e');break;}
+    if(data.service&&data.service.id)_lastImportIds.push(data.service.id);
+  }
+  if(_lastImportIds.length){$('imp-undo').style.display='';toast(_lastImportIds.length+' item(s) added ✓','s');}
+  await loadItems();
+}
+async function undoImport(){
+  for(const id of _lastImportIds){
+    const item=_items.find(function(i){return i.id===id;});
+    await _sb.rpc('sbp_services_upsert',{p_shop_id:_shopId,
+      p_data:{id:id,name:item?item.name:'x',active:false,price:item?item.price:0}});
+  }
+  _lastImportIds=[]; $('imp-undo').style.display='none';
+  toast('Import undone — items removed','s');
+  await loadItems();
+}
+
 // ── Load ──────────────────────────────────────────────────────────
 async function loadItems(){
   const { data, error } = await _sb.rpc('sbp_services_list_admin', { p_shop_id: _shopId });
@@ -529,7 +642,7 @@ function renderGrid(items, el){
             <div class="mc-name">${esc(item.name)}</div>
             ${item.description?`<div class="mc-desc">${esc(item.description)}</div>`:''}
             <div class="mc-footer">
-              <div><div class="mc-price">${fINR(item.price)}</div>${item.gst_rate>0?`<div class="mc-gst">+${item.gst_rate}% GST</div>`:''}</div>
+              <div><div class="mc-price">${fINR(item.price)}</div><div style="font-size:11px;color:var(--t2)">${marginText(item)}</div>${item.gst_rate>0?`<div class="mc-gst">+${item.gst_rate}% GST</div>`:''}</div>
               <div style="font-size:11px;color:${avail?'#10B981':'#EF4444'};font-weight:700">${avail?'✅ Available':'❌ 86\'d'}</div>
             </div>
           </div>
@@ -587,7 +700,7 @@ function openAddModal(){
   _editId=null;
   $('modal-title').textContent='Add Menu Item';
   $('f-name').value='';$('f-cat').value='';$('f-price').value='';
-  $('f-desc').value='';$('f-gst').value='5';$('f-hsn').value='9963';
+  $('f-desc').value='';$('f-cost').value='';updateMarginHint();$('f-gst').value='5';$('f-hsn').value='9963';
   $('f-img').value='';$('f-avail').checked=true;
   $('del-btn').style.display='none';
   $('item-modal').classList.add('open');
@@ -603,6 +716,7 @@ function openEditModal(id){
   $('f-cat').value=item.category||'';
   $('f-price').value=item.price||0;
   $('f-desc').value=item.description||'';
+  $('f-cost').value=(item.cost_price==null?'':item.cost_price);updateMarginHint();
   $('f-gst').value=item.gst_rate||0;
   $('f-hsn').value=item.hsn_sac_code||'';
   $('f-img').value=item.image_url||'';
@@ -622,6 +736,7 @@ async function saveItem(){
     name,
     category:     cat,
     price:        parseFloat($('f-price').value)||0,
+    cost_price:   $('f-cost').value===''?null:(parseFloat($('f-cost').value)||0),
     description:  $('f-desc').value.trim()||null,
     gst_rate:     parseFloat($('f-gst').value)||0,
     hsn_sac_code: $('f-hsn').value.trim()||null,

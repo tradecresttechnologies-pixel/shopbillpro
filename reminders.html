@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" translate="no" class="notranslate"><head>
+<script src="lib/auth-guard.js?v=127"></script>
+<meta charset="utf-8"><meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#F5A623">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png?v=2">
+<title>Reminders — ShopBillPro</title>
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="fix.css">
+<style>
+.bnav-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s;z-index:90}
+.bnav-overlay.open{opacity:1;pointer-events:auto}
+.bnav-drawer{position:fixed;top:0;right:0;bottom:0;width:min(85vw,360px);background:var(--surf);color:var(--text);transform:translateX(100%);transition:transform .28s;z-index:95;display:flex;flex-direction:column;overflow:hidden}
+.bnav-drawer.open{transform:translateX(0)}
+@media(min-width:1024px){.bnav-drawer,.bnav-overlay{display:none!important}}
+main.b5-main{padding:16px;max-width:900px;margin:0 auto;width:100%;box-sizing:border-box}
+.b5-card{background:var(--surf);border:1px solid var(--bord);border-radius:14px;padding:14px;margin:0 0 12px}
+.b5-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bord)}
+.b5-row:last-child{border-bottom:none}
+.b5-wa{background:#25D366;color:#06281a;font-weight:800;border-radius:9px;padding:8px 12px;text-decoration:none;white-space:nowrap;font-size:13px}
+.b5-btn{background:var(--acc,#F5A623);color:#0A0E1A;font-weight:800;border:none;border-radius:9px;padding:8px 12px;cursor:pointer}
+.b5-sub{font-size:12px;color:var(--t2);line-height:1.55}
+</style>
+<script src="lang.js"></script>
+<script src="lib/page-failsafe.js?v=1"></script>
+<script src="lib/sbp-escape.js?v=phase0-20261228"></script>
+<script src="lib/sidebar-engine.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL='https://jfqeirfrkjdkqqixivru.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
+try{window._sb=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});}catch(e){window._sb=null;}
+function b5Esc(s){return window.SbpEscape?SbpEscape.html(s):String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function b5Sidebar(page){if(!window.SBPSidebar)return;var r=function(){if(window.innerWidth>=1024)SBPSidebar.render({currentPage:page,layout:'desktop'});else{SBPSidebar.render({currentPage:page,layout:'mobile-bottom',container:'.bnav'});SBPSidebar.render({currentPage:page,layout:'mobile-drawer',container:'.bnav-drawer'});}};r();var d=window.innerWidth>=1024,t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(function(){var nd=window.innerWidth>=1024;if(nd!==d){d=nd;r();}},150);});}
+function b5RoleAllowed(roles){var staff=localStorage.getItem('sbp_is_staff');if(staff!=='1'&&staff!=='true')return true;var role=String(localStorage.getItem('sbp_role')||'').toLowerCase();if(role==='manager')return true;return roles.indexOf(role)!==-1;}
+</script>
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
+</head><body><div id="app">
+<div class="topbar"><div class="tb-l"><div class="back-btn" onclick="window.location.href='dashboard.html'" title="Home">&#8592;</div>
+<div><div class="tb-title">Reminders</div><div class="tb-sub">Refills, khata dues, appointments and fees</div></div></div></div>
+<div class="sb" id="main-scroll"><main class="b5-main"><div id="content"></div></main></div>
+<div class="bnav"></div><div class="bnav-overlay" onclick="if(window.SBPSidebar)SBPSidebar._closeDrawer()"></div><div class="bnav-drawer"></div>
+</div>
+
+<script>
+/* Reminders (Batch 5): medicine refill, khata dues, appointments,
+   recurring fees. WhatsApp is a wa.me deep link only — tap to send,
+   nothing is automatic (honest copy on screen). */
+(function (global) {
+  'use strict';
+  function digits(p) { return String(p || '').replace(/\D/g, ''); }
+  function waLink(phone, text) {
+    var d = digits(phone);
+    if (d.length === 10) d = '91' + d;
+    if (d.length < 11) return null;
+    return 'https://wa.me/' + d + '?text=' + encodeURIComponent(text || '');
+  }
+  function dayStr(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
+      '-' + String(d.getDate()).padStart(2, '0');
+  }
+  /* Refill due: prescription repeat allowed, repeats left, and either
+     valid_until within 7 days/past, or dispensed 25+ days ago. */
+  function refillDue(rx, today) {
+    if (!rx || !rx.repeat_allowed) return false;
+    if (Number(rx.repeat_number || 1) > Number(rx.repeat_limit || 1)) return false;
+    if (['rejected', 'cancelled', 'expired'].indexOf(rx.status) !== -1) return false;
+    var t = today || new Date();
+    if (rx.valid_until) {
+      var vu = new Date(rx.valid_until + 'T23:59:59');
+      if ((vu - t) / 864e5 <= 7) return true;
+    }
+    var base = rx.prescription_date || rx.created_at;
+    if (base) return (t - new Date(base)) / 864e5 >= 25;
+    return false;
+  }
+  function khataDue(c) { return c && Number(c.balance || 0) > 0; }
+  function apptWhen(a, today) {
+    if (!a || ['pending', 'confirmed'].indexOf(a.status) === -1) return null;
+    var d = dayStr(new Date(a.starts_at));
+    var t0 = dayStr(today || new Date());
+    var t1 = dayStr(new Date((today || new Date()).getTime() + 864e5));
+    return d === t0 ? 'today' : (d === t1 ? 'tomorrow' : null);
+  }
+  function feeDue(r, todayStr) {
+    if (!r || r.status !== 'active') return false;
+    return String(r.nextDate || r.startDate || '') <= (todayStr || dayStr(new Date()));
+  }
+  global.SbpReminders = { waLink: waLink, refillDue: refillDue, khataDue: khataDue,
+    apptWhen: apptWhen, feeDue: feeDue, dayStr: dayStr };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+(function () {
+  b5Sidebar('reminders');
+  var el = document.getElementById('content');
+  if (window.SbpFailsafe) SbpFailsafe.watchdog(el, { timeoutMs: 10000 });
+  if (!b5RoleAllowed(['cashier', 'pharmacist', 'receptionist'])) {
+    el.innerHTML = '<div class="b5-card">Reminders are for the owner, manager, pharmacist, cashier and receptionist.</div>';
+    return;
+  }
+  var shopId = localStorage.getItem('sbp_shop_id') || '';
+  var shop = {}; try { shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}'); } catch (e) {}
+  var R = window.SbpReminders;
+  function inr(n) { return 'Rs ' + Number(n || 0).toLocaleString('en-IN'); }
+  function row(title, sub, phone, msg) {
+    var link = R.waLink(phone, msg);
+    return '<div class="b5-row"><div><strong>' + b5Esc(title) + '</strong>' +
+      '<div class="b5-sub">' + b5Esc(sub) + '</div></div>' +
+      (link ? '<a class="b5-wa" target="_blank" rel="noopener" href="' + b5Esc(link) + '">WhatsApp</a>'
+            : '<span class="b5-sub">No phone number</span>') + '</div>';
+  }
+  function section(title, rows, empty) {
+    return '<div class="b5-card"><h3 style="margin:0 0 6px">' + b5Esc(title) + '</h3>' +
+      (rows.length ? rows.join('') : '<p class="b5-sub">' + b5Esc(empty) + '</p>') + '</div>';
+  }
+  async function load() {
+    var sb = window._sb, today = new Date();
+    var t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    var t2 = new Date(t0.getTime() + 2 * 864e5);
+    var jobs = [
+      sb ? sb.from('pharmacy_prescriptions').select('patient_name,patient_phone,prescription_date,valid_until,repeat_allowed,repeat_limit,repeat_number,status,created_at').eq('shop_id', shopId).limit(200) : Promise.resolve({ data: [] }),
+      sb ? sb.from('customers').select('name,phone,whatsapp,balance').eq('shop_id', shopId).gt('balance', 0).order('balance', { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
+      sb ? sb.rpc('sbp_appointments_list', { p_shop_id: shopId, p_from: t0.toISOString(), p_to: t2.toISOString() }) : Promise.resolve({ data: null })
+    ];
+    var res = await Promise.all(jobs.map(function (p) { return Promise.resolve(p).catch(function () { return { data: [] }; }); }));
+    var rx = ((res[0] && res[0].data) || []).filter(function (r) { return R.refillDue(r, today); });
+    var khata = ((res[1] && res[1].data) || []).filter(R.khataDue);
+    var appts = (((res[2] && res[2].data) || {}).appointments || [])
+      .filter(function (a) { return R.apptWhen(a, today); });
+    var fees = [];
+    /* Server-first (migration 131 recurring_plans); local copy is fallback. */
+    if (sb) {
+      try {
+        var fr = await sb.from('recurring_plans').select('name,customer_name,customer_phone,amount,next_due,status,items')
+          .eq('shop_id', shopId).eq('status', 'active').limit(200);
+        if (fr && !fr.error && Array.isArray(fr.data)) {
+          fees = fr.data.map(function (r) {
+            return { name: r.name, custName: r.customer_name, custPhone: r.customer_phone,
+                     nextDate: r.next_due, items: r.items || [], amount: r.amount };
+          }).filter(function (r) { return R.feeDue(r); });
+        }
+      } catch (e) {}
+    }
+    if (!fees.length) {
+      try { fees = JSON.parse(localStorage.getItem('sbp_recurring') || '[]').filter(function (r) { return R.feeDue(r); }); } catch (e) {}
+    }
+    var name = shop.name || 'our shop';
+    el.innerHTML =
+      '<div class="b5-card"><strong>Tap WhatsApp to send each reminder yourself.</strong>' +
+      '<p class="b5-sub">Reminders are not automatic. Tapping opens WhatsApp with the message ready — you press send.</p></div>' +
+      section('Medicine refill due', rx.map(function (r) {
+        return row(r.patient_name, 'Prescription refill due' + (r.valid_until ? ' · valid till ' + r.valid_until : ''),
+          r.patient_phone, 'Namaste ' + r.patient_name + ', your medicine refill is due at ' + name + '. Please visit or reply to order.');
+      }), 'No medicine refills due. Refills appear here when a prescription allows repeats and is near its refill date.') +
+      section('Khata dues', khata.map(function (c) {
+        return row(c.name, 'Balance due ' + inr(c.balance), c.whatsapp || c.phone,
+          'Namaste ' + c.name + ', your balance at ' + name + ' is ' + inr(c.balance) + '. Please clear it at your convenience. Thank you.');
+      }), 'No khata dues. Customers with a balance due will appear here.') +
+      section('Appointments today and tomorrow', appts.map(function (a) {
+        var when = R.apptWhen(a, today);
+        return row(a.customer_name, when + ' · ' + new Date(a.starts_at).toLocaleString('en-IN'),
+          a.customer_wa || a.customer_phone,
+          'Namaste ' + a.customer_name + ', reminder: your appointment at ' + name + ' is ' + when + '. Please reply to confirm.');
+      }), 'No appointments today or tomorrow.') +
+      section('Recurring fees due', fees.map(function (r) {
+        var total = Number(r.amount || 0) || (r.items || []).reduce(function (s, it) { return s + (Number(it.q || 1) * Number(it.r || 0)); }, 0);
+        return row(r.custName || r.name || 'Customer', (r.name || 'Fee') + (total ? ' · ' + inr(total) : '') +
+          ' · due ' + (r.nextDate || r.startDate || ''), r.custPhone || r.phone || '',
+          'Namaste, your fee at ' + name + (total ? ' of ' + inr(total) : '') + ' is due. Please pay at your convenience. Thank you.');
+      }), 'No recurring fees due. Fees saved in Recurring appear here.');
+  }
+  if (window.SbpFailsafe) SbpFailsafe.load(el, load, function () {}, { rows: 6 });
+  else load();
+})();
+</script>
+</body></html>

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=127"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -26,6 +27,7 @@
 <script src="lang.js"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
+<script src="lib/plan-truth.js"></script><!-- Batch 1: ONE price truth -->
 <link rel="stylesheet" href="/styles.css"><!-- BATCH UI-1: canonical design system -->
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -345,6 +347,7 @@ html,body{height:100%;overflow:hidden}
 
 </style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <script>(function(){var ds=localStorage.getItem("sbp_digit_style")||"default";var fs=parseInt(localStorage.getItem("sbp_font_size")||"15");var fm={default:"inherit",mono:"Courier New,monospace",rounded:"DM Sans,sans-serif",sharp:"Outfit,sans-serif"};var st=document.getElementById("sbp-font-override");if(!st){st=document.createElement("style");st.id="sbp-font-override";document.head.appendChild(st);}st.textContent="body{font-size:"+fs+"px}.sc-val,.cm-val,.bc-amt,.cust-bal-val,.cms-val,.cart-total-val,.pos-item-price,.tot-row span:last-child,.gst-row span,.stat-val,.stat-num,.report-val,.bill-total,.bdoc-inv-no,.bc-inv,.lv{font-family:"+fm[ds]+"!important}";})();</script>
@@ -364,7 +367,7 @@ html,body{height:100%;overflow:hidden}
     <div class="hero-sub" id="hero-sub">Start free. Upgrade when you're ready. No setup fee — setup, menu setup, training and initial support are free with a paid plan. No hidden charges.</div>
     <div class="billing-toggle">
       <button class="bill-opt on" id="bill-monthly" onclick="setBilling('monthly')">Monthly</button>
-      <button class="bill-opt" id="bill-yearly" onclick="setBilling('yearly')">Yearly <span class="save-badge">Save 20%</span></button>
+      <button class="bill-opt" id="bill-yearly" onclick="setBilling('yearly')">Yearly <span class="save-badge">≈2 months free</span></button>
     </div>
   </div>
 
@@ -406,19 +409,20 @@ html,body{height:100%;overflow:hidden}
         <div class="plan-desc">Cloud backup, smart insights, and no watermarks. Grow your business.</div>
         <div class="plan-price pro">
           <span class="amount" id="pro-price">₹99</span>
-          <span class="per">/month</span>
+          <span class="per" id="pro-per">/month</span>
         </div>
-        <div class="plan-per-day" id="pro-per-day">Just ₹3/day · Less than a cup of chai ☕</div>
+        <div class="plan-per-day" id="pro-per-day">Just ₹3/day · ₹999/year · Less than a cup of chai ☕</div>
       </div>
       <button class="plan-cta upgrade-pro" id="pro-cta" onclick="upgradePlan('pro')">🚀 Upgrade to Pro</button>
       <div class="plan-divider"></div>
       <div class="plan-features">
         <div class="feat-title">Everything in Free, Plus</div>
+        <div class="feat-item"><span class="feat-ic">🧾</span><div><span class="feat-text">Unlimited Bills</span><span class="feat-sub">No 100-bill monthly limit</span></div></div>
         <div class="feat-item"><span class="feat-ic">☁️</span><div><span class="feat-text">Cloud Backup & Sync</span><span class="feat-sub">Access from any device, never lose data</span></div></div>
         <div class="feat-item"><span class="feat-ic">🔒</span><div><span class="feat-text">Business Data Security</span><span class="feat-sub">Encrypted cloud storage</span></div></div>
         <div class="feat-item"><span class="feat-ic">📊</span><div><span class="feat-text">Smart Insights (Level 2)</span><span class="feat-sub">Rush hours, dead stock, payment patterns</span></div></div>
         <div class="feat-item"><span class="feat-ic">🧾</span><div><span class="feat-text">No Watermark on Bills</span><span class="feat-sub">Professional invoices with your branding</span></div></div>
-        <div class="feat-item"><span class="feat-ic">📲</span><div><span class="feat-text">WhatsApp Payment Reminders</span><span class="feat-sub">Auto-remind customers with 1 tap</span></div></div>
+        <div class="feat-item"><span class="feat-ic">📲</span><div><span class="feat-text">WhatsApp Payment Reminders</span><span class="feat-sub">1-tap reminder — opens WhatsApp, you press send</span></div></div>
         <div class="feat-item"><span class="feat-ic">📋</span><div><span class="feat-text">Advanced GST Reports</span><span class="feat-sub">Export ready for CA/accountant</span></div></div>
         <div class="feat-item"><span class="feat-ic">💬</span><div><span class="feat-text">Priority WhatsApp Support</span><span class="feat-sub">Get help within 24 hours</span></div></div>
       </div>
@@ -432,9 +436,10 @@ html,body{height:100%;overflow:hidden}
         <div class="plan-desc">Multi-user, advanced insights, and team management for growing shops.</div>
         <div class="plan-price biz">
           <span class="amount" id="biz-price">₹499</span>
-          <span class="per">/month</span>
+          <span class="per" id="biz-per">/month</span>
         </div>
         <div class="plan-per-day" id="biz-per-day">₹17/day · Best for shops with staff</div>
+        <div class="plan-per-day" style="color:var(--acc3);font-weight:700">Founding offer: ₹4,999/year for the first 20 stores, price locked 12 months</div>
       </div>
       <button class="plan-cta upgrade-biz" id="biz-cta" onclick="upgradePlan('biz')">🏭 Upgrade to Business</button>
       <div class="plan-divider"></div>
@@ -471,7 +476,7 @@ html,body{height:100%;overflow:hidden}
         <tr><td>Customer CRM</td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
         <tr><td>WhatsApp Bill Sharing</td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
         <tr><td>Barcode Scanner</td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
-        <tr><td>Offline Mode</td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
+        <tr><td>Bill saved on device if connection drops (pending sync)</td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
         <tr><td>Cloud Backup</td><td><span class="c-no">–</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
         <tr><td>No Watermark on Bills</td><td><span class="c-no">–</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
         <tr><td>Smart Insights (Level 2)</td><td><span class="c-no">–</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
@@ -546,18 +551,21 @@ function setBilling(type){
   _billing=type;
   document.getElementById('bill-monthly').classList.toggle('on',type==='monthly');
   document.getElementById('bill-yearly').classList.toggle('on',type==='yearly');
-  const proM=99,proY=Math.round(99*12*0.8/12);
-  const bizM=499,bizY=Math.round(499*12*0.8/12);
+  const PT=window.SBPPlanTruth;
   if(type==='yearly'){
-    document.getElementById('pro-price').textContent='₹'+proY;
-    document.getElementById('pro-per-day').textContent='₹'+Math.round(proY/30)+'/day · Billed ₹'+(proY*12)+'/year';
-    document.getElementById('biz-price').textContent='₹'+bizY;
-    document.getElementById('biz-per-day').textContent='₹'+Math.round(bizY/30)+'/day · Billed ₹'+(bizY*12)+'/year';
+    document.getElementById('pro-price').textContent=PT.fmtINR(PT.PLANS.pro.yearly);
+    document.getElementById('pro-per').textContent='/year';
+    document.getElementById('pro-per-day').textContent='Billed once a year · ₹'+PT.perDay('pro')+'/day on monthly';
+    document.getElementById('biz-price').textContent=PT.fmtINR(PT.PLANS.business.yearly);
+    document.getElementById('biz-per').textContent='/year';
+    document.getElementById('biz-per-day').textContent='Founding offer — first 20 stores, price locked 12 months';
   }else{
-    document.getElementById('pro-price').textContent='₹99';
-    document.getElementById('pro-per-day').textContent='Just ₹3/day · Less than a cup of chai ☕';
-    document.getElementById('biz-price').textContent='₹499';
-    document.getElementById('biz-per-day').textContent='₹17/day · Best for shops with staff';
+    document.getElementById('pro-price').textContent=PT.fmtINR(PT.PLANS.pro.monthly);
+    document.getElementById('pro-per').textContent='/month';
+    document.getElementById('pro-per-day').textContent='Just ₹'+PT.perDay('pro')+'/day · '+PT.fmtINR(PT.PLANS.pro.yearly)+'/year · Less than a cup of chai ☕';
+    document.getElementById('biz-price').textContent=PT.fmtINR(PT.PLANS.business.monthly);
+    document.getElementById('biz-per').textContent='/month';
+    document.getElementById('biz-per-day').textContent='₹'+PT.perDay('business')+'/day · Best for shops with staff';
   }
 }
 
@@ -570,8 +578,8 @@ function setBilling(type){
 // ════════════════════════════════════════════════════════════════
 const SBP_PAY_CONFIG = {
   RAZORPAY_KEY:  'rzp_test_YOUR_KEY_HERE',  // overridden by admin_settings.razorpay_key_id
-  RECEIVING_UPI: 'shopbillpro@paytm',       // overridden by admin_settings.upi_receiving_id
-  ADMIN_WA:      '919999999999'             // overridden by admin_settings.admin_whatsapp
+  RECEIVING_UPI: '',                        // set ONLY from admin_settings.upi_receiving_id — never a placeholder
+  ADMIN_WA:      ''                         // set ONLY from admin_settings.admin_whatsapp — never a placeholder
 };
 
 // Async loader that hydrates the config from admin_settings on page load.
@@ -581,8 +589,8 @@ const SBP_PAY_CONFIG = {
 async function _loadAdminPaymentConfig(){
   if(!window._sb) return;
   try {
-    const keys = ['razorpay_key_id','upi_receiving_id','admin_whatsapp','razorpay_mode',
-                  'plan_pro_monthly','plan_pro_yearly','plan_business_monthly','plan_business_yearly'];
+    // Prices are NOT admin-overridable: lib/plan-truth.js is the one truth.
+    const keys = ['razorpay_key_id','upi_receiving_id','admin_whatsapp','razorpay_mode'];
     const results = await Promise.all(keys.map(k =>
       window._sb.rpc('get_admin_setting', { p_key: k }).then(r => ({k, v: r.data}))
     ));
@@ -593,11 +601,10 @@ async function _loadAdminPaymentConfig(){
     if(map.admin_whatsapp) SBP_PAY_CONFIG.ADMIN_WA = map.admin_whatsapp;
     SBP_PAY_CONFIG._loaded = true;
     SBP_PAY_CONFIG._mode = map.razorpay_mode || 'test';
+    const PT = window.SBPPlanTruth;
     SBP_PAY_CONFIG._prices = {
-      pro_monthly: parseFloat(map.plan_pro_monthly) || 99,
-      pro_yearly: parseFloat(map.plan_pro_yearly) || 999,
-      business_monthly: parseFloat(map.plan_business_monthly) || 499,
-      business_yearly: parseFloat(map.plan_business_yearly) || 4990
+      pro_monthly: PT.PLANS.pro.monthly, pro_yearly: PT.PLANS.pro.yearly,
+      business_monthly: PT.PLANS.business.monthly, business_yearly: PT.PLANS.business.yearly
     };
     // Re-render plan UI if function exists
     if(typeof renderPlanPrices === 'function') try{renderPlanPrices();}catch(e){}
@@ -616,8 +623,7 @@ function upgradePlan(plan) {
   const lang = localStorage.getItem('sbp_lang') || 'en';
   const hi = lang === 'hi';
   const isYearly = _billing === 'yearly';
-  const monthlyAmount = plan === 'pro' ? 99 : 499;
-  const amount = isYearly ? Math.round(monthlyAmount * 12 * 0.8) : monthlyAmount;
+  const amount = window.SBPPlanTruth.amountFor(plan, isYearly ? 'yearly' : 'monthly');
   const planName = plan === 'pro' ? 'Pro' : 'Business';
   const billingLabel = isYearly ? 'Yearly' : 'Monthly';
 
@@ -723,6 +729,10 @@ function payWithRazorpay(plan, amount, planName, billingLabel) {
 function payWithDirectUPI(plan, amount, planName) {
   document.getElementById('pay-options-modal')?.remove();
   const shopbillUPI = SBP_PAY_CONFIG.RECEIVING_UPI;
+  if (!shopbillUPI || !shopbillUPI.includes('@')) {
+    toast('⚠️ UPI payment is not configured yet. Please use the WhatsApp option or contact support — do not pay to any other UPI ID.', 'e', 6000);
+    return;
+  }
   const note = encodeURIComponent('ShopBill ' + planName + ' Plan');
   const upiLink = `upi://pay?pa=${shopbillUPI}&pn=ShopBill+Pro&am=${amount}&cu=INR&tn=${note}`;
   window.location.href = upiLink;
@@ -735,6 +745,10 @@ function payViaWhatsApp(plan, amount, planName) {
   document.getElementById('pay-options-modal')?.remove();
   const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
   const adminWA = SBP_PAY_CONFIG.ADMIN_WA;
+  if (!adminWA || adminWA.replace(/\D/g,'').length < 10) {
+    toast('⚠️ Support WhatsApp is not configured yet. Please contact support from Settings.', 'e', 6000);
+    return;
+  }
   const msg = encodeURIComponent(
     '🚀 *Upgrade Request*\n\n' +
     '🏪 Shop: ' + (shop.name || '') + '\n' +

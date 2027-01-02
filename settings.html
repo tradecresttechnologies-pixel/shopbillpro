@@ -1,6 +1,7 @@
 ﻿<!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=127"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -35,6 +36,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
+<script src="lib/plan-truth.js"></script><!-- Batch 1: ONE price truth -->
 <script src="lib/sbp-swr.js?v=1"></script>
 <script src="lib/profile-sync.js?v=1" charset="utf-8"></script>
 <script src="conversion.js"></script>
@@ -647,6 +649,7 @@ html,body{height:100%;overflow:hidden}
 
 </style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <script>(function(){var ds=localStorage.getItem("sbp_digit_style")||"default";var fs=parseInt(localStorage.getItem("sbp_font_size")||"15");var fm={default:"inherit",mono:"Courier New,monospace",rounded:"DM Sans,sans-serif",sharp:"Outfit,sans-serif"};var st=document.getElementById("sbp-font-override");if(!st){st=document.createElement("style");st.id="sbp-font-override";document.head.appendChild(st);}st.textContent="body{font-size:"+fs+"px}.sc-val,.cm-val,.bc-amt,.cust-bal-val,.cms-val,.cart-total-val,.pos-item-price,.tot-row span:last-child,.gst-row span,.stat-val,.stat-num,.report-val,.bill-total,.bdoc-inv-no,.bc-inv,.lv{font-family:"+fm[ds]+"!important}";})();</script>
@@ -1943,7 +1946,10 @@ async function init(){
     _shopId = _shop.id;
     localStorage.setItem('sbp_shop_id', _shopId);
   }
-  if(!_shopId && navigator.onLine){
+  const _staffAcctS = localStorage.getItem('sbp_is_staff') === '1'
+    || localStorage.getItem('sbp_is_staff') === 'true'
+    || (_user && _user.user_metadata && (_user.user_metadata.is_staff === true || _user.user_metadata.is_staff === 'true'));
+  if(!_shopId && navigator.onLine && !_staffAcctS){
     try {
       const { data: shops } = await _sb.from('shops')
         .select('*').eq('owner_id', _user.id).limit(1);
@@ -1968,12 +1974,13 @@ async function init(){
   // We complete shop creation from the pending-shop buffer, falling
   // back to the signup metadata persisted on auth.users (which also
   // covers signing in on a different device).
-  if(!_shopId && navigator.onLine && _user){
+  if(!_shopId && navigator.onLine && _user && !_staffAcctS){
     try {
       let pend = null;
       try { pend = JSON.parse(localStorage.getItem('sbp_pending_shop')||'null'); } catch(_){}
       const meta = _user.user_metadata || {};
-      const hasIntent = (pend && pend.name) || meta.shop || meta.name;
+      // Owner-signup intent only; meta.name is also set on staff invites.
+      const hasIntent = (pend && pend.name) || meta.shop;
       if(hasIntent){
         // RLS-proof, idempotent server-side ensure (migration 070).
         const { data: es, error: esErr } = await _sb.rpc('sbp_ensure_shop', {
@@ -2140,7 +2147,7 @@ function openUpgradeModal() {
           <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">📦</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Inventory Management</div><div style="font-size:11px;color:var(--t2)">Stock tracking, low stock alerts, history</div></div></div>
           <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">📊</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Reports & Analytics</div><div style="font-size:11px;color:var(--t2)">Sales, GST summary, top customers</div></div></div>
           <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">💬</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">WhatsApp Integration</div><div style="font-size:11px;color:var(--t2)">One-tap bill sharing & payment reminders</div></div></div>
-          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">📱</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Works Offline</div><div style="font-size:11px;color:var(--t2)">PWA — install on any device, works offline</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center"><div style="width:34px;height:34px;background:rgba(245,166,35,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">📱</div><div><div style="font-size:13px;font-weight:600;color:var(--text)">Installable App</div><div style="font-size:11px;color:var(--t2)">Install on any device · bill saved on device if connection drops, syncs later</div></div></div>
         </div>
           </div>
           <!-- Price -->
@@ -2163,22 +2170,17 @@ function openUpgradeModal() {
   m.style.display = 'flex';
 }
 
+/* Batch 1 (2027-01-02): settings NEVER takes payment and NEVER grants a
+   plan. The old copy here had a placeholder Razorpay key / placeholder
+   UPI IDs and set plan=pro on the client callback with no verification
+   and no expiry. subscription.html is the ONLY payment path: it records
+   status=pending_verification and an admin/webhook activates after
+   verification. Do not re-add a payment handler here. */
 function initiateUpgrade() {
-  // UPI payment flow - open UPI deep link for ₹99
-  const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
-  const upiId = 'shopbillpro@upi'; // TradeCrest UPI ID
-  const name = encodeURIComponent('ShopBill Pro');
-  const note = encodeURIComponent('ShopBill Pro Plan - ' + (shop.name || ''));
-  const upiUrl = `upi://pay?pa=${upiId}&pn=${name}&am=99&cu=INR&tn=${note}`;
-  window.open(upiUrl, '_blank');
-  toast('Complete payment via UPI, then contact us on WhatsApp to activate Pro!', 'i', 6000);
-  setTimeout(() => {
-    const wa = 'https://wa.me/91XXXXXXXXXX?text=' + encodeURIComponent('Hi, I paid ₹99 for ShopBill Pro. Shop: ' + (shop.name||'') + ' Owner: ' + (shop.owner_name||''));
-    window.open(wa, '_blank');
-  }, 2000);
+  window.location.href = 'subscription.html';
 }
 
-/* Fix sidebar logout */
+/* Fix sidebar logout (preserved from previous settings copy) */
 document.addEventListener('DOMContentLoaded', function(){
   var lb = document.getElementById('dsb-logout-btn');
   if(lb) lb.addEventListener('click', function(){
@@ -2186,103 +2188,6 @@ document.addEventListener('DOMContentLoaded', function(){
     else { window.location.href='index.html'; }
   });
 });
-
-/* ══ Razorpay Subscription ══ */
-function initiateUpgrade() {
-  const shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
-
-  // Load Razorpay script dynamically
-  if (!window.Razorpay) {
-    const s = document.createElement('script');
-    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    s.onload = () => openRazorpayModal(shop);
-    s.onerror = () => fallbackUPIUpgrade(shop);
-    document.head.appendChild(s);
-  } else {
-    openRazorpayModal(shop);
-  }
-}
-
-function openRazorpayModal(shop) {
-  const options = {
-    key: 'rzp_live_XXXXXXXXXXXXXXXX', // Replace with your Razorpay key
-    subscription_id: null, // Set after creating subscription via backend
-    amount: 9900, // ₹99 in paise (fallback for one-time)
-    currency: 'INR',
-    name: 'ShopBill Pro',
-    description: 'Pro Plan — Unlimited Bills',
-    image: '/icons/icon-192x192.png',
-    prefill: {
-      name: shop.owner_name || '',
-      email: shop.email || '',
-      contact: shop.phone || ''
-    },
-    theme: { color: '#F5A623' },
-    handler: function(response) {
-      onPaymentSuccess(response, shop);
-    },
-    modal: {
-      ondismiss: function() {
-        toast('Payment cancelled', 'i');
-      }
-    }
-  };
-
-  // If Razorpay key not configured, fall back to UPI
-  if (options.key === 'rzp_live_XXXXXXXXXXXXXXXX') {
-    fallbackUPIUpgrade(shop);
-    return;
-  }
-
-  const rzp = new Razorpay(options);
-  rzp.on('payment.failed', function(response) {
-    toast('❌ Payment failed: ' + response.error.description, 'e', 5000);
-  });
-  rzp.open();
-}
-
-async function onPaymentSuccess(response, shop) {
-  toast('✅ Payment received! Activating Pro...', 's', 3000);
-  // Update local shop plan immediately (optimistic)
-  const shopData = JSON.parse(localStorage.getItem('sbp_shop') || '{}');
-  shopData.plan = 'pro';
-  shopData.plan_payment_id = response.razorpay_payment_id;
-  shopData.plan_activated_at = new Date().toISOString();
-  localStorage.setItem('sbp_shop', JSON.stringify(shopData));
-
-  // Sync to Supabase
-  if (window._sb && window.SBP && window.SBP.shopId) {
-    try {
-      await _sb.from('shops').update({
-        plan: 'pro',
-        plan_payment_id: response.razorpay_payment_id,
-        plan_activated_at: new Date().toISOString()
-      }).eq('id', window.SBP.shopId);
-    } catch(e) { console.warn('Plan sync error:', e); }
-  }
-
-  loadPlanInfo();
-  document.getElementById('upgrade-flow-modal')?.remove();
-  setTimeout(() => toast('🎉 Welcome to ShopBill Pro! Enjoy unlimited billing.', 's', 5000), 500);
-}
-
-function fallbackUPIUpgrade(shop) {
-  // Fallback: direct UPI payment + WhatsApp confirmation
-  const upiId = 'tradecrest@upi'; // Replace with your UPI ID
-  const note = encodeURIComponent('ShopBill Pro Plan - ' + (shop.name || ''));
-  const upiUrl = 'upi://pay?pa=' + upiId + '&pn=ShopBillPro&am=99&cu=INR&tn=' + note;
-  window.open(upiUrl, '_blank');
-  setTimeout(() => {
-    const msg = encodeURIComponent(
-      'Hi! I paid ₹99 for ShopBill Pro.\n' +
-      'Shop: ' + (shop.name || '') + '\n' +
-      'Owner: ' + (shop.owner_name || '') + '\n' +
-      'Please activate my Pro plan. 🙏'
-    );
-    window.open('https://wa.me/919999999999?text=' + msg, '_blank');
-  }, 2000);
-  toast('Complete ₹99 UPI payment, then confirm on WhatsApp to activate Pro!', 'i', 8000);
-}
 
 function openAboutModal() {
   openModal('about-modal');

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<script src="lib/auth-guard.js?v=127"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -34,6 +35,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
 <script src="lib/sidebar-engine.js"></script>
+<script src="lib/reports-core.js?v=batch3-20270102"></script>
 <script src="conversion.js"></script>
 
 
@@ -357,6 +359,7 @@ html,body{height:100%;overflow:hidden}
 
 </style>
 <link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head>
 <body>
 <script>(function(){var ds=localStorage.getItem("sbp_digit_style")||"default";var fs=parseInt(localStorage.getItem("sbp_font_size")||"15");var fm={default:"inherit",mono:"Courier New,monospace",rounded:"DM Sans,sans-serif",sharp:"Outfit,sans-serif"};var st=document.getElementById("sbp-font-override");if(!st){st=document.createElement("style");st.id="sbp-font-override";document.head.appendChild(st);}st.textContent="body{font-size:"+fs+"px}.sc-val,.cm-val,.bc-amt,.cust-bal-val,.cms-val,.cart-total-val,.pos-item-price,.tot-row span:last-child,.gst-row span,.stat-val,.stat-num,.report-val,.bill-total,.bdoc-inv-no,.bc-inv,.lv{font-family:"+fm[ds]+"!important}";})();</script>
@@ -370,6 +373,7 @@ html,body{height:100%;overflow:hidden}
     </div>
     <div class="tb-r">
       <div class="ic-btn" onclick="toggleTheme()" id="theme-btn">☀️</div>
+      <div class="ic-btn" onclick="goTo('purchase.html')" title="New Purchase (stock + ITC)">🧾</div>
       <div class="ic-btn" onclick="exportSuppliers()">📤</div>
     </div>
   </div>
@@ -460,7 +464,14 @@ const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const _sb=supabase.createClient(SB_URL,SB_KEY);
 
 let _theme=localStorage.getItem('sbp_theme')||'dark';
-let _suppliers=JSON.parse(localStorage.getItem('sbp_suppliers')||'[]');
+/* Batch 3: supplier book is server-backed per shop (migration 130).
+   localStorage is only a per-shop cache + offline fallback; the old
+   global 'sbp_suppliers' key is read once as a migration source. */
+let _shopId=localStorage.getItem('sbp_shop_id')||'';
+function _supCacheKey(){return 'sbp_suppliers_'+(_shopId||'unknown')}
+let _suppliers=[];
+try{_suppliers=JSON.parse(localStorage.getItem(_supCacheKey())||'[]')}catch(e){_suppliers=[]}
+let _supSyncError='';
 let _filteredSups=[..._suppliers];
 let _editSupId=null,_paySupId=null;
 let _searchVal='';
@@ -480,7 +491,39 @@ function todayISO(){return sbpToday()}
 function initials(name=''){return name.split(' ').map(w=>w[0]||'').join('').substring(0,2).toUpperCase()||'??'}
 function avatarColor(s=''){const c=['#F5A623','#2563EB','#059669','#D97706','#DC2626','#0891B2','#E8940D','#65A30D'];let h=0;for(let i=0;i<s.length;i++)h=s.charCodeAt(i)+((h<<5)-h);return c[Math.abs(h)%c.length]}
 function fDate(d){if(!d)return '—';try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}catch{return d}}
-function save(){localStorage.setItem('sbp_suppliers',JSON.stringify(_suppliers))}
+function save(){try{localStorage.setItem(_supCacheKey(),JSON.stringify(_suppliers))}catch(e){}}
+function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function _supFromRow(r){return {id:r.id,name:r.name||'',wa:r.whatsapp||'',ph:r.phone||'',products:r.products_supplied||'',city:r.city||'',gst:r.gstin||'',type:r.type||'Wholesaler',creditLimit:parseFloat(r.credit_limit||0),balance:parseFloat(r.balance||0),payments:Array.isArray(r.payments)?r.payments:[],joined:r.created_at?new Date(r.created_at).toLocaleDateString('en-IN',{month:'short',year:'numeric'}):'—',_server:true}}
+function _supToRow(x){return {shop_id:_shopId,name:x.name,whatsapp:x.wa||null,phone:x.ph||x.wa||null,products_supplied:x.products||null,city:x.city||null,gstin:x.gst||null,type:x.type||'Wholesaler',credit_limit:parseFloat(x.creditLimit||0),balance:parseFloat(x.balance||0),payments:x.payments||[]}}
+function _isLocalSup(x){return !x._server||String(x.id).startsWith('sup_')||String(x.id).startsWith('local_')}
+async function loadSuppliersFromServer(){
+  if(!_shopId||!navigator.onLine)return;
+  const res=await _sb.from('suppliers').select('*').eq('shop_id',_shopId).order('name');
+  if(res.error){
+    _supSyncError=res.error.message||'sync failed';
+    toast('⚠️ Supplier sync failed: '+_supSyncError+' — showing saved copy on this device','e',6000);
+    return;
+  }
+  _supSyncError='';
+  const server=(res.data||[]).map(_supFromRow);
+  /* First-load migration: local-only suppliers (per-shop cache + legacy
+     global key) are uploaded once, deduped by name+phone. */
+  let legacy=[];
+  try{legacy=JSON.parse(localStorage.getItem('sbp_suppliers')||'[]')}catch(e){}
+  const localPool=_suppliers.concat(legacy);
+  const toUpload=window.SbpReports?SbpReports.localOnlySuppliers(localPool,server):[];
+  let uploaded=0,failed=0;
+  for(const x of toUpload){
+    const ins=await _sb.from('suppliers').insert(_supToRow(x)).select('*').single();
+    if(ins.error){failed++;console.warn('Supplier migrate failed',ins.error.message)}
+    else{server.push(_supFromRow(ins.data));uploaded++}
+  }
+  if(uploaded)toast('☁️ '+uploaded+' supplier(s) saved to your shop account','s');
+  if(failed)toast('⚠️ '+failed+' supplier(s) could not be uploaded — they stay on this device only','e',6000);
+  const stillLocal=failed?toUpload.filter(x=>!server.some(y=>SbpReports.supplierKey(y.name,y.wa||y.ph)===SbpReports.supplierKey(x.name,x.wa||x.ph))):[];
+  _suppliers=server.concat(stillLocal);
+  save();applySearch();
+}
 
 function renderSuppliers(list){
   const el=document.getElementById('sup-list');
@@ -502,10 +545,10 @@ function renderSuppliers(list){
       <div class="sc-top">
         <div class="sc-av" style="background:${avatarColor(s.name)}">${initials(s.name)}</div>
         <div style="flex:1;min-width:0">
-          <div class="sc-nm">${s.name}</div>
-          <div class="sc-info">📱 ${s.wa||s.ph||'—'}</div>
-          ${s.city?`<div class="sc-info">📍 ${s.city}</div>`:''}
-          ${s.products?`<div class="sc-info">📦 ${s.products}</div>`:''}
+          <div class="sc-nm">${escHtml(s.name)}</div>
+          <div class="sc-info">📱 ${escHtml(s.wa||s.ph||'—')}</div>
+          ${s.city?`<div class="sc-info">📍 ${escHtml(s.city)}</div>`:''}
+          ${s.products?`<div class="sc-info">📦 ${escHtml(s.products)}</div>`:''}
         </div>
         <div class="sc-bal">
           <div class="sc-val ${bal>0?'due':'clr'}">${fINR(bal)}</div>
@@ -513,7 +556,7 @@ function renderSuppliers(list){
         </div>
       </div>
       <div class="sc-tags">
-        <span class="stag">${s.type||'Wholesaler'}</span>
+        <span class="stag">${escHtml(s.type||'Wholesaler')}</span>
         ${s.gst?'<span class="stag">🏛️ GST Reg</span>':''}
       </div>
       <div class="sc-stats">
@@ -540,8 +583,8 @@ function openDetail(id){
     <div class="handle"></div>
     <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px">
       <div style="width:54px;height:54px;border-radius:15px;background:${avatarColor(s.name)};color:#fff;font-family:var(--font-h);font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">${initials(s.name)}</div>
-      <div><div style="font-family:var(--font-h);font-size:18px;font-weight:900">${s.name}</div>
-        <div style="font-size:12px;color:var(--t2);margin-top:3px">${s.type||'Wholesaler'}${s.city?' · '+s.city:''}</div>
+      <div><div style="font-family:var(--font-h);font-size:18px;font-weight:900" >${escHtml(s.name)}</div>
+        <div style="font-size:12px;color:var(--t2);margin-top:3px">${escHtml(s.type||'Wholesaler')}${s.city?' · '+escHtml(s.city):''}</div>
         <div style="font-size:12px;color:${bal>0?'var(--acc2)':'var(--acc3)'};font-weight:700;margin-top:4px">${bal>0?'⚠️ Payable: '+fINR(bal):'✅ Clear'}</div>
       </div>
     </div>
@@ -549,32 +592,34 @@ function openDetail(id){
     <div style="background:var(--surf2);border-radius:var(--rs);padding:12px;margin-bottom:12px;border:1px solid var(--bord)">
       <div style="font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:9px">Contact Details</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px">
-        <div><span style="color:var(--t2)">WhatsApp</span><div style="font-weight:700;margin-top:2px">${s.wa||'—'}</div></div>
-        <div><span style="color:var(--t2)">Phone</span><div style="font-weight:700;margin-top:2px">${s.ph||'—'}</div></div>
-        <div><span style="color:var(--t2)">GST No.</span><div style="font-weight:700;margin-top:2px">${s.gst||'—'}</div></div>
+        <div><span style="color:var(--t2)">WhatsApp</span><div style="font-weight:700;margin-top:2px">${escHtml(s.wa||'—')}</div></div>
+        <div><span style="color:var(--t2)">Phone</span><div style="font-weight:700;margin-top:2px">${escHtml(s.ph||'—')}</div></div>
+        <div><span style="color:var(--t2)">GST No.</span><div style="font-weight:700;margin-top:2px">${escHtml(s.gst||'—')}</div></div>
         <div><span style="color:var(--t2)">Credit Limit</span><div style="font-weight:700;margin-top:2px">${s.creditLimit>0?fINR(s.creditLimit):'No limit'}</div></div>
-        <div style="grid-column:1/-1"><span style="color:var(--t2)">Products Supplied</span><div style="font-weight:700;margin-top:2px">${s.products||'—'}</div></div>
+        <div style="grid-column:1/-1"><span style="color:var(--t2)">Products Supplied</span><div style="font-weight:700;margin-top:2px">${escHtml(s.products||'—')}</div></div>
       </div>
     </div>
 
     <div style="font-family:var(--font-h);font-size:13px;font-weight:800;margin-bottom:10px">Payment History</div>
     ${payments.length
-      ?payments.map(p=>`<div class="pay-log-item"><div class="pli-ic">💳</div><div class="pli-info"><div class="pli-desc">${p.mode||'Payment'} — ${p.note||''}</div><div class="pli-meta">📅 ${fDate(p.date)}</div></div><div class="pli-amt">${fINR(p.amt)}</div></div>`).join('')
+      ?payments.map(p=>`<div class="pay-log-item"><div class="pli-ic">💳</div><div class="pli-info"><div class="pli-desc">${escHtml(p.mode||'Payment')} — ${escHtml(p.note||'')}</div><div class="pli-meta">📅 ${fDate(p.date)}</div></div><div class="pli-amt">${fINR(p.amt)}</div></div>`).join('')
       :'<div style="text-align:center;padding:16px;color:var(--t2);font-size:12px">No payments recorded yet</div>'}
 
     <div class="btn-row col2" style="margin-top:14px">
-      <button class="btn-wa" onclick="openWA('${s.wa||s.ph||''}','${s.name}')">📲 WhatsApp</button>
+      <button class="btn-wa" onclick="openWAById('${s.id}')">📲 WhatsApp</button>
       <button class="btn-pri" onclick="closeModal('sup-detail-modal');openPaySupplier('${s.id}')">💳 Record Payment</button>
     </div>
     <div class="btn-row col2" style="margin-top:8px">
+      <button class="btn-sec" onclick="goTo('purchase.html?supplier='+encodeURIComponent('${s.id}'))">🧾 New Purchase</button>
       <button class="btn-sec" onclick="closeModal('sup-detail-modal');openEditSupplier('${s.id}')">✏️ Edit</button>
-      <button class="btn-danger" onclick="closeModal('sup-detail-modal');deleteSupplier('${s.id}','${s.name}')">🗑️ Delete</button>
+      <button class="btn-danger" onclick="closeModal('sup-detail-modal');deleteSupplier('${s.id}')">🗑️ Delete</button>
     </div>
     <div style="height:10px"></div>
   `;
   openModal('sup-detail-modal');
 }
 
+function openWAById(id){const s=_suppliers.find(x=>String(x.id)===String(id));if(s)openWA(s.wa||s.ph||'',s.name)}
 function openWA(ph,name){const num=(ph||'').replace(/\D/g,'');if(!num||num.length<10){toast('No WhatsApp number saved','e');return}const msg=`Hello *${name}*,\n\n_From ${JSON.parse(localStorage.getItem('sbp_shop')||'{}').name||'ShopBill Pro'}_`;window.open('https://wa.me/91'+String(num).replace(/\D/g,'').slice(-10)+'?text='+encodeURIComponent(msg),'_blank')}
 
 // ── Add/Edit ──
@@ -604,33 +649,51 @@ function openEditSupplier(id){
   openModal('add-sup-modal');
 }
 
-function saveSupplier(){
+async function saveSupplier(){
   const name=document.getElementById('ns-name').value.trim();
   if(!name){toast('Supplier name is required','e');return}
   const btn=document.getElementById('save-sup-btn');btn.disabled=true;btn.textContent='⏳ Saving...';
+  const fields={name,wa:document.getElementById('ns-wa').value,ph:document.getElementById('ns-ph').value,products:document.getElementById('ns-products').value,city:document.getElementById('ns-city').value,gst:document.getElementById('ns-gst').value.toUpperCase(),type:document.getElementById('ns-type').value,creditLimit:parseFloat(document.getElementById('ns-credit').value)||0};
   try{
     if(_editSupId){
-      const idx=_suppliers.findIndex(s=>String(s.id)===String(_editSupId));
-      if(idx>=0){_suppliers[idx]={..._suppliers[idx],name,wa:document.getElementById('ns-wa').value,ph:document.getElementById('ns-ph').value,products:document.getElementById('ns-products').value,city:document.getElementById('ns-city').value,gst:document.getElementById('ns-gst').value.toUpperCase(),type:document.getElementById('ns-type').value,creditLimit:parseFloat(document.getElementById('ns-credit').value)||0}}
-      toast('✅ '+name+' updated','s');
+      const idx=_suppliers.findIndex(x=>String(x.id)===String(_editSupId));
+      if(idx<0)return;
+      const updated={..._suppliers[idx],...fields};
+      if(!_isLocalSup(updated)&&_shopId){
+        const res=await _sb.from('suppliers').update(_supToRow(updated)).eq('id',updated.id).eq('shop_id',_shopId);
+        if(res.error){toast('⚠️ Not saved to server: '+res.error.message+' — change kept on this device only','e',6000)}
+        else toast('✅ '+name+' updated','s');
+      }else toast('✅ '+name+' updated on this device (will upload when online)','s');
+      _suppliers[idx]=updated;
     }else{
-      const s={id:'sup_'+Date.now(),name,wa:document.getElementById('ns-wa').value,ph:document.getElementById('ns-ph').value,products:document.getElementById('ns-products').value,city:document.getElementById('ns-city').value,gst:document.getElementById('ns-gst').value.toUpperCase(),type:document.getElementById('ns-type').value,creditLimit:parseFloat(document.getElementById('ns-credit').value)||0,balance:parseFloat(document.getElementById('ns-balance').value)||0,payments:[],joined:new Date().toLocaleDateString('en-IN',{month:'short',year:'numeric'})};
-      _suppliers.unshift(s);toast('✅ '+name+' added','s');
+      const x={id:'sup_'+Date.now(),...fields,balance:parseFloat(document.getElementById('ns-balance').value)||0,payments:[],joined:new Date().toLocaleDateString('en-IN',{month:'short',year:'numeric'})};
+      let saved=false;
+      if(_shopId&&navigator.onLine){
+        const ins=await _sb.from('suppliers').insert(_supToRow(x)).select('*').single();
+        if(ins.error)toast('⚠️ Not saved to server: '+ins.error.message+' — kept on this device only','e',6000);
+        else{_suppliers.unshift(_supFromRow(ins.data));saved=true;toast('✅ '+name+' added','s')}
+      }
+      if(!saved){_suppliers.unshift(x);if(!_shopId||!navigator.onLine)toast('✅ '+name+' added on this device (will upload when online)','s')}
     }
     save();closeModal('add-sup-modal');applySearch();
   }finally{btn.disabled=false;btn.textContent='✅ Save Supplier'}
 }
 
-function deleteSupplier(id,name){
-  if(!confirm('Delete "'+name+'"?'))return;
-  _suppliers=_suppliers.filter(s=>String(s.id)!==String(id));save();applySearch();toast('🗑️ '+name+' deleted','i');
+async function deleteSupplier(id){
+  const s=_suppliers.find(x=>String(x.id)===String(id));if(!s)return;
+  if(!confirm('Delete "'+s.name+'"?'))return;
+  if(!_isLocalSup(s)&&_shopId){
+    const res=await _sb.from('suppliers').delete().eq('id',s.id).eq('shop_id',_shopId);
+    if(res.error){toast('⚠️ Delete failed on server: '+res.error.message+' — supplier not deleted','e',6000);return}
+  }
+  _suppliers=_suppliers.filter(x=>String(x.id)!==String(id));save();applySearch();toast('🗑️ '+s.name+' deleted','i');
 }
 
 // ── Payment ──
 function openPaySupplier(id){
   _paySupId=id;
   const s=_suppliers.find(x=>String(x.id)===String(id));if(!s)return;
-  document.getElementById('pay-sup-info').innerHTML=`<div style="font-family:var(--font-h);font-size:14px;font-weight:800">${s.name}</div><div style="font-size:11px;color:var(--t2);margin-top:3px">Current Balance Payable: <strong style="color:var(--acc2)">${fINR(s.balance)}</strong></div>`;
+  document.getElementById('pay-sup-info').innerHTML=`<div style="font-family:var(--font-h);font-size:14px;font-weight:800" >${escHtml(s.name)}</div><div style="font-size:11px;color:var(--t2);margin-top:3px">Current Balance Payable: <strong style="color:var(--acc2)">${fINR(s.balance)}</strong></div>`;
   document.getElementById('pay-sup-amt').value='';document.getElementById('pay-sup-note').value='';document.getElementById('pay-sup-date').value=todayISO();
   openModal('pay-sup-modal');
 }
@@ -651,20 +714,22 @@ async function confirmPaySupplier(){
   s.balance = curBal - amt;
   save();
 
-  // FIX #36 — Sync to Supabase
-  if(navigator.onLine && window._sb && s.id && !String(s.id).startsWith('local_')){
-    try { await window._sb.from('suppliers').update({balance: s.balance, payments: s.payments}).eq('id', s.id); }
-    catch(e){ console.warn('Supplier sync failed:', e.message); }
+  /* Batch 3: sync to server and NEVER ignore the error (the old code
+     checked window._sb, which is never set, so it never synced). */
+  let syncOk=true;
+  if(!_isLocalSup(s)&&_shopId){
+    const res=await _sb.from('suppliers').update({balance:s.balance,payments:s.payments}).eq('id',s.id).eq('shop_id',_shopId);
+    if(res.error){syncOk=false;toast('⚠️ Payment saved on this device but server sync failed: '+res.error.message,'e',6000)}
   }
-
   closeModal('pay-sup-modal');applySearch();
-  toast('✅ Payment of '+fINR(amt)+' recorded for '+s.name,'s');
+  if(syncOk)toast('✅ Payment of '+fINR(amt)+' recorded for '+s.name,'s');
 }
 
 function exportSuppliers(){
   if(!_suppliers.length){toast('No suppliers to export','i');return}
-  const rows=['Name,WhatsApp,City,Products,Type,Balance Payable'];
-  _suppliers.forEach(s=>rows.push([s.name,s.wa||'',s.city||'',s.products||'',s.type||'',s.balance||0].join(',')));
+  const rows=['Name,WhatsApp,City,Products,Type,GSTIN,Balance Payable'];
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  _suppliers.forEach(s=>rows.push([s.name,s.wa||'',s.city||'',s.products||'',s.type||'',s.gst||'',s.balance||0].map(q).join(',')));
   const blob=new Blob([rows.join('\n')],{type:'text/csv'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='suppliers.csv';a.click();
   toast('📤 Exported!','s');
@@ -673,6 +738,7 @@ function exportSuppliers(){
 function init(){
   if(_theme==='light'){document.documentElement.setAttribute('data-theme','light');document.getElementById('theme-btn').textContent='🌙'}
   renderSuppliers(_suppliers);
+  loadSuppliersFromServer();
   _resetTimer();
   // Auth check in background
   setTimeout(function(){
@@ -714,7 +780,7 @@ init();
 })();
 
 async function refreshShopPlan() {
-  if (!navigator.onLine || !window._sb) return;
+  if (!navigator.onLine || _shopId) return; /* staff shop already set — never override with an owned shop */
   try {
     const { data: { user } } = await _sb.auth.getUser();
     if (!user) return;
@@ -723,6 +789,7 @@ async function refreshShopPlan() {
       localStorage.setItem('sbp_shop', JSON.stringify(shops[0]));
       localStorage.setItem('sbp_shop_id', shops[0].id);
       window._shop = shops[0];
+      if(String(shops[0].id)!==String(_shopId)){_shopId=shops[0].id;try{_suppliers=JSON.parse(localStorage.getItem(_supCacheKey())||'[]')}catch(e){_suppliers=[]}applySearch();loadSuppliersFromServer();}
     }
   } catch(e) {}
 }

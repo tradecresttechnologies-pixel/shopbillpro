@@ -1,0 +1,376 @@
+/* ══════════════════════════════════════════════════════════════════
+   ShopBillPro — Premium design layer (Batch 6, 2027-01-02)
+   Vinay: "premium touch to cards, complete dashboard premium style
+   everywhere."
+
+   HOW IT WORKS
+   - Enhancement/override layer ONLY. Load it LAST in <head>, after
+     styles.css, the page inline <style>, lib/pharmacy.css (where
+     present) and fix.css. Same-specificity rules then win by order;
+     no !important is used except inside prefers-reduced-motion.
+   - Visual language is the existing premium pharmacy dashboard /
+     grouped sidebar: --acc orange gradient (#F5A623 → #FF8A00),
+     --surf surfaces, 1px --bord, radius 16–18, Outfit headings,
+     uppercase KPI labels, soft layered shadow (pharmacy.css
+     ".ph-card" polish block). No new theme, no external fonts or
+     images, no @import.
+   - Tokens are read from the page (--acc/--surf/--bord/--text/--t2/
+     --rs2 …) so dark and [data-theme="light"] both work untouched.
+     Fallbacks match styles.css so a page missing a token still
+     renders on-brand.
+   - SAFETY CONTRACT (do not break):
+     * Never sets layout shell properties: no #app margin/width, no
+       .sb padding, no .bnav position — fix.css owns the 220px
+       sidebar contract and the mobile bottom nav.
+     * Billing POS grid/tiles (.pos-grid/.pos-item/…) are NOT
+       styled: no padding/grid/transform changes that could slow
+       or shift fast billing. POS only inherits button/input focus.
+     * Buttons/inputs: no width/padding/font-size changes, so tap
+       targets and form layout never move. Only surface, radius,
+       shadow, hover/focus states.
+     * No duplicate pill-nav encouragement: navigation stays the
+       one sidebar / bottom nav from lib/sidebar-engine.js.
+     * Hover lift only on (hover:hover) devices; all motion is
+       removed under prefers-reduced-motion.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── Premium tokens (derived from existing page tokens) ── */
+:root{
+  --prem-acc:var(--acc,#F5A623);
+  --prem-grad:linear-gradient(135deg,var(--acc,#F5A623),#FF8A00);
+  --prem-surf:var(--surf,#13131C);
+  --prem-surf2:var(--surf2,#1C1C28);
+  --prem-bord:var(--bord,#2A2A3A);
+  --prem-text:var(--text,#F0EFF8);
+  --prem-t2:var(--t2,#8A8AA8);
+  --prem-radius:16px;
+  --prem-radius-lg:18px;
+  --prem-pad:16px;
+  --prem-shadow:0 1px 2px rgba(0,0,0,.28),0 10px 28px rgba(0,0,0,.22);
+  --prem-shadow-hover:0 2px 4px rgba(0,0,0,.30),0 16px 36px rgba(0,0,0,.28);
+  --prem-shadow-btn:0 4px 16px rgba(245,166,35,.32);
+  --prem-ring:0 0 0 3px rgba(245,166,35,.22);
+  --prem-card-bg:linear-gradient(160deg,var(--prem-surf) 0%,var(--prem-surf) 62%,var(--prem-surf2) 130%);
+  --prem-inset:inset 0 1px 0 rgba(255,255,255,.05);
+  --prem-tr:transform .18s ease,box-shadow .18s ease,border-color .18s ease,background-color .18s ease;
+}
+[data-theme="light"]{
+  --prem-shadow:0 1px 2px rgba(16,18,40,.05),0 10px 28px rgba(16,18,40,.07);
+  --prem-shadow-hover:0 2px 4px rgba(16,18,40,.06),0 16px 36px rgba(16,18,40,.10);
+  --prem-shadow-btn:0 4px 16px rgba(245,166,35,.28);
+  --prem-card-bg:linear-gradient(160deg,#FFFFFF 0%,#FFFFFF 60%,var(--prem-surf2) 135%);
+  --prem-inset:inset 0 1px 0 rgba(255,255,255,.9);
+}
+
+/* ── Small global polish ── */
+::selection{background:rgba(245,166,35,.35)}
+:focus-visible{outline:2px solid rgba(245,166,35,.75);outline-offset:2px}
+.sb{scrollbar-width:thin;scrollbar-color:var(--prem-bord) transparent}
+.sb::-webkit-scrollbar{width:8px;height:8px}
+.sb::-webkit-scrollbar-track{background:transparent}
+.sb::-webkit-scrollbar-thumb{background:var(--prem-bord);border-radius:99px;border:2px solid transparent;background-clip:content-box}
+.sb::-webkit-scrollbar-thumb:hover{background:var(--prem-t2);background-clip:content-box}
+
+/* ══ Unified card surface ══
+   Real classes found across the app (grep, 69 pages): .card (9p),
+   .scard/.stats-grid, .ph-card, .fsec, .sum-card (8p), .chart-card,
+   .stat-card, .kpi/.kpi-card, .st-card, .dc-card, .gst-card,
+   .insight-card, .info-card, .detail-card, .health-card,
+   .led-card, .rs-card, .tpl-card, .feature-card, .price-card,
+   plus opt-in .prem-card for new markup. (.section is admin-only
+   and deliberately not targeted.) */
+.card,.scard,.ph-card,.fsec,.sum-card,.chart-card,.stat-card,
+.kpi,.kpi-card,.st-card,.dc-card,.gst-card,.insight-card,.info-card,
+.detail-card,.health-card,.led-card,.rs-card,.tpl-card,
+.feature-card,.price-card,.prem-card{
+  background:var(--prem-card-bg);
+  border:1px solid var(--prem-bord);
+  border-radius:var(--prem-radius);
+  box-shadow:var(--prem-inset),var(--prem-shadow);
+  padding:var(--prem-pad);
+  min-width:0;
+  max-width:100%;
+  transition:var(--prem-tr);
+}
+.card-sm{border-radius:14px;box-shadow:var(--prem-inset),var(--prem-shadow)}
+/* GST summary keeps its orange identity, on the premium surface */
+.gst-card{
+  background:linear-gradient(135deg,rgba(245,166,35,.13) 0%,rgba(255,138,0,.05) 55%,var(--prem-surf) 130%);
+  border-color:rgba(245,166,35,.32);
+}
+.gst-title{letter-spacing:.01em}
+.gst-item .gv{font-variant-numeric:tabular-nums}
+.gst-item .gl{text-transform:uppercase;letter-spacing:.06em;font-size:10px}
+
+/* Card grids: children may shrink, never widen the page */
+.stats-grid>*,.kpi-grid>*,.stats-row>*,.stats-grid .scard,
+.sum-grid>*,.ph-grid>*,.st-grid>*{min-width:0}
+.stats-grid,.kpi-grid,.stats-row{gap:12px}
+
+/* ══ KPI / stat cards ══
+   Label uppercase small, value large Outfit tabular, sub muted.
+   Covers .sc-* (dashboard), .stat-*, .kpi-*, .ph-card .k/.v/.d,
+   .dc-*, .sum-card children, opt-in .prem-kpi. */
+.sc-lbl,.stat-l,.stat-label,.stat-lbl,.kpi-l,.kpi-label,.kpi-lbl,
+.dc-lbl,.ph-card .k,.prem-kpi .prem-kpi-lbl{
+  font-size:10.5px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;color:var(--prem-t2);line-height:1.35;
+}
+.sc-val,.stat-v,.stat-val,.stat-value,.kpi-v,.kpi-value,.kpi-val,
+.dc-val,.ph-card .v,.prem-kpi .prem-kpi-val{
+  font-family:var(--font-h,'Outfit',sans-serif);
+  font-size:clamp(21px,5.6vw,27px);font-weight:800;line-height:1.08;
+  letter-spacing:-.01em;font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.sc-sub,.stat-sub,.kpi-s,.kpi-sub,.ph-card .d,.prem-kpi .prem-kpi-sub{
+  font-size:11.5px;color:var(--prem-t2);line-height:1.45;margin-top:5px;
+}
+/* Accent edge on KPI cards that carry a tone class (.g/.r/.p/.c
+   already tint ::before in styles.css — keep, just round + soften) */
+.scard::before{border-radius:inherit}
+.scard{overflow:hidden}
+.sc-ic{opacity:.16;filter:saturate(1.1)}
+/* Opt-in icon tile (new markup): gradient tile like pharmacy .ph-btn */
+.prem-icon-tile,.qa-ic{
+  border-radius:13px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 12px rgba(0,0,0,.14);
+}
+.prem-icon-tile{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:42px;height:42px;font-size:20px;flex:none;
+  background:var(--prem-grad);color:#0A0E1A;
+}
+
+/* ══ Greeting / hero strip (dashboard) ══
+   Full-bleed strip becomes a premium hero card aligned to the
+   14px card gutter; no other page layout is touched. */
+.greet-wrap{
+  margin:14px 14px 2px;padding:18px 16px 14px;
+  background:linear-gradient(125deg,rgba(245,166,35,.16) 0%,rgba(255,138,0,.05) 42%,var(--prem-surf) 105%);
+  border:1px solid rgba(245,166,35,.28);
+  border-radius:var(--prem-radius-lg);
+  box-shadow:var(--prem-inset),var(--prem-shadow);
+}
+.greet-h{font-family:var(--font-h,'Outfit',sans-serif);letter-spacing:-.015em;line-height:1.15}
+.greet-s{color:var(--prem-t2)}
+.date-chip{
+  background:var(--prem-surf2);border:1px solid var(--prem-bord);
+  border-radius:999px;box-shadow:var(--prem-inset);font-weight:700;
+}
+.alert-strip{
+  border-radius:var(--prem-radius);box-shadow:var(--prem-shadow);
+  border-color:rgba(239,68,68,.32);transition:var(--prem-tr);
+}
+
+/* ══ Section titles ══ */
+.sec-hd{align-items:center}
+.sec-t,.section-title,.sec-h,.dc-sec-title,.dmr-section-t{
+  font-family:var(--font-h,'Outfit',sans-serif);
+  font-size:15px;font-weight:800;letter-spacing:-.005em;color:var(--prem-text);
+  border-left:3px solid var(--prem-acc);padding-left:9px;line-height:1.25;
+}
+.fsec-t,.menu-sec-t,.section-label{
+  font-family:var(--font-h,'Outfit',sans-serif);
+  letter-spacing:.07em;color:var(--prem-t2);
+}
+.sec-link{font-weight:800;border-radius:8px;padding:4px 2px}
+.sec-link:hover{text-decoration:underline;text-underline-offset:3px}
+.sheet-title,.card-h-t{font-family:var(--font-h,'Outfit',sans-serif);letter-spacing:-.01em}
+
+/* ══ Quick-action tiles ══ */
+.qa-btn{
+  background:var(--prem-card-bg);
+  border:1px solid var(--prem-bord);
+  border-radius:var(--prem-radius);
+  box-shadow:var(--prem-inset),var(--prem-shadow);
+  transition:var(--prem-tr);
+}
+.qa-lb{font-size:10.5px;font-weight:700;color:var(--prem-t2)}
+.qa-scroll{scrollbar-width:none;padding-bottom:4px}
+.qa-scroll::-webkit-scrollbar{display:none}
+
+/* ══ List-row cards (recent bills, customers, menu…) ══
+   Surface/shadow/radius only — margins and padding stay as the
+   page set them, so list alignment never moves. */
+.bill-card,.cust-mini,.cust-card,.menu-it,.user-row,.cms-item,
+.tl-card,.prem-list>*{
+  border-radius:var(--prem-radius);
+  box-shadow:var(--prem-inset),var(--prem-shadow);
+  transition:var(--prem-tr);
+}
+.bill-card,.cust-mini,.cust-card{background:var(--prem-card-bg);border:1px solid var(--prem-bord)}
+.bill-card::before{width:3.5px}
+.bc-amt,.cm-val{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.cm-av,.cust-av{border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.16)}
+.det-row,.detail-row,.tot-row{border-color:var(--prem-bord)}
+
+/* ══ Tables (scoped: known data tables only, never bill/print docs) ══ */
+.tbl,table.ph{border-collapse:collapse}
+.tbl th,table.ph th{
+  font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--prem-t2);background:var(--prem-surf2);
+  border-bottom:1px solid var(--prem-bord);text-align:left;
+}
+.tbl td,table.ph td{border-bottom:1px solid var(--prem-bord);color:var(--prem-text)}
+.tbl tbody tr,table.ph tbody tr{transition:background-color .15s ease}
+.tbl-wrap,.pp-table-wrap{overflow-x:auto;max-width:100%;border-radius:var(--prem-radius)}
+
+/* ══ Buttons (surface/state only — size & width untouched) ══ */
+.btn-pri,.btn-primary,.ph-btn{
+  background:var(--prem-grad);color:#0A0E1A;border:0;
+  border-radius:12px;box-shadow:var(--prem-shadow-btn);
+  font-family:var(--font-h,'Outfit',sans-serif);font-weight:800;
+  transition:var(--prem-tr);
+}
+.btn-sec,.btn-secondary,.btn-ghost,.ph-btn.ghost{
+  background:var(--prem-surf2);border:1px solid var(--prem-bord);
+  color:var(--prem-text);border-radius:12px;
+  box-shadow:var(--prem-inset);transition:var(--prem-tr);
+}
+.ph-btn.secondary{background:rgba(245,166,35,.14);color:var(--prem-acc);box-shadow:none}
+.btn,.btn-sm,.btn-lg,.act-btn,.add-btn,.filter-btn,.tab-btn,
+.period-btn,.mode-btn,.btn-danger,.btn-success,.btn-wa{
+  border-radius:12px;transition:var(--prem-tr);
+}
+.btn-danger{box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+button:disabled,.btn-pri:disabled,.ph-btn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.ic-btn,.back-btn{
+  background:var(--prem-surf2);border:1px solid var(--prem-bord);
+  border-radius:11px;box-shadow:var(--prem-inset);transition:var(--prem-tr);
+}
+.avatar{border-radius:11px;box-shadow:var(--prem-shadow-btn)}
+
+/* ══ Inputs (focus ring only — no size/layout change) ══ */
+.ff input,.ff select,.ff textarea,.inp,.finp,.search-inp,
+.ph-field input,.ph-field select,.ph-field textarea,.ph-search{
+  border-radius:12px;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease;
+}
+.ff input:focus,.ff select:focus,.ff textarea:focus,
+.inp:focus,.finp:focus,.search-inp:focus,
+.ph-field input:focus,.ph-field select:focus,.ph-field textarea:focus,
+.ph-search:focus{
+  border-color:var(--prem-acc);outline:none;box-shadow:var(--prem-ring);
+}
+input::placeholder,textarea::placeholder{color:var(--t3,#4A4A60)}
+
+/* ══ Badges / pills / chips ══ */
+.badge,.status-badge,.ph-tag,.tab-badge,.prof-badge,
+.plan-badge-free,.plan-badge-pro{
+  display:inline-flex;align-items:center;gap:4px;
+  border-radius:999px;font-weight:800;letter-spacing:.04em;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+}
+.pill,.chip,.pchip{
+  border-radius:999px;border:1px solid var(--prem-bord);
+  background:var(--prem-surf);color:var(--prem-t2);font-weight:700;
+  transition:var(--prem-tr);
+}
+.chip.on,.pill.on,.pchip.on{
+  background:linear-gradient(135deg,rgba(245,166,35,.20),rgba(255,138,0,.12));
+  border-color:var(--prem-acc);color:var(--prem-acc);
+  box-shadow:0 3px 10px rgba(245,166,35,.18);
+}
+
+/* ══ Sheets / modals / toast ══ */
+.sheet,.modal-card{
+  background:var(--prem-surf);border:1px solid var(--prem-bord);
+  box-shadow:0 -8px 40px rgba(0,0,0,.35);
+}
+.sheet{border-radius:20px 20px 0 0}
+.modal-card{border-radius:var(--prem-radius-lg)}
+.toast{border-radius:14px;box-shadow:0 10px 32px rgba(0,0,0,.35);border:1px solid var(--prem-bord)}
+
+/* ══ Empty / loading / error states ══ */
+.empty,.empty-state,.empty-s,.qa-empty,.menu-empty,.kds-empty,
+.rm-empty,.pp-empty,.prem-empty{
+  text-align:center;color:var(--prem-t2);
+  border:1.5px dashed var(--prem-bord);border-radius:var(--prem-radius);
+  background:linear-gradient(160deg,var(--prem-surf) 0%,transparent 130%);
+  padding:28px 18px;line-height:1.55;
+}
+.empty-title,.es-t,.kds-empty-title{
+  font-family:var(--font-h,'Outfit',sans-serif);font-weight:800;color:var(--prem-text);
+}
+.empty-msg,.empty-desc,.es-s{color:var(--prem-t2);line-height:1.6}
+.loader{color:var(--prem-t2)}
+.spinner{border-color:var(--prem-bord);border-top-color:var(--prem-acc)}
+.skeleton{
+  border-radius:12px;background:var(--prem-surf2);
+  background-image:linear-gradient(100deg,transparent 30%,rgba(245,166,35,.10) 50%,transparent 70%);
+  background-size:200% 100%;animation:prem-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes prem-shimmer{from{background-position:180% 0}to{background-position:-20% 0}}
+.ph-alert{border-radius:var(--prem-radius);box-shadow:var(--prem-shadow);line-height:1.5}
+
+/* ══ Topbar polish (shell position/size untouched) ══ */
+.topbar{
+  background:linear-gradient(180deg,var(--prem-surf) 0%,var(--prem-surf) 78%,var(--prem-surf2) 140%);
+  border-bottom:1px solid var(--prem-bord);
+  box-shadow:0 1px 0 rgba(245,166,35,.14),0 6px 20px rgba(0,0,0,.14);
+}
+.tb-title{font-family:var(--font-h,'Outfit',sans-serif);letter-spacing:-.01em}
+.tb-sub{color:var(--prem-t2)}
+
+/* ══ Hover lift — pointer devices only, transform/shadow only ══ */
+@media (hover:hover){
+  .qa-btn:hover,.bill-card:hover,.cust-mini:hover,.cust-card:hover,
+  .menu-it:hover,.card:hover{
+    transform:translateY(-2px);
+    box-shadow:var(--prem-inset),var(--prem-shadow-hover);
+    border-color:rgba(245,166,35,.45);
+  }
+  .btn-pri:hover,.btn-primary:hover,.ph-btn:hover{transform:translateY(-1px);filter:brightness(1.04)}
+  .btn-sec:hover,.btn-secondary:hover,.btn-ghost:hover,.ic-btn:hover,.back-btn:hover{
+    border-color:rgba(245,166,35,.5);color:var(--prem-text);
+  }
+  .tbl tbody tr:hover,table.ph tbody tr:hover{background:rgba(245,166,35,.05)}
+}
+
+/* ══ Responsive ══
+   360 phone: cards keep 2-up KPI (page rule), tighter padding.
+   768 tablet: fix.css centres #app at 600px — untouched.
+   1280 laptop: sidebar margin from fix.css — untouched; only the
+   opt-in dashboard wrapper (.prem-dash, dashboard.html proof)
+   gets a readable max width + 4-up KPI + wrapped quick actions,
+   mirroring pharmacy .ph-main max-width:1180px. */
+@media (max-width:480px){
+  .card,.scard,.ph-card,.fsec,.sum-card,.chart-card,.stat-card,
+  .kpi,.kpi-card,.st-card,.dc-card,.gst-card,.prem-card{padding:14px;border-radius:14px}
+  .greet-wrap{margin:10px 10px 2px;padding:16px 14px 12px;border-radius:16px}
+  .empty,.empty-state,.prem-empty{padding:22px 14px}
+}
+@media (min-width:1024px){
+  .prem-dash{max-width:1180px;margin-inline:auto;padding-inline:10px}
+  .prem-dash .stats-grid{grid-template-columns:repeat(4,1fr)}
+  .prem-dash .qa-scroll{flex-wrap:wrap;overflow:visible}
+  .prem-dash .qa-btn{flex:1 1 118px}
+  .prem-dash .sc-val{font-size:28px}
+}
+
+/* ── Reduced motion: no lift, shimmer or fade anywhere ── */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+    scroll-behavior:auto !important;
+  }
+  .qa-btn:hover,.bill-card:hover,.cust-mini:hover,.card:hover,
+  .btn-pri:hover,.ph-btn:hover{transform:none}
+  .spinner{animation-duration:1.6s !important;animation-iteration-count:infinite !important}
+  .skeleton{animation:none !important}
+}
+
+/* ── Print: flat surfaces, no shadow ink ── */
+@media print{
+  .card,.scard,.ph-card,.fsec,.sum-card,.chart-card,.stat-card,
+  .kpi,.kpi-card,.bill-card,.cust-mini,.gst-card,.prem-card,.topbar{
+    box-shadow:none;background:#fff;
+  }
+}
+
+/* App UI proper English only (Vinay rule): hide hardcoded Hindi
+   sublabels in app screens. Public website EN/Hindi is separate
+   and does not load this file. */
+.sc-lbl .hi,.qa-lb .hi,.section-title .hi,.tb-title .hi{display:none}
