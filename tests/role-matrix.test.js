@@ -81,7 +81,7 @@ for (const rel of ['settings.html','team.html','subscription.html','pos-admin.ht
                    'billing.html','pharmacy.html','restaurant-reports.html',
                    'pages/settings.html','pages/team.html','pages/subscription.html',
                    'pages/pos-admin.html','pages/dashboard.html']) {
-  ok(read(rel).includes('auth-guard.js?v=137'), rel + ' includes role guard');
+  ok(read(rel).includes('auth-guard.js?v=138'), rel + ' includes role guard');
 }
 
 // ── 3. Sidebar codes per role (all shop types) ──

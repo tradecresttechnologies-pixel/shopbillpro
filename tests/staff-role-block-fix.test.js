@@ -134,7 +134,7 @@ ok(resolve.normRole(null) === 'cashier', 'resolve normRole default');
   const dl = require(path.join(ROOT, 'lib/sbp-data-load.js'));
   if (dl.normRole) ok(dl.normRole('Pharmacist') === 'pharmacist', 'data-load normRole');
 
-  /* 6. Cache-bust: every page including auth-guard uses v=137 */
+  /* 6. Cache-bust: every page including auth-guard uses v=138 */
   let pages = 0, stale = 0;
   (function walk(d) {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -143,11 +143,11 @@ ok(resolve.normRole(null) === 'cashier', 'resolve normRole default');
       if (e.isDirectory()) walk(f);
       else if (e.name.endsWith('.html')) {
         const t = fs.readFileSync(f, 'utf8');
-        if (t.includes('auth-guard.js')) { pages++; if (!t.includes('auth-guard.js?v=137')) stale++; }
+        if (t.includes('auth-guard.js')) { pages++; if (!t.includes('auth-guard.js?v=138')) stale++; }
       }
     }
   })(ROOT);
-  ok(pages >= 40 && stale === 0, 'auth-guard v137 on all ' + pages + ' pages, stale=' + stale);
+  ok(pages >= 40 && stale === 0, 'auth-guard v138 on all ' + pages + ' pages, stale=' + stale);
 
   console.log('staff-role-block-fix: ' + (n - fails) + '/' + n + ' assertions passed');
   if (fails) process.exit(1);

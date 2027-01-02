@@ -27,7 +27,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <!-- Batch 1B-D: shop-type signup wizard -->
 <script src="lib/shop-type-wizard.js"></script>
-<script src="lib/staff-login-resolve.js?v=133"></script>
+<script src="lib/permissions.js?v=135"></script>
+<script src="lib/staff-login-resolve.js?v=135"></script>
 <script src="lib/sbp-data-load.js?v=135"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -775,15 +776,47 @@ function sbpIsInviteStaff(user){
   return m.is_staff === true || m.is_staff === 'true';
 }
 
+/* Manual permissions at login (2027-01-02): owner stores the full
+   catalogue; staff effective authorities are fetched/stored by
+   lib/staff-login-resolve.js?v=135 (sbp_my_permissions -> resolve field
+   -> role preset) into sbp_permissions beside canonical sbp_role.
+   The preset map below is only the inline fallback if both libs
+   failed to load; it mirrors lib/permissions.js?v=135 presets. */
+function sbpAllPermissions(){
+  if(typeof window!=='undefined' && window.SBPPermissions && Array.isArray(window.SBPPermissions.ALL))
+    return window.SBPPermissions.ALL.slice();
+  return ['billing.create','billing.edit','billing.void','billing.discount','billing.khata_settle','stock.view','stock.edit','stock.purchase','stock.ai','customers.view','customers.edit','reports.sales','reports.gst','reports.profit','pharmacy.registers','pharmacy.prescription','pharmacy.publish_stock','website.manage','marketing.manage','team.invite','team.permissions','settings.manage','plans.manage','hotel.frontdesk','hotel.housekeeping','restaurant.tables','restaurant.menu','appointments.manage','recurring.manage','enquiries.manage','reminders.send'];
+}
+function sbpStoreOwnerPermissions(){
+  try{ localStorage.setItem('sbp_permissions', JSON.stringify(sbpAllPermissions())); }catch(e){}
+}
+function sbpPresetPermissions(role){
+  var r = String(role||'').toLowerCase().trim();
+  if(r === 'housekeeping') r = 'housekeeper';
+  if(typeof window!=='undefined' && window.SBPPermissions && typeof window.SBPPermissions.presetFor === 'function')
+    return window.SBPPermissions.presetFor(r);
+  var all = sbpAllPermissions();
+  var presets = {
+    manager: all.filter(function(k){ return k !== 'plans.manage'; }),
+    cashier: ['billing.create','billing.discount','customers.view','customers.edit','stock.view','pharmacy.prescription','reminders.send'],
+    pharmacist: ['billing.create','stock.view','stock.edit','stock.purchase','stock.ai','pharmacy.registers','pharmacy.prescription','pharmacy.publish_stock','customers.view','customers.edit','reports.sales','reminders.send'],
+    viewer: ['stock.view','customers.view','reports.sales'],
+    receptionist: ['billing.create','customers.view','customers.edit','hotel.frontdesk','appointments.manage','enquiries.manage','reminders.send'],
+    kitchen: ['restaurant.tables'],
+    housekeeper: ['hotel.housekeeping']
+  };
+  return (presets[r] || []).slice();
+}
+
 /* Staff-first login resolution (2027-01-02 P0): an invite-created
    staff account must land in the shop that invited it, never in a
    freshly auto-created shop of its own. Claims the invite link,
    reads the active shop_users row, fetches that shop and writes the
-   staff session keys. Returns {shop, role} or null. */
+   staff session keys. Returns {shop, role, permissions} or null. */
 async function sbpResolveStaffLogin(user, emailFmt){
-  // Primary: lib/staff-login-resolve.js (RPC sbp_resolve_staff_login,
-  // migration 133 + relaxed fallbacks). Inline fallback kept minimal
-  // if the lib failed to load.
+  // Primary: lib/staff-login-resolve.js?v=135 (RPC sbp_resolve_staff_login,
+  // migration 133 + relaxed fallbacks + manual permissions fetch).
+  // Inline fallback kept minimal if the lib failed to load.
   if(typeof window!=='undefined' && window.SBPStaffLogin) return window.SBPStaffLogin.resolveStaffLogin(_sb, user, emailFmt);
   try{
     try{ await _sb.rpc('sbp_claim_staff_link'); }catch(e){}
@@ -793,12 +826,16 @@ async function sbpResolveStaffLogin(user, emailFmt){
     if(!row) return null;
     const { data: shops } = await _sb.from('shops').select('*').eq('id', row.shop_id).limit(1);
     if(!shops || !shops.length) return null;
+    var _role = String(row.role || 'cashier').toLowerCase().trim().replace(/[\s-]+/g,'_');
+    if(_role === 'housekeeping') _role = 'housekeeper';
+    var _perms = sbpPresetPermissions(_role);
     localStorage.setItem('sbp_shop', JSON.stringify(shops[0]));
     localStorage.setItem('sbp_shop_id', shops[0].id);
-    localStorage.setItem('sbp_role', String(row.role || 'cashier').toLowerCase().trim() === 'housekeeping' ? 'housekeeper' : String(row.role || 'cashier').toLowerCase().trim());
+    localStorage.setItem('sbp_role', _role);
+    localStorage.setItem('sbp_permissions', JSON.stringify(_perms));
     localStorage.setItem('sbp_is_staff', '1');
     localStorage.removeItem('sbp_pending_shop');
-    return { shop: shops[0], role: String(row.role || 'cashier').toLowerCase().trim() };
+    return { shop: shops[0], role: _role, permissions: _perms };
   }catch(e){ console.warn('staff login resolve:', e); return null; }
 }
 
@@ -915,6 +952,7 @@ async function doLogin(prefix){
       localStorage.setItem('sbp_shop',JSON.stringify(_picked));
       localStorage.setItem('sbp_shop_id',_picked.id);
       localStorage.setItem('sbp_role',data.user.user_metadata?.role||'Admin');
+      sbpStoreOwnerPermissions(); /* owner = all authorities */
       localStorage.setItem('sbp_is_staff','0');
     } else {
       // BUG-013 (Batch 018): Resume signup from email-confirm flow.
@@ -945,6 +983,7 @@ async function doLogin(prefix){
           localStorage.setItem('sbp_shop', JSON.stringify(es.shop));
           localStorage.setItem('sbp_shop_id', es.shop.id);
           localStorage.setItem('sbp_role', pending.role || meta.role || 'Admin');
+          sbpStoreOwnerPermissions(); /* owner = all authorities */
           localStorage.setItem('sbp_is_staff', '0');
           localStorage.removeItem('sbp_pending_shop');
           resumed = true;
@@ -1172,19 +1211,31 @@ async function checkExistingSession(){
   const{data:{session}}=await _sb.auth.getSession();
   if(!session)return;
   // Staff session resume: always re-resolve to the inviting shop so a
-  // stale auto-created dummy shop in localStorage cannot win.
-  if(sbpIsInviteStaff(session.user)){
+  // stale auto-created dummy shop in localStorage cannot win. This
+  // also quietly re-fetches manual permissions, so an owner's
+  // tick/untick lands on resume/refresh, not only next login.
+  // Linked (non-invite) staff sessions refresh the same way; only
+  // invite staff are signed out when the link is truly gone.
+  var _wasStaff = localStorage.getItem('sbp_is_staff') === '1' ||
+                  localStorage.getItem('sbp_is_staff') === 'true';
+  if(sbpIsInviteStaff(session.user) || _wasStaff){
     const _staff = await sbpResolveStaffLogin(session.user, session.user.email);
-    if(!_staff){
+    if(!_staff && sbpIsInviteStaff(session.user)){
       toast(_lang==='hi'
         ? '❌ Staff account kisi shop se linked nahi hai. Shop owner se sampark karein.'
         : '❌ Staff account is not linked to a shop. Please contact the shop owner.','e',7000);
       try{ await _sb.auth.signOut(); }catch(e){}
       return;
     }
+    if(!_staff && !localStorage.getItem('sbp_shop_id')){
+      try{ await sbpEnsureShop(session.user); }catch(e){}
+    }
   } else if(!localStorage.getItem('sbp_shop_id')){
     // Confirmed-email landing: make sure the shop exists before dashboard.
     try{ await sbpEnsureShop(session.user); }catch(e){}
+    if(localStorage.getItem('sbp_shop_id')) sbpStoreOwnerPermissions();
+  } else {
+    sbpStoreOwnerPermissions(); /* owner resume = all authorities */
   }
   const last=parseInt(localStorage.getItem('sbp_last_activity')||'0');
   const timeout=parseInt(localStorage.getItem('sbp_session_timeout')||'30');

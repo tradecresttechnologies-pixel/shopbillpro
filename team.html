@@ -2,7 +2,7 @@
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script>/*sbp-prepaint*/(function(){try{var t=localStorage.getItem('sbp_theme');document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');var l=localStorage.getItem('sbp_lang');document.documentElement.lang=(l==='hi'?'hi':'en');}catch(e){}})();</script>
-<script src="lib/auth-guard.js?v=137"></script>
+<script src="lib/auth-guard.js?v=138"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
 (function(){
@@ -24,13 +24,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="lib/staff-invite.js?v=125"></script>
+<script src="lib/permissions.js?v=135"></script>
 <script src="lib/sbp-data-load.js?v=135"></script>
 <script src="lib/sector-taxonomy.js?v=131"></script>
 <!-- BATCH UI-5: bilingual system (was missing on team.html — closed the i18n gap) -->
 <script src="lang.js?v=136"></script>
 <script src="conversion.js"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
-<script src="lib/sidebar-engine.js?v=134"></script>
+<script src="lib/sidebar-engine.js?v=135"></script>
 
 <link rel="stylesheet" href="/styles.css"><!-- BATCH UI-1: canonical design system -->
 <style>
@@ -336,7 +337,23 @@ html,body{height:100%;overflow:hidden}
           </label>
           <div id="inv-role-note" style="font-size:11px;color:var(--t2);margin-top:4px"></div>
         </div>
+        <div class="ff"><label>Access Authorities / पहुँच</label>
+          <div id="inv-perm-picker"></div>
+        </div>
         <button class="btn-pri" onclick="inviteUser()">➕ Create Staff Account</button>
+      </div>
+
+      <!-- Edit staff access authorities -->
+      <div id="perm-edit-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:9600;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px)">
+        <div style="background:var(--surf);border:1px solid var(--bord);border-radius:20px 20px 0 0;padding:18px;width:min(680px,100vw);max-height:90dvh;overflow-y:auto">
+          <div id="perm-edit-title" style="font-family:var(--font-h);font-size:16px;font-weight:800;margin-bottom:4px">Edit access</div>
+          <div id="perm-edit-picker"></div>
+          <div id="perm-edit-error" style="font-size:12px;color:var(--acc2);line-height:1.5;margin:8px 0;min-height:16px"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <button class="btn-sec" onclick="closeEditAccess()" style="margin:0">Cancel</button>
+            <button class="btn-pri" id="perm-edit-save" onclick="saveEditAccess()">Save access</button>
+          </div>
+        </div>
       </div>
 
       <!-- Role Permissions -->
@@ -428,6 +445,145 @@ function applyInviteRoleFilter(){
   if(allowed.indexOf(sel.value)===-1&&firstVisible) sel.value=firstVisible;
   var note=document.getElementById('inv-role-note');
   if(note) note.textContent=showAll?'Showing all roles.':'Showing roles for your business type. Tick "Show all roles" for more.';
+  if(typeof _syncInvitePermRole==='function')_syncInvitePermRole();
+}
+
+
+/* ── Manual staff access authorities (lib/permissions.js?v=135) ──
+   Role preset pre-ticked; owner/manager tick/untick per person.
+   Saved via RPC sbp_set_staff_permissions (migration 135) and
+   verified by re-reading shop_users.permissions before any
+   success toast. Manager cannot grant access they do not hold;
+   plans.manage is owner-only and shown locked. */
+let _invPermPicker=null,_invPermRole=null,_editPermPicker=null,_editPermUser=null;
+function _permEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function _permActor(){
+  const P=window.SBPPermissions;
+  const role=P?P.currentRole():'';
+  return {role:role||'owner',perms:P?P.currentPerms():[]};
+}
+function _permLang(){try{return localStorage.getItem('sbp_lang')==='hi'?'hi':'en';}catch(e){return 'en';}}
+function _permChips(u){
+  const P=window.SBPPermissions;
+  if(!P)return '';
+  const perms=P.effective(u.role,u.permissions!=null?u.permissions:null);
+  const custom=P.normalizeCustom(u.permissions!=null?u.permissions:null)!==null;
+  const shown=perms.slice(0,3).map(k=>`<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(245,166,35,.12);border:1px solid rgba(245,166,35,.35);color:var(--acc)">${_permEsc(P.label(k,_permLang()))}</span>`).join('');
+  const more=perms.length>3?`<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--surf2);border:1px solid var(--bord);color:var(--t2)">+${perms.length-3} more</span>`:'';
+  const note=custom?(_permLang()==='hi'?'मैन्युअल पहुँच':'Manual access'):(_permLang()==='hi'?'भूमिका की पहुँच':'Role preset');
+  return `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;align-items:center">${shown}${more}<span style="font-size:10px;color:var(--t3)">${perms.length} · ${note}</span></div>`;
+}
+function _canEditAccessRow(u){
+  const P=window.SBPPermissions; if(!P||!u)return false;
+  const a=_permActor(), role=P.normRole(u.role);
+  if(role==='owner')return false;
+  if(a.role==='owner')return true;
+  if(!P.canEditAccess(a.role,a.perms))return false;
+  if(role==='manager')return false; /* manager cannot edit another manager */
+  const myEmail=(localStorage.getItem('sbp_email')||'').toLowerCase();
+  if(myEmail&&String(u.email||'').toLowerCase()===myEmail)return false; /* not self */
+  return true;
+}
+function initInvitePermPicker(){
+  const box=document.getElementById('inv-perm-picker'), sel=document.getElementById('inv-role');
+  if(!box||!sel||!window.SBPPermissions)return;
+  const a=_permActor();
+  _invPermRole=sel.value;
+  _invPermPicker=SBPPermissions.renderPicker(box,{role:sel.value,custom:null,actorRole:a.role,actorPerms:a.perms});
+  sel.addEventListener('change',function(){
+    _invPermRole=sel.value;
+    if(_invPermPicker)_invPermPicker.setRole(sel.value); /* role change re-ticks preset */
+  });
+}
+function _syncInvitePermRole(){
+  const sel=document.getElementById('inv-role');
+  if(sel&&_invPermPicker&&sel.value!==_invPermRole){_invPermRole=sel.value;_invPermPicker.setRole(sel.value);}
+}
+function _invitePermSelected(){
+  const sel=document.getElementById('inv-role');
+  if(_invPermPicker)return _invPermPicker.getSelected();
+  return window.SBPPermissions?SBPPermissions.presetFor(sel?sel.value:'cashier'):[];
+}
+function _resetInvitePermPicker(){
+  const sel=document.getElementById('inv-role');
+  if(_invPermPicker&&sel)_invPermPicker.setRole(sel.value);
+}
+async function _saveStaffPermissions(row,perms){
+  if(!_sb||!row)return {ok:false,message:'Cloud connection could not load.'};
+  /* Server (migration 135) stores a full true/false map merged over the
+     role preset: send every catalogue key so unticks really revoke. */
+  const permMap={};
+  const allKeys=window.SBPPermissions?SBPPermissions.allKeys():perms;
+  allKeys.forEach(k=>{permMap[k]=perms.indexOf(k)>=0;});
+  const attempts=[
+    {p_shop_id:_shopId,p_staff_user_id:row.user_id||row.id,p_permissions:permMap}
+  ];
+  let lastErr='';
+  for(let i=0;i<attempts.length;i++){
+    const r=await _sb.rpc('sbp_set_staff_permissions',attempts[i]);
+    if(!r.error){
+      if(r.data&&r.data.ok===false)return {ok:false,message:r.data.message||r.data.error||'Server refused the access change.'};
+      /* Verify by re-reading shop_users.permissions — no toast before this. */
+      const v=await _sb.from('shop_users').select('id,permissions').eq('id',row.id).limit(1);
+      if(v.error||!v.data||!v.data.length)return {ok:false,message:'Access save could not be verified. Please reopen Edit access and check.'};
+      const saved=window.SBPPermissions?SBPPermissions.normalizeCustom(v.data[0].permissions):null;
+      const want=perms.slice().sort(), got=(saved||[]).slice().sort();
+      if(JSON.stringify(want)!==JSON.stringify(got))
+        return {ok:false,message:'Saved access does not match the ticks. Please reopen Edit access and save again.'};
+      return {ok:true,verified:true,permissions:got};
+    }
+    lastErr=r.error.message||'rpc_error';
+    /* Only an unknown-function/argument error may try the next
+       argument shape; a real refusal (manager limit etc.) stops. */
+    if(!/could not find|schema cache|function|argument|parameter/i.test(lastErr))break;
+  }
+  return {ok:false,missingRpc:/could not find|schema cache|function/i.test(lastErr),message:lastErr};
+}
+function _stashPendingPermissions(emailFmt,role,perms){
+  try{
+    const key='sbp_pending_permissions';
+    const list=_sbpSafeParse(key,[]).filter(x=>!(x.email===emailFmt&&x.shop_id===_shopId));
+    list.push({email:emailFmt,shop_id:_shopId,role:role,permissions:perms,at:new Date().toISOString()});
+    localStorage.setItem(key,JSON.stringify(list));
+  }catch(e){}
+}
+function openEditAccess(id){
+  const u=_shopUsers.find(x=>String(x.id)===String(id));
+  if(!u||!window.SBPPermissions)return;
+  if(!_canEditAccessRow(u)){toast('You cannot change access for this member.','e',5000);return;}
+  _editPermUser=u;
+  const a=_permActor();
+  document.getElementById('perm-edit-title').textContent=(_permLang()==='hi'?'पहुँच बदलें — ':'Edit access — ')+(u.name||u.email||'Staff');
+  document.getElementById('perm-edit-error').textContent='';
+  _editPermPicker=SBPPermissions.renderPicker(document.getElementById('perm-edit-picker'),
+    {role:u.role,custom:u.permissions!=null?u.permissions:null,actorRole:a.role,actorPerms:a.perms,preserveLocked:true});
+  const m=document.getElementById('perm-edit-modal');
+  m.style.display='flex';
+}
+function closeEditAccess(){
+  document.getElementById('perm-edit-modal').style.display='none';
+  _editPermUser=null;_editPermPicker=null;
+}
+async function saveEditAccess(){
+  if(!_editPermUser||!_editPermPicker)return;
+  const btn=document.getElementById('perm-edit-save'), err=document.getElementById('perm-edit-error');
+  const perms=_editPermPicker.getSelected(), u=_editPermUser;
+  btn.disabled=true;btn.textContent='Saving...';err.textContent='';
+  try{
+    const res=await _saveStaffPermissions(u,perms);
+    if(!res.ok){
+      err.textContent='❌ Access was not saved: '+res.message;
+      toast('❌ Access was not saved: '+res.message,'e',8000);
+      return; /* modal stays open, ticks kept */
+    }
+    const idx=_shopUsers.findIndex(x=>String(x.id)===String(u.id));
+    if(idx>=0){_shopUsers[idx].permissions=perms;localStorage.setItem('sbp_shop_users',JSON.stringify(_shopUsers));}
+    closeEditAccess();renderTeam();
+    toast('✅ Access saved and verified for '+(u.name||u.email)+' ('+perms.length+' authorities).','s',6000);
+  }catch(e){
+    err.textContent='❌ Access was not saved: '+e.message;
+    toast('❌ Access was not saved: '+e.message,'e',8000);
+  }finally{btn.disabled=false;btn.textContent='Save access';}
 }
 
 function renderTeam(){
@@ -463,26 +619,29 @@ function renderTeam(){
   const shop=_sbpSafeParse('sbp_shop',{});
   // Owner is always first
   const ownerRow=`<div class="user-row">
-    <div class="user-avatar">${(shop.owner_name||'O')[0].toUpperCase()}</div>
+    <div class="user-avatar">${_permEsc((shop.owner_name||'O')[0].toUpperCase())}</div>
     <div class="user-info">
-      <div class="user-name">${shop.owner_name||'Owner'}</div>
-      <div class="user-role">${shop.email||''}</div>
+      <div class="user-name">${_permEsc(shop.owner_name||'Owner')}</div>
+      <div class="user-role">${_permEsc(shop.email||'')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px"><span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.4);color:#F59E0B">🔒 Full access · locked</span></div>
     </div>
     <span class="role-badge role-owner">OWNER</span>
   </div>`;
 
   const userRows=_shopUsers.map(u=>`
-    <div class="user-row">
+    <div class="user-row" style="align-items:flex-start">
       <div class="user-avatar" style="background:${u.role==='manager'?'rgba(245,166,35,.3)':u.role==='cashier'?'rgba(16,185,129,.3)':'rgba(138,138,168,.2)'}">
-        ${(u.name||'U')[0].toUpperCase()}
+        ${_permEsc((u.name||'U')[0].toUpperCase())}
       </div>
-      <div class="user-info">
-        <div class="user-name">${u.name||'Team Member'}</div>
-        <div class="user-role">${u.email}</div>
+      <div class="user-info" style="min-width:0">
+        <div class="user-name">${_permEsc(u.name||'Team Member')}</div>
+        <div class="user-role">${_permEsc(u.email||'')}</div>
+        ${_permChips(u)}
       </div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-        <span class="role-badge role-${u.role}">${u.role.toUpperCase()}</span>
-        <button onclick="removeUser('${u.id}')" style="font-size:10px;color:var(--acc2);background:none;border:none;cursor:pointer">Remove</button>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0">
+        <span class="role-badge role-${_permEsc(u.role||'viewer')}">${_permEsc(String(u.role||'').toUpperCase())}</span>
+        ${_canEditAccessRow(u)?`<button onclick="openEditAccess('${_permEsc(u.id)}')" style="font-size:11px;font-weight:700;color:var(--acc);background:rgba(245,166,35,.12);border:1px solid rgba(245,166,35,.4);border-radius:999px;padding:5px 11px;cursor:pointer">Edit access</button>`:''}
+        <button onclick="removeUser('${_permEsc(u.id)}')" style="font-size:10px;color:var(--acc2);background:none;border:none;cursor:pointer">Remove</button>
       </div>
     </div>`).join('');
 
@@ -494,6 +653,7 @@ async function inviteUser(){
   const email=document.getElementById('inv-email').value.trim();
   const pass=document.getElementById('inv-pass').value;
   const role=document.getElementById('inv-role').value;
+  const _invPerms=_invitePermSelected();
   if(!name||!email){toast('Enter name and email/login ID','e');return;}
   if(!pass||pass.length<8){toast('Password must be at least 8 characters','e');return;}
   const emailFmt=(email.includes('@')?email:email+'@shopbillpro.app').toLowerCase();
@@ -514,6 +674,22 @@ async function inviteUser(){
     document.getElementById('inv-email').value='';
     document.getElementById('inv-pass').value='';
     renderTeam();
+    /* Save manual access ticks via RPC + verify re-read. On failure
+       keep them as local pending and say so honestly in the toast. */
+    let _permNote='';
+    {
+      const _row=_shopUsers.find(u=>String(u.email||'').toLowerCase()===emailFmt);
+      const _pr=_row?await _saveStaffPermissions(_row,_invPerms):{ok:false,message:'staff row not found after invite'};
+      if(_pr.ok){
+        _permNote=' Access saved ('+_invPerms.length+' authorities, verified).';
+        const _i=_shopUsers.findIndex(u=>String(u.id)===String(_row.id));
+        if(_i>=0){_shopUsers[_i].permissions=_invPerms;localStorage.setItem('sbp_shop_users',JSON.stringify(_shopUsers));renderTeam();}
+      }else{
+        _stashPendingPermissions(emailFmt,role,_invPerms);
+        _permNote=' ⚠️ Access ticks were NOT saved on the server yet ('+_pr.message+'). They are kept on this device as pending — open Edit access for this member and save again.';
+      }
+      _resetInvitePermPicker();
+    }
     if(!res.passwordSet){
       /* Typed password was NOT set (pre-existing account) - never
          WhatsApp it as the login password. Warn clearly: an existing
@@ -522,7 +698,7 @@ async function inviteUser(){
       const warn=res.accountKind==='existing_owner'
         ? `⚠️ ${name} linked as ${role}, but this email already OWNS its own shop on ShopBillPro. Password is unchanged and login will open their own shop first with full owner access - this will NOT work as a clean ${role} login. For a proper ${role} login, invite a fresh email that has no ShopBillPro account.`
         : `⚠️ ${name} linked as ${role}, but this email already had its own ShopBillPro account. Password is unchanged - the password typed now was not set, and login may open their own shop first. Staff should use their old password or Forgot password. For a clean ${role} login, invite a fresh email.`;
-      toast(warn,'e',14000);
+      toast(warn+_permNote,'e',14000);
       return;
     }
     toast((res.alreadyLinked
@@ -530,7 +706,7 @@ async function inviteUser(){
       : res.existing
         ? `✅ Existing staff account linked as ${role}! Login: ${email}. Password set as typed - it will work now.`
         : `✅ ${name} account created and linked as ${role}! Login: ${email}`) +
-      (res.ownsShop ? ' Note: this account also owns its own shop, so login may open that shop first.' : ''),'s',8000);
+      (res.ownsShop ? ' Note: this account also owns its own shop, so login may open that shop first.' : '')+_permNote,'s',8000);
     const shop=_sbpSafeParse('sbp_shop',{});
     const msg=encodeURIComponent(`Hi ${name}! Your ShopBill Pro staff account is ready.
 
@@ -610,6 +786,7 @@ async function init(){
 })();
 
 applyInviteRoleFilter();
+initInvitePermPicker();
 init().catch(function(){window.__sbpTeamReady=true;if(window.__sbpTeamShowError)window.__sbpTeamShowError('Something went wrong while loading your team. Please check your internet and tap Retry.');});
 
 // Track activity
