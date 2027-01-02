@@ -27,6 +27,7 @@ try{ window._sb = supabase.createClient(SB_URL, SB_KEY, {auth:{autoRefreshToken:
 <script src="lib/public-page-pro.js?v=1" charset="utf-8"></script>
 <script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
 <script src="lib/sbp-swr.js?v=1" charset="utf-8"></script>
+<script src="lib/sbp-data-load.js?v=135" charset="utf-8"></script>
 <script src="lib/bill-calc.js"></script>
 <link rel="stylesheet" href="lib/premium.css"><!-- premium design layer, load last -->
 </head><body>
@@ -1710,7 +1711,7 @@ if(MODE==='live'){
     if(window.SbpSwr) SbpSwr.hideUpdating();
     if(_cachedState&&_cachedState.data){
       /* Keep old data, small retry notice — never wipe the screen. */
-      if(window.SbpSwr) SbpSwr.showRetry('Could not update — showing saved data',
+      if(window.SbpSwr) SbpSwr.showRetry('Could not update — showing saved data ('+((loadErr&&loadErr.supportCode)||(window.SbpDataLoad?SbpDataLoad.supportCode('pharmacy',loadErr):'SBP-DL-pharmacy'))+')',
         function(){ location.reload(); });
       render();
     } else throw loadErr;
@@ -1763,6 +1764,7 @@ render();
 document.getElementById('modeBadge').textContent='Database error';
 document.getElementById('main').innerHTML='<div class="ph-alert a-bad"><strong>Could not load pharmacy data from database.</strong> '
   +esc(err&&err.message?err.message:String(err))
+  +'<br>Support code: <strong>'+esc((err&&err.supportCode)||(window.SbpDataLoad?SbpDataLoad.supportCode('pharmacy',err):'SBP-DL-pharmacy'))+'</strong> — screenshot this if it repeats.'
   +'<br>No demo data has been shown in place of your real data. <a href="pharmacy.html?demo=1">Open demo mode</a> or reload after checking login.</div>';
   }
 })();

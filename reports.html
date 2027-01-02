@@ -40,6 +40,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/reports-core.js?v=batch3-20270102"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
+<script src="lib/sbp-data-load.js?v=135"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
 <script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
@@ -1497,14 +1498,24 @@ async function init(){
   // STEP 3: Cloud sync all plans (SBP-02: correctness not a paid gate)
   if(navigator.onLine&&_shopId){
     try{
-      const bd=await SbpCache.fetchAllBills(_sb,_shopId);
+      const bd=await (window.SbpDataLoad
+        ? SbpDataLoad.withTimeout(SbpCache.fetchAllBillsStrict(_sb,_shopId),20000,'bills')
+        : SbpCache.fetchAllBillsStrict(_sb,_shopId));
       if(bd){
         const localBills = SbpCache.readCache(localStorage,'sbp_bills',_shopId);
         _bills = SbpCache.mergeBills(bd, localBills, _shopId);
         SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
         renderTab(_curTab);
       }
-    }catch(e){}
+    }catch(e){
+      console.warn('Reports bills load failed:',e.message,e.supportCode||'');
+      if(!_bills.length){
+        const rc=document.getElementById('report-content');
+        if(rc&&window.SbpDataLoad)SbpDataLoad.showError(rc,e.query||'bills',e,()=>init());
+      } else if(window.SbpSwr){
+        SbpSwr.showRetry('Reports could not update ('+(e.supportCode||'SBP-DL-bills')+') — showing saved data',()=>init());
+      }
+    }
     /* Batch 3: expenses from server when the table answers; local cache
        stays the labelled fallback, never silently presented as server. */
     try{

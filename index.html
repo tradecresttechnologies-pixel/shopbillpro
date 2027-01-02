@@ -28,6 +28,7 @@
 <!-- Batch 1B-D: shop-type signup wizard -->
 <script src="lib/shop-type-wizard.js"></script>
 <script src="lib/staff-login-resolve.js?v=133"></script>
+<script src="lib/sbp-data-load.js?v=135"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;font-family:'Noto Sans','Noto Sans Devanagari',sans-serif;-webkit-font-smoothing:antialiased}
@@ -902,12 +903,17 @@ async function doLogin(prefix){
     }
     // 2. Shop owner (existing-owner accounts keep landing in their own
     // shop; a staff link alone never overrides ownership here).
-    const{data:shops}=staffResolved?{data:null}:await _sb.from('shops').select('*').eq('owner_id',data.user.id).limit(1);
+    const{data:shops,error:shopsErr}=staffResolved?{data:null,error:null}:await _sb.from('shops').select('*').eq('owner_id',data.user.id).order('created_at',{ascending:true});
+    if(shopsErr){ toast('❌ Shop data could not load ('+(window.SbpDataLoad?SbpDataLoad.supportCode('shops',shopsErr):'SBP-DL-shops')+'). Please try again.','e',7000); setLoading(p+'-login-btn',false); return; }
     if(staffResolved){
       /* staff session keys already written by sbpResolveStaffLogin */
     } else if(shops?.length){
-      localStorage.setItem('sbp_shop',JSON.stringify(shops[0]));
-      localStorage.setItem('sbp_shop_id',shops[0].id);
+      const _picked = window.SbpDataLoad
+        ? SbpDataLoad.pickShop(shops, localStorage.getItem('sbp_shop_id'))
+        : shops[0];
+      localStorage.setItem('sbp_outlets', JSON.stringify(shops));
+      localStorage.setItem('sbp_shop',JSON.stringify(_picked));
+      localStorage.setItem('sbp_shop_id',_picked.id);
       localStorage.setItem('sbp_role',data.user.user_metadata?.role||'Admin');
       localStorage.setItem('sbp_is_staff','0');
     } else {

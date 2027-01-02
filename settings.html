@@ -39,6 +39,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lib/sidebar-engine.js?v=134"></script>
 <script src="lib/plan-truth.js"></script><!-- Batch 1: ONE price truth -->
 <script src="lib/sbp-swr.js?v=1"></script>
+<script src="lib/sbp-data-load.js?v=135"></script>
 <script src="lib/profile-sync.js?v=1" charset="utf-8"></script>
 <script src="conversion.js"></script>
 
@@ -1636,7 +1637,7 @@ async function refreshShopProfile(){
     }
     if(pharmRes&&pharmRes.data)_pharmacyProfile=pharmRes.data;
   }catch(e){console.warn('[settings] shop refresh failed:',e);
-    if(window.SbpSwr)SbpSwr.showRetry('Could not update — showing saved details',()=>refreshShopProfile());}
+    if(window.SbpSwr)SbpSwr.showRetry('Could not update — showing saved details ('+(e.supportCode||'SBP-DL-shops')+')',()=>refreshShopProfile());}
   finally{if(window.SbpSwr)SbpSwr.hideUpdating();}
 }
 

@@ -33,8 +33,8 @@ ok(index.includes('sbpResolveStaffLogin(session.user, session.user.email)'),
    'session resume re-resolves staff to inviting shop');
 
 // ── Static: dashboard/settings never owner-sync a staff session ──
-ok(dashboard.includes('if (_online && !_staffAcct)'), 'dashboard owner sync skipped for staff');
-ok(dashboard.includes("localStorage.setItem('sbp_is_staff', '1')"), 'dashboard heals staff flag');
+ok(dashboard.includes('ensureContext'), 'dashboard resolves one shop context (staff via RPC, never owner-sync overwrite)');
+ok(require('fs').readFileSync(require('path').join(__dirname,'..','lib/sbp-data-load.js'),'utf8').includes("storage.setItem('sbp_is_staff', isStaff ? '1' : '0')"), 'context resolver heals staff flag');
 ok(settings.includes('!_staffAcctS'), 'settings recovery/ensure skipped for staff');
 ok(!settings.includes('meta.shop || meta.name'), 'settings intent excludes staff meta.name');
 

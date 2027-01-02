@@ -189,8 +189,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   /* ---- 5. Dashboard data-load guards ---- */
   const dash = read('dashboard.html');
   ok(dash.includes('_dashLoading'), 'dashboard load deduped in-flight');
-  ok(dash.includes('shopsErr'), 'shops query error does not ensure-shop/reload');
-  ok(dash.includes('sbp_ensure_reloaded'), 'ensure-shop reload once-per-session guard');
+  ok(dash.includes('ctx.warning'), 'shops query error keeps saved shop + pill, no ensure-shop/reload');
+  ok(!dash.includes('sbp_ensure_shop'), 'dashboard never ensure-shops/reloads on context failure');
   ok(dash.includes('Data could not load'), 'dashboard no-cache failure shows error+Retry');
 
   /* ---- 6. Premium toggle + cache-bust on every app page ---- */

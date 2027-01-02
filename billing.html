@@ -54,6 +54,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lang.js?v=134"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/stock-movement.js?v=batch2-20270102"></script>
+<script src="lib/sbp-data-load.js?v=135"></script>
 <script src="lib/plan-truth.js"></script><!-- one price/quota truth -->
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-swr.js?v=1"></script>
@@ -4139,6 +4140,10 @@ async function init(){
       _sb.from('customers').select('*').eq('shop_id',_shopId).order('name'),
       _sb.from('products').select('*').eq('shop_id',_shopId).order('name')
     ]);
+    if(custRes.error||prodRes.error){
+      const _be=custRes.error||prodRes.error;
+      toast('Data could not load ('+(window.SbpDataLoad?SbpDataLoad.supportCode(custRes.error?'customers':'products',_be):'SBP-DL-billing')+'). Saved data shown — check internet and reopen Billing.','e',7000);
+    }
     if(custRes.data){
       // Merge cloud + local (keep local-only customers not yet synced)
       const cloudCusts = custRes.data;

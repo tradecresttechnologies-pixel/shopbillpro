@@ -24,6 +24,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="lib/staff-invite.js?v=125"></script>
+<script src="lib/sbp-data-load.js?v=135"></script>
 <script src="lib/sector-taxonomy.js?v=131"></script>
 <!-- BATCH UI-5: bilingual system (was missing on team.html — closed the i18n gap) -->
 <script src="lang.js?v=134"></script>
@@ -573,11 +574,19 @@ async function init(){
   ['inv-name','inv-email','inv-pass'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   // Load team from Supabase
   if(!_sb&&window.__sbpTeamShowError)window.__sbpTeamShowError('Cloud connection could not load, so the saved team on this device is shown. Check your internet and tap Retry.');
+  if(navigator.onLine&&_sb&&!_shopId&&window.SbpDataLoad){
+    try{ const ctx=await SbpDataLoad.ensureContext(_sb,localStorage); _shopId=ctx.shopId; }
+    catch(e){ if(window.__sbpTeamShowError)window.__sbpTeamShowError('Shop data could not load ('+(e.supportCode||'SBP-DL-shop-context')+'). Tap Retry.'); }
+  }
   if(navigator.onLine&&_shopId&&_sb){
     try{
-      const{data}=await _sb.from('shop_users').select('*').eq('shop_id',_shopId);
+      const{data,error}=await _sb.from('shop_users').select('*').eq('shop_id',_shopId);
+      if(error) throw (window.SbpDataLoad?SbpDataLoad.typedError('shop_users',error):error);
       if(data){_shopUsers=data;localStorage.setItem('sbp_shop_users',JSON.stringify(data));}
-    }catch(e){}
+    }catch(e){
+      if(window.__sbpTeamShowError)window.__sbpTeamShowError(
+        'Team could not load from the server ('+(e.supportCode||'SBP-DL-shop_users')+'). Saved team on this device is shown. Tap Retry.');
+    }
   }
   renderTeam();
   renderActivityLog();

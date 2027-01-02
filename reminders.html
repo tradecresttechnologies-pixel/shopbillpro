@@ -24,6 +24,7 @@ main.b5-main{padding:16px;max-width:900px;margin:0 auto;width:100%;box-sizing:bo
 </style>
 <script src="lang.js?v=134"></script>
 <script src="lib/page-failsafe.js?v=2"></script>
+<script src="lib/sbp-data-load.js?v=135"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
 <script src="lib/sidebar-engine.js?v=134"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -100,6 +101,11 @@ function b5RoleAllowed(roles){var staff=localStorage.getItem('sbp_is_staff');if(
     return;
   }
   var shopId = localStorage.getItem('sbp_shop_id') || '';
+  var _ctxReady = (!shopId && window._sb && window.SbpDataLoad)
+    ? SbpDataLoad.ensureContext(window._sb, localStorage)
+        .then(function (ctx) { shopId = ctx.shopId; })
+        .catch(function (e) { window.__sbpRemCtxErr = e; })
+    : Promise.resolve();
   var shop = {}; try { shop = JSON.parse(localStorage.getItem('sbp_shop') || '{}'); } catch (e) {}
   var R = window.SbpReminders;
   function inr(n) { return 'Rs ' + Number(n || 0).toLocaleString('en-IN'); }
@@ -115,6 +121,11 @@ function b5RoleAllowed(roles){var staff=localStorage.getItem('sbp_is_staff');if(
       (rows.length ? rows.join('') : '<p class="b5-sub">' + b5Esc(empty) + '</p>') + '</div>';
   }
   async function load() {
+    await _ctxReady;
+    if (window.__sbpRemCtxErr) throw window.__sbpRemCtxErr;
+    if (!shopId) throw (window.SbpDataLoad
+      ? SbpDataLoad.typedError('shop-context', { code: 'no_shop', message: 'no_shop' })
+      : new Error('no_shop'));
     var sb = window._sb, today = new Date();
     var t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     var t2 = new Date(t0.getTime() + 2 * 864e5);
@@ -123,7 +134,10 @@ function b5RoleAllowed(roles){var staff=localStorage.getItem('sbp_is_staff');if(
       sb ? sb.from('customers').select('name,phone,whatsapp,balance').eq('shop_id', shopId).gt('balance', 0).order('balance', { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
       sb ? sb.rpc('sbp_appointments_list', { p_shop_id: shopId, p_from: t0.toISOString(), p_to: t2.toISOString() }) : Promise.resolve({ data: null })
     ];
-    var res = await Promise.all(jobs.map(function (p) { return Promise.resolve(p).catch(function () { return { data: [] }; }); }));
+    var res = await Promise.all(jobs.map(function (p) { return Promise.resolve(p).catch(function (e) { return { data: [], error: e }; }); }));
+    var _qNames = ['pharmacy_prescriptions', 'customers', 'appointments'];
+    var _qErr = null;
+    res.forEach(function (r, i) { if (r && r.error && !_qErr) _qErr = { q: _qNames[i], e: r.error }; });
     var rx = ((res[0] && res[0].data) || []).filter(function (r) { return R.refillDue(r, today); });
     var khata = ((res[1] && res[1].data) || []).filter(R.khataDue);
     var appts = (((res[2] && res[2].data) || {}).appointments || [])
@@ -147,6 +161,10 @@ function b5RoleAllowed(roles){var staff=localStorage.getItem('sbp_is_staff');if(
     }
     var name = shop.name || 'our shop';
     el.innerHTML =
+      (_qErr ? '<div class="b5-card" role="alert"><strong>Some reminders could not load.</strong> ' +
+        '<span class="b5-sub">Support code: ' +
+        b5Esc(window.SbpDataLoad ? SbpDataLoad.supportCode(_qErr.q, _qErr.e) : 'SBP-DL-reminders') +
+        ' — screenshot this if it repeats, then refresh.</span></div>' : '') +
       '<div class="b5-card"><strong>Tap WhatsApp to send each reminder yourself.</strong>' +
       '<p class="b5-sub">Reminders are not automatic. Tapping opens WhatsApp with the message ready — you press send.</p></div>' +
       section('Medicine refill due', rx.map(function (r) {

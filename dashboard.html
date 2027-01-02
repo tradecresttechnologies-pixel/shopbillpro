@@ -59,6 +59,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <!-- BATCH 1B-C-Pilot v2: smart sidebar engine (handles both desktop #dsb and mobile .bnav) -->
 <script src="lib/sidebar-engine.js?v=134"></script>
 <script src="lib/page-failsafe.js?v=2"></script>
+<script src="lib/sbp-data-load.js?v=135"></script>
 <script src="lib/shop-switcher.js?v=1"></script>
 
 
@@ -1149,10 +1150,13 @@ function avatarColor(str='') {
 }
 
 // ══ Load Dashboard ══
-let _dashLoading=null;
+let _dashLoading=null,_dashQueued=false;
 async function loadDashboard(){
-  if(_dashLoading) return _dashLoading;
-  _dashLoading=_loadDashboardOnce().finally(()=>{_dashLoading=null;});
+  if(_dashLoading){ _dashQueued=true; return _dashLoading; }
+  _dashLoading=_loadDashboardOnce().finally(()=>{
+    _dashLoading=null;
+    if(_dashQueued){ _dashQueued=false; loadDashboard(); }
+  });
   return _dashLoading;
 }
 async function _loadDashboardOnce() {
@@ -1173,16 +1177,27 @@ async function _loadDashboardOnce() {
     renderOutstandingCusts(_custs);
   }
 
-  // Then fetch fresh from Supabase
+  // Then fetch fresh from Supabase. No shop context = visible error
+  // with support code, never a silent empty dashboard.
+  if (_online && !_shopId) {
+    const rb0=document.getElementById('recent-bills-list');
+    if(rb0&&window.SbpDataLoad) SbpDataLoad.showError(rb0,'shop-context',
+      SbpDataLoad.typedError('shop-context',{code:'no_shop',message:'no_shop'}),
+      ()=>{ _shopId=localStorage.getItem('sbp_shop_id'); loadDashboard(); });
+  }
   if (_online && _shopId) {
     if(window.SbpSwr) SbpSwr.showUpdating();
     try {
       // SBP-02/04: fetch ALL bills for this outlet (no limit truncation),
       // merge only unsynced local_ rows of this outlet.
+      const _dl = window.SbpDataLoad;
       const [cloudBills, custRes] = await Promise.all([
-        SbpCache.fetchAllBills(_sb, _shopId),
+        _dl ? _dl.withTimeout(SbpCache.fetchAllBillsStrict(_sb, _shopId), 20000, 'bills')
+            : SbpCache.fetchAllBillsStrict(_sb, _shopId),
         _sb.from('customers').select('*').eq('shop_id', _shopId).order('name')
       ]);
+      if (custRes.error) throw (_dl ? _dl.typedError('customers', custRes.error)
+                                     : new Error(custRes.error.message));
 
       if (cloudBills) {
         const localBills = SbpCache.readCache(localStorage,'sbp_bills',_shopId);
@@ -1194,23 +1209,30 @@ async function _loadDashboardOnce() {
           return bt - at;
         });
         _bills = merged;
-        SbpCache.writeCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'),_bills);
+        SbpCache.writeCache(localStorage,'sbp_bills',_shopId,_bills);
       }
       if (custRes.data) {
         _custs = custRes.data;
-        SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs);
+        SbpCache.writeCache(localStorage,'sbp_customers',_shopId,_custs);
       }
 
       renderStats(_bills, _custs);
       renderRecentBills(_bills.slice(0, 5));
       renderOutstandingCusts(_custs);
+      if(!_bills.length){
+        const rbE=document.getElementById('recent-bills-list');
+        if(rbE&&!rbE.textContent.trim())
+          rbE.innerHTML='<div style="padding:16px;text-align:center;font-size:13px">No bills yet for this shop.</div>';
+      }
     } catch (err) {
-      console.warn('Dashboard load error:', err.message);
+      console.warn('Dashboard load error:', err.message, err.supportCode||'');
       if(window.SbpSwr)
-        SbpSwr.showRetry(cachedBills.length?'Could not update — showing saved data':'Data could not load — check connection',()=>loadDashboard());
+        SbpSwr.showRetry((cachedBills.length?'Could not update — showing saved data':'Data could not load — tap Retry')+' ('+(err.supportCode||'SBP-DL-bills')+')',()=>loadDashboard());
       if(!cachedBills.length){
         const rb=document.getElementById('recent-bills-list');
-        if(rb)rb.innerHTML='<div style="padding:16px;text-align:center;font-size:13px">Data could not load. <button type="button" onclick="loadDashboard()" style="margin-left:8px;padding:7px 16px;border-radius:999px;border:none;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#F5A623,#FF8A00);color:#1A1200">Retry</button></div>';
+        if(rb&&window.SbpDataLoad)
+          SbpDataLoad.showError(rb, err.query||'bills', err, ()=>loadDashboard());
+        else if(rb)rb.innerHTML='<div style="padding:16px;text-align:center;font-size:13px">Data could not load. <button type="button" onclick="loadDashboard()" style="margin-left:8px;padding:7px 16px;border-radius:999px;border:none;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#F5A623,#FF8A00);color:#1A1200">Retry</button></div>';
       }
     } finally { if(window.SbpSwr) SbpSwr.hideUpdating(); }
   }
@@ -1443,54 +1465,44 @@ async function init() {
 
     _user = session.user;
 
-    // Staff sessions never run the owner sync / ensure-shop path:
-    // it would overwrite the inviting shop with an owned dummy shop
-    // (or auto-create one). Heal the staff flag to the canonical '1'.
-    const _staffAcct = localStorage.getItem('sbp_is_staff') === '1'
-      || localStorage.getItem('sbp_is_staff') === 'true'
-      || (_user.user_metadata && (_user.user_metadata.is_staff === true || _user.user_metadata.is_staff === 'true'));
-    if (_staffAcct) localStorage.setItem('sbp_is_staff', '1');
-
-    // Sync fresh shop data in background (non-blocking, owners only)
-    if (_online && !_staffAcct) {
-      _sb.from('shops').select('*').eq('owner_id', _user.id).then(({data:shops,error:shopsErr})=>{
-        if(shopsErr){ console.warn('Shop sync failed:',shopsErr.message); if(window.SbpSwr)SbpSwr.showRetry('Could not update — showing saved data',()=>loadDashboard()); return; }
-        if(shops?.length){ const savedId = localStorage.getItem('sbp_shop_id'); const activeShop = shops.find(s => s.id === savedId) || shops[0]; localStorage.setItem('sbp_outlets', JSON.stringify(shops));
-        const prevUid = localStorage.getItem('sbp_auth_uid');
-        if(prevUid && prevUid !== _user.id){
-          Object.keys(localStorage).filter(k=>k.startsWith('sbp_')).forEach(k=>localStorage.removeItem(k));
-        }
-        localStorage.setItem('sbp_auth_uid', _user.id);
-        localStorage.setItem('sbp_last_activity', Date.now().toString());
-        _shop=activeShop;_shopId=activeShop.id;
-        localStorage.setItem('sbp_shop',JSON.stringify(activeShop));
-        localStorage.setItem('sbp_shop_id',activeShop.id);
-        loadDashboard();
-      } else {
-        const meta = _user.user_metadata || {};
-        const ownerName = meta.full_name || meta.name || (_user.email || 'Owner').split('@')[0];
-        const shopName = ownerName + "'s Shop";
-        const chosenType = localStorage.getItem('sbp_google_shop_type') || meta.shop_type || 'general_retail';
-        localStorage.removeItem('sbp_google_shop_type');
-        _sb.rpc('sbp_ensure_shop', {
-          p_shop_name: shopName, p_owner_name: ownerName, p_phone: '', p_shop_type: chosenType
-        }).then(({data:es})=>{
-          if(es && es.ok && es.shop){
-            localStorage.setItem('sbp_auth_uid', _user.id);
-            localStorage.setItem('sbp_last_activity', Date.now().toString());
-            _shop=es.shop;_shopId=es.shop.id;
-            localStorage.setItem('sbp_shop',JSON.stringify(es.shop));
-            localStorage.setItem('sbp_shop_id',es.shop.id);
-            /* Reload at most once per session to pick up the new shop;
-               if the shops query keeps failing this must never loop. */
-            let _reloaded=false;
-            try{ _reloaded=sessionStorage.getItem('sbp_ensure_reloaded')==='1';
-                 sessionStorage.setItem('sbp_ensure_reloaded','1'); }catch(e){}
-            if(!_reloaded) window.location.reload(); else loadDashboard();
-          }
-        });
+    // ONE shop context for every page (2027-01-02 global data bug):
+    // saved shop wins if still owned/staff, else oldest owned shop;
+    // staff resolve via server RPC. The old unordered shops[0] pick
+    // could land on an empty shop and every page showed no data.
+    // Account-change purge clears DATA caches only — never shop
+    // context, theme or language mid-load.
+    const prevUid = localStorage.getItem('sbp_auth_uid');
+    if (prevUid && prevUid !== _user.id) {
+      Object.keys(localStorage)
+        .filter(k => /^sbp_(bills|customers|expenses|products|pharm|pharmacy_state|shop_users|activity)/.test(k))
+        .forEach(k => localStorage.removeItem(k));
+      /* Shop context is NOT cleared here: if the fresh shops query
+         fails, the saved shop (name/sidebar/data scope) must survive
+         instead of collapsing to an empty "My Business" shop.
+         ensureContext overwrites it on success. */
+    }
+    localStorage.setItem('sbp_auth_uid', _user.id);
+    localStorage.setItem('sbp_last_activity', Date.now().toString());
+    if (_online && window.SbpDataLoad) {
+      try {
+        const ctx = await SbpDataLoad.ensureContext(_sb, localStorage);
+        const changed = String(_shopId || '') !== String(ctx.shopId);
+        _shop = ctx.shop; _shopId = ctx.shopId; _role = ctx.role;
+        setGreeting();
+        if (ctx.warning && window.SbpSwr)
+          SbpSwr.showRetry('Could not update — showing saved data (' +
+            (ctx.warning.supportCode || 'SBP-DL-shops') + ')', () => init());
+        if (changed || !_bills.length) loadDashboard();
+      } catch (ctxErr) {
+        console.warn('Shop context failed:', ctxErr.message, ctxErr.supportCode || '');
+        if (ctxErr.code === 'no_session') { window.location.href = 'index.html'; return; }
+        const rb = document.getElementById('recent-bills-list');
+        if (rb && !_bills.length)
+          SbpDataLoad.showError(rb, ctxErr.query || 'shop-context', ctxErr,
+            () => { init(); });
+        if (window.SbpSwr)
+          SbpSwr.showRetry('Data could not load — tap Retry', () => init());
       }
-      }).catch(()=>{});
     }
   } catch(e) { /* offline — continue with cached data */ }
 }

@@ -53,6 +53,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lib/stock-movement.js?v=batch2-20270102"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-swr.js?v=1"></script>
+<script src="lib/sbp-data-load.js?v=135"></script>
 <script src="lib/sbp-escape.js?v=phase0-20261228"></script>
 <script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
@@ -2021,9 +2022,10 @@ async function init(){
         // Previously fetched only item_name, which poisoned the localStorage
         // cache and caused bill-view from Customer→Bill path to render ₹0
         // and lose ROOM/SERVICE kind badges.
-        SbpCache.fetchAllBills(_sb,_shopId).then(data=>({data})),
+        SbpCache.fetchAllBillsStrict(_sb,_shopId).then(data=>({data})),
         _sb.from('expenses').select('*').eq('shop_id',_shopId).order('expense_date',{ascending:false}).limit(200)
       ]);
+      if(custRes.error)throw (window.SbpDataLoad?SbpDataLoad.typedError('customers',custRes.error):custRes.error);
       if(custRes.data){_custs=custRes.data;SbpCache.writeCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'),_custs)}
       if(billRes.data){_bills=SbpCache.mergeBills(billRes.data,SbpCache.readCache(localStorage,'sbp_bills',_shopId),_shopId);SbpCache.writeCache(localStorage,'sbp_bills',_shopId,_bills)}
       if(expRes.data){_expenses=expRes.data;SbpCache.writeCache(localStorage,'sbp_expenses',localStorage.getItem('sbp_shop_id'),_expenses)}
@@ -2031,7 +2033,7 @@ async function init(){
       if(_currentView==='ledger')renderLedger(_ledgerFilter);
       await backfillCustomersFromBills();
     }catch(err){console.warn('Load error:',err.message);
-      if(window.SbpSwr&&_custs.length)SbpSwr.showRetry('Could not update — showing saved data',()=>location.reload());}
+      if(window.SbpSwr&&_custs.length)SbpSwr.showRetry('Could not update — showing saved data ('+(err.supportCode||'SBP-DL-customers')+')',()=>location.reload());}
     finally{if(window.SbpSwr)SbpSwr.hideUpdating();}
   } else {
     // Offline — try backfill from local data

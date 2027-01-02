@@ -53,6 +53,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script src="lib/pharmacy-wire.js"></script>
 <script src="lib/reports-core.js?v=batch3-20270102"></script>
 <script src="lib/sbp-swr.js?v=1"></script>
+<script src="lib/sbp-data-load.js?v=135"></script>
 <script src="conversion.js"></script>
 <script src="scanner.js"></script>
 
@@ -1046,7 +1047,14 @@ async function loadPharmacyStock(){
       _sb.from('pharmacy_medicines').select('id,brand,strength,generic,manufacturer,barcode,schedule,mrp,selling_price,gst_rate,reorder_level').eq('shop_id',_shopId),
       _sb.from('pharmacy_batches').select('id,medicine_id,batch_number,expiry_date,quantity_on_hand').eq('shop_id',_shopId)
     ]);
-    if(m.error||b.error){console.warn(m.error||b.error);return;}
+    if(m.error||b.error){
+      const _e=m.error||b.error;
+      console.warn(_e);
+      if(window.SbpSwr)SbpSwr.showRetry('Medicines could not load ('+
+        (window.SbpDataLoad?SbpDataLoad.supportCode(m.error?'pharmacy_medicines':'pharmacy_batches',_e):'SBP-DL-medicines')+
+        ') — tap Retry',()=>loadPharmacyStock());
+      return;
+    }
     const medicines=(m.data||[]).map(r=>({id:r.id,brand:r.brand,strength:r.strength,generic:r.generic,
       manufacturer:r.manufacturer,barcode:r.barcode,schedule:r.schedule,mrp:r.mrp,
       ptc:r.selling_price,gstRate:r.gst_rate,reorderLevel:r.reorder_level}));
@@ -1060,7 +1068,7 @@ async function loadPharmacyStock(){
     if(window.SbpSwr)SbpSwr.write(localStorage,'sbp_pharm_pos',_shopId,
       {medicines:medicines,batches:batches,pharmacistId:null});
   }catch(e){console.warn(e);
-    if(window.SbpSwr)SbpSwr.showRetry('Could not update medicines — showing saved stock',()=>loadPharmacyStock());}
+    if(window.SbpSwr)SbpSwr.showRetry('Could not update medicines — showing saved stock ('+(e.supportCode||'SBP-DL-medicines')+')',()=>loadPharmacyStock());}
   finally{if(window.SbpSwr)SbpSwr.hideUpdating();}
 }
 
@@ -1084,7 +1092,8 @@ async function init(){
   /* v8.2 — Cloud-for-everyone: read products from cloud regardless of plan. */
   if(_online&&_shopId){
     try{
-      const{data}=await _sb.from('products').select('*').eq('shop_id',_shopId).order('name');
+      const{data,error:prodErr}=await _sb.from('products').select('*').eq('shop_id',_shopId).order('name');
+      if(prodErr) throw (window.SbpDataLoad?SbpDataLoad.typedError('products',prodErr):prodErr);
       if(data){
         // Merge Supabase data with any local_ products
         const localOnly=_products.filter(p=>String(p.id).startsWith('local_')&&(!p.shop_id||String(p.shop_id)===String(_shopId)));
@@ -1093,7 +1102,14 @@ async function init(){
         _products=_writeProductsCache();
         buildCatChips();applyFilter();
       }
-    }catch(e){console.warn(e)}
+    }catch(e){console.warn(e);
+      if(window.SbpSwr)SbpSwr.showRetry('Stock could not load ('+(e.supportCode||'SBP-DL-products')+') — tap Retry',()=>init());
+      else toast('Stock could not load ('+(e.supportCode||'SBP-DL-products')+')','e',6000);
+    }
+  } else if(_online&&!_shopId&&window.SbpDataLoad){
+    try{ const ctx=await SbpDataLoad.ensureContext(_sb,localStorage);
+      _shopId=ctx.shopId; _shop=ctx.shop; return init();
+    }catch(e){ toast('Shop data could not load ('+(e.supportCode||'SBP-DL-shop-context')+')','e',7000); }
   }
 
   await _pharmP;
