@@ -58,7 +58,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 
 
-<script src="lang.js?v=133"></script>
+<script src="lang.js?v=134"></script>
 <script src="conversion.js"></script>
 
 
@@ -195,7 +195,7 @@ function applyLanguage() {
     el.style.display = isHindi ? 'none' : '';
   });
   // Apply Hindi font class to body
-  document.body.classList.toggle('lang-hi', isHindi);
+  document.body.classList.remove('lang-hi');document.documentElement.setAttribute('data-lang',lang==='hi'||(typeof isHindi!=='undefined'&&isHindi)?'hi':'en');
   if (isHindi) {
     document.documentElement.setAttribute('lang', 'hi');
   } else {
@@ -1119,8 +1119,7 @@ function setLang(lang,el){
   el.classList.add('on');
   toast(lang==='hi'?'🇮🇳 हिंदी चुनी गई':'🇬🇧 English selected');
   closeModal('lang-modal');
-  // Reload page to apply language across all text
-  setTimeout(()=>{ window.location.reload(); }, 800);
+  // Apply in place via sbpApplyLang above — never reload (stability fix)
 }
 
 // ── Session Timeout ──
@@ -1899,6 +1898,6 @@ function devSetPlan(plan) {
   </div>
 </div>
 <script src="lib/beta-banner.js"></script>
-<script src="../lib/theme-lang.js?v=133"></script>
+<script src="../lib/theme-lang.js?v=134"></script>
 </body>
 </html>

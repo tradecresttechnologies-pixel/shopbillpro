@@ -204,10 +204,14 @@
     if (document.getElementById('sbp-lang-style')) return;
     var st = document.createElement('style');
     st.id = 'sbp-lang-style';
+    /* Scoped to descendants of body: a bare .lang-hi rule also matches
+       <html>/<body> when legacy code puts the class on them, which hid
+       the WHOLE page in Hindi (blank-page bug, 2027-01-02). */
     st.textContent =
-      '.lang-hi{display:none!important}' +
-      'html[lang="hi"] .lang-hi{display:inline!important}' +
-      'html[lang="hi"] .lang-en{display:none!important}' +
+      'body .lang-hi{display:none!important}' +
+      'html[lang="hi"] body .lang-hi{display:inline!important}' +
+      'html[lang="hi"] body .lang-en{display:none!important}' +
+      'html.lang-hi{display:block!important;visibility:visible!important}' +
       'html[lang="hi"] body{font-family:"Noto Sans Devanagari","Noto Sans",sans-serif}';
     (document.head || document.documentElement).appendChild(st);
   }
@@ -229,29 +233,65 @@
     while ((n = walker.nextNode())) nodes.push(n);
     nodes.forEach(function (node) {
       var raw = node.nodeValue, trimmed = raw.trim();
-      if (!trimmed || !map[trimmed]) return;
+      if (!trimmed || !map[trimmed] || !String(map[trimmed]).trim()) return;
       node.nodeValue = raw.replace(trimmed, map[trimmed]);
     });
     if (root.querySelectorAll) root.querySelectorAll('[placeholder],[title]').forEach(function (el) {
       ['placeholder', 'title'].forEach(function (attr) {
         var v = el.getAttribute && el.getAttribute(attr);
-        if (v && map[v.trim()]) el.setAttribute(attr, map[v.trim()]);
+        if (v && map[v.trim()] && String(map[v.trim()]).trim()) el.setAttribute(attr, map[v.trim()]);
       });
     });
   }
-  var applying = false;
-  function applyLang(lang) {
+  /* Empty .lang-hi span next to a filled .lang-en sibling would show
+     nothing in Hindi: fill it from the English sibling (never blank). */
+  function fillEmptyHi(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('.lang-hi').forEach(function (hi) {
+      if (hi.textContent && hi.textContent.trim()) return;
+      var sib = hi.previousElementSibling;
+      if (sib && sib.classList && sib.classList.contains('lang-en') &&
+          sib.textContent && sib.textContent.trim())
+        hi.textContent = sib.textContent;
+    });
+  }
+  var applying = false, lastLang = null, observer = null, pendingRoots = [], debounce = null;
+  function applyLang(lang, opts) {
+    opts = opts || {};
     lang = (lang === 'hi' || lang === 'en') ? lang : getLang();
-    try { localStorage.setItem('sbp_lang', lang); } catch (e) {}
+    var changed = lang !== lastLang;
+    if (changed && opts.persist !== false) {
+      try { localStorage.setItem('sbp_lang', lang); } catch (e) {}
+    }
     document.documentElement.lang = lang;
-    document.documentElement.classList.toggle('lang-hi', lang === 'hi');
-    if (document.body) document.body.classList.toggle('lang-hi', lang === 'hi');
+    if (document.documentElement.setAttribute)
+      document.documentElement.setAttribute('data-lang', lang);
+    /* NEVER put .lang-hi on html/body: legacy CSS .lang-hi{display:none}
+       hides the whole page. Remove it if old inline code added it. */
+    if (document.documentElement.classList) document.documentElement.classList.remove('lang-hi');
+    if (document.body && document.body.classList) document.body.classList.remove('lang-hi');
     ensureStyle();
-    if (applying || !document.body) return;
-    applying = true;
-    try { translateText(document.body, lang); } catch (e) {}
-    applying = false;
-    try { document.dispatchEvent(new CustomEvent('sbp:lang', { detail: { lang: lang } })); } catch (e) {}
+    if (!document.body) { lastLang = lang; return; }
+    if (applying) return;
+    /* In English, page content is already the English source: only a
+       hi->en switch needs the reverse pass. Skipping the full-body walk
+       on every dynamic render kills the constant churn/flicker. */
+    var needWalk = lang === 'hi' || (changed && lastLang === 'hi');
+    if (needWalk) {
+      applying = true;
+      if (observer) observer.disconnect();
+      try { fillEmptyHi(document.body); translateText(document.body, lang); } catch (e) {}
+      applying = false;
+      watch();
+    }
+    lastLang = lang;
+    /* Dispatch ONLY on a real change. Dispatching on every observer
+       pass made theme-lang rewrite its button text, which re-triggered
+       the observer -> applyLang -> dispatch loop every ~120ms forever
+       (pages never stable, 2027-01-02). */
+    if (changed) {
+      try { document.dispatchEvent(new CustomEvent('sbp:lang', { detail: { lang: lang } })); } catch (e) {}
+    }
   }
   window.sbpApplyLang = applyLang;
   window.sbpSetLang = function (lang) { applyLang(lang === 'hi' ? 'hi' : 'en'); };
@@ -259,20 +299,47 @@
   window.SBP_TRANSLATIONS = { en: {}, hi: DICT };
   window.SBP_LANG_DICT = DICT;
   document.documentElement.lang = getLang();
+  if (document.documentElement.classList) document.documentElement.classList.remove('lang-hi');
   ensureStyle();
   if (document.readyState === 'loading')
     document.addEventListener('DOMContentLoaded', function () { applyLang(); });
   else applyLang();
-  var t = null;
+  /* Observer: translate ONLY newly added nodes, ignore our own toggle
+     controls, debounce, and do nothing at all in English mode. */
   function watch() {
     if (!document.body || !window.MutationObserver) return;
-    new MutationObserver(function () {
-      if (applying) return;
-      clearTimeout(t);
-      t = setTimeout(function () { applyLang(); }, 120);
-    }).observe(document.body, { childList: true, subtree: true });
+    if (!observer) {
+      observer = new MutationObserver(function (mutations) {
+        if (applying || getLang() !== 'hi') return;
+        (mutations || []).forEach(function (m) {
+          (m.addedNodes || []).forEach(function (node) {
+            if (!node || node.nodeType !== 1) return;
+            if (node.closest && node.closest('[data-no-translate]')) return;
+            pendingRoots.push(node);
+          });
+        });
+        if (!pendingRoots.length) return;
+        clearTimeout(debounce);
+        debounce = setTimeout(function () {
+          var roots = pendingRoots; pendingRoots = [];
+          if (getLang() !== 'hi') return;
+          applying = true;
+          if (observer) observer.disconnect();
+          try {
+            roots.forEach(function (r) { fillEmptyHi(r); translateText(r, 'hi'); });
+          } catch (e) {}
+          applying = false;
+          watch();
+        }, 200);
+      });
+    }
+    observer.observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading')
     document.addEventListener('DOMContentLoaded', watch);
   else watch();
+  /* Cross-tab sync: apply without writing back (no storage loop). */
+  if (window.addEventListener) window.addEventListener('storage', function (e) {
+    if (e && e.key === 'sbp_lang') applyLang(e.newValue === 'hi' ? 'hi' : 'en', { persist: false });
+  });
 })();

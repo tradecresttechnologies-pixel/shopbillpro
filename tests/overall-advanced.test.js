@@ -118,7 +118,7 @@ ok(F.errorHtml('<x>').includes('&lt;x&gt;') && F.errorHtml('e').includes('Retry'
   /* ── English-only app lang; public i18n untouched ── */
   const lang = read('lang.js');
   ok(lang.includes('sbp_lang') && lang.includes("'hi'"), 'lang supports EN+HI persisted');
-  ok(lang.includes('html[lang="hi"] .lang-hi'), 'Hindi spans show in Hindi mode');
+  ok(lang.includes('html[lang="hi"] body .lang-hi'), 'Hindi spans show in Hindi mode (scoped: never hides html/body)');
   ok(lang.includes('public-i18n.js'), 'public website language noted untouched');
 
   /* ── wiring ── */

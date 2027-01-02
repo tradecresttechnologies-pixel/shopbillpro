@@ -34,9 +34,9 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 
 
-<script src="lang.js?v=133"></script>
+<script src="lang.js?v=134"></script>
 <!-- BATCH 1B-C/F-Scale: smart sidebar engine -->
-<script src="lib/sidebar-engine.js"></script>
+<script src="lib/sidebar-engine.js?v=134"></script>
 <script src="lib/plan-truth.js"></script><!-- Batch 1: ONE price truth -->
 <script src="lib/sbp-swr.js?v=1"></script>
 <script src="lib/profile-sync.js?v=1" charset="utf-8"></script>
@@ -206,7 +206,7 @@ function applyLanguage() {
     el.style.display = isHindi ? 'none' : '';
   });
   // Apply Hindi font class to body
-  document.body.classList.toggle('lang-hi', isHindi);
+  document.body.classList.remove('lang-hi');document.documentElement.setAttribute('data-lang',lang==='hi'||(typeof isHindi!=='undefined'&&isHindi)?'hi':'en');
   if (isHindi) {
     document.documentElement.setAttribute('lang', 'hi');
   } else {
@@ -1690,8 +1690,7 @@ function setLang(lang,el){
   el.classList.add('on');
   toast(lang==='hi'?'🇮🇳 हिंदी चुनी गई':'🇬🇧 English selected');
   closeModal('lang-modal');
-  // Reload page to apply language across all text
-  setTimeout(()=>{ window.location.reload(); }, 800);
+  // Apply in place via sbpApplyLang above — never reload (stability fix)
 }
 
 // ── Session Timeout ──
@@ -2818,7 +2817,7 @@ if (document.readyState === 'loading') {
 })();
 </script>
 <script src="lib/save-feedback.js?v=1" charset="utf-8"></script>
-<script src="lib/theme-lang.js?v=133"></script>
+<script src="lib/theme-lang.js?v=134"></script>
 </body>
 </html>
 

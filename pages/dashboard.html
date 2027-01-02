@@ -48,7 +48,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 
 
-<script src="lang.js?v=133"></script>
+<script src="lang.js?v=134"></script>
 <script src="conversion.js"></script>
 
 
@@ -112,7 +112,7 @@ function t(key) {
 function applyLanguage() {
   var lang = localStorage.getItem('sbp_lang') || 'en';
   document.documentElement.lang = lang;
-  document.body.classList.toggle('lang-hi', lang === 'hi');
+  document.body.classList.remove('lang-hi');document.documentElement.setAttribute('data-lang',lang==='hi'||(typeof isHindi!=='undefined'&&isHindi)?'hi':'en');
 }
 
 // Auto-apply on load
@@ -907,7 +907,13 @@ function avatarColor(str='') {
 }
 
 // ══ Load Dashboard ══
-async function loadDashboard() {
+let _dashLoading=null;
+async function loadDashboard(){
+  if(_dashLoading) return _dashLoading;
+  _dashLoading=_loadDashboardOnce().finally(()=>{_dashLoading=null;});
+  return _dashLoading;
+}
+async function _loadDashboardOnce() {
   // Load from cache first (instant)
   const cachedBills = JSON.parse(localStorage.getItem('sbp_bills')     || '[]');
   const cachedCusts = JSON.parse(localStorage.getItem('sbp_customers') || '[]');
@@ -1332,6 +1338,6 @@ function renderBizAlerts() {
   </div>`;
 }
 </script>
-<script src="../lib/theme-lang.js?v=133"></script>
+<script src="../lib/theme-lang.js?v=134"></script>
 </body>
 </html>

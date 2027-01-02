@@ -49,7 +49,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 
 
-<script src="lang.js?v=133"></script>
+<script src="lang.js?v=134"></script>
 <script src="lib/bill-calc.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-cache.js?v=sprint1-20261223"></script>
 <script src="lib/sbp-swr.js?v=1"></script>
@@ -57,8 +57,8 @@ function sbpY(){return sbpToday().slice(0,4);}
 <script>/* Phase 0: stored-XSS escaping (lib/sbp-escape.js); fallback keeps pages safe if the lib fails to load. */var escHtml=(window.SbpEscape&&window.SbpEscape.html)||function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};if(!window.SbpEscape){window.SbpEscape={html:escHtml,attr:escHtml,js:function(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r\n|\r|\n/g,'\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}};}</script>
 <script src="conversion.js"></script>
 <!-- BATCH 1B-C-Pilot v2: smart sidebar engine (handles both desktop #dsb and mobile .bnav) -->
-<script src="lib/sidebar-engine.js"></script>
-<script src="lib/page-failsafe.js?v=1"></script>
+<script src="lib/sidebar-engine.js?v=134"></script>
+<script src="lib/page-failsafe.js?v=2"></script>
 <script src="lib/shop-switcher.js?v=1"></script>
 
 
@@ -122,7 +122,7 @@ function t(key) {
 function applyLanguage() {
   var lang = localStorage.getItem('sbp_lang') || 'en';
   document.documentElement.lang = lang;
-  document.body.classList.toggle('lang-hi', lang === 'hi');
+  document.body.classList.remove('lang-hi');document.documentElement.setAttribute('data-lang',lang==='hi'||(typeof isHindi!=='undefined'&&isHindi)?'hi':'en');
 }
 
 // Auto-apply on load
@@ -1149,7 +1149,13 @@ function avatarColor(str='') {
 }
 
 // ══ Load Dashboard ══
-async function loadDashboard() {
+let _dashLoading=null;
+async function loadDashboard(){
+  if(_dashLoading) return _dashLoading;
+  _dashLoading=_loadDashboardOnce().finally(()=>{_dashLoading=null;});
+  return _dashLoading;
+}
+async function _loadDashboardOnce() {
   // Load from cache first (instant)
   const cachedBills = SbpCache.readCache(localStorage,'sbp_bills',localStorage.getItem('sbp_shop_id'));
   const cachedCusts = SbpCache.readCache(localStorage,'sbp_customers',localStorage.getItem('sbp_shop_id'));
@@ -1200,8 +1206,12 @@ async function loadDashboard() {
       renderOutstandingCusts(_custs);
     } catch (err) {
       console.warn('Dashboard load error:', err.message);
-      if(window.SbpSwr&&cachedBills.length)
-        SbpSwr.showRetry('Could not update — showing saved data',()=>loadDashboard());
+      if(window.SbpSwr)
+        SbpSwr.showRetry(cachedBills.length?'Could not update — showing saved data':'Data could not load — check connection',()=>loadDashboard());
+      if(!cachedBills.length){
+        const rb=document.getElementById('recent-bills-list');
+        if(rb)rb.innerHTML='<div style="padding:16px;text-align:center;font-size:13px">Data could not load. <button type="button" onclick="loadDashboard()" style="margin-left:8px;padding:7px 16px;border-radius:999px;border:none;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#F5A623,#FF8A00);color:#1A1200">Retry</button></div>';
+      }
     } finally { if(window.SbpSwr) SbpSwr.hideUpdating(); }
   }
   /* Idle prefetch: pharmacy POS medicines into SWR cache so Billing
@@ -1443,7 +1453,8 @@ async function init() {
 
     // Sync fresh shop data in background (non-blocking, owners only)
     if (_online && !_staffAcct) {
-      _sb.from('shops').select('*').eq('owner_id', _user.id).then(({data:shops})=>{
+      _sb.from('shops').select('*').eq('owner_id', _user.id).then(({data:shops,error:shopsErr})=>{
+        if(shopsErr){ console.warn('Shop sync failed:',shopsErr.message); if(window.SbpSwr)SbpSwr.showRetry('Could not update — showing saved data',()=>loadDashboard()); return; }
         if(shops?.length){ const savedId = localStorage.getItem('sbp_shop_id'); const activeShop = shops.find(s => s.id === savedId) || shops[0]; localStorage.setItem('sbp_outlets', JSON.stringify(shops));
         const prevUid = localStorage.getItem('sbp_auth_uid');
         if(prevUid && prevUid !== _user.id){
@@ -1470,7 +1481,12 @@ async function init() {
             _shop=es.shop;_shopId=es.shop.id;
             localStorage.setItem('sbp_shop',JSON.stringify(es.shop));
             localStorage.setItem('sbp_shop_id',es.shop.id);
-            window.location.reload();
+            /* Reload at most once per session to pick up the new shop;
+               if the shops query keeps failing this must never loop. */
+            let _reloaded=false;
+            try{ _reloaded=sessionStorage.getItem('sbp_ensure_reloaded')==='1';
+                 sessionStorage.setItem('sbp_ensure_reloaded','1'); }catch(e){}
+            if(!_reloaded) window.location.reload(); else loadDashboard();
           }
         });
       }
@@ -1983,7 +1999,7 @@ function renderBizAlerts() {
   }catch(e){}
 })();
 </script>
-<script src="lib/theme-lang.js?v=133"></script>
+<script src="lib/theme-lang.js?v=134"></script>
 </body>
 </html>
 
