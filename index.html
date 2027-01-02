@@ -795,10 +795,10 @@ async function sbpResolveStaffLogin(user, emailFmt){
     if(!shops || !shops.length) return null;
     localStorage.setItem('sbp_shop', JSON.stringify(shops[0]));
     localStorage.setItem('sbp_shop_id', shops[0].id);
-    localStorage.setItem('sbp_role', row.role || 'Cashier');
+    localStorage.setItem('sbp_role', String(row.role || 'cashier').toLowerCase().trim() === 'housekeeping' ? 'housekeeper' : String(row.role || 'cashier').toLowerCase().trim());
     localStorage.setItem('sbp_is_staff', '1');
     localStorage.removeItem('sbp_pending_shop');
-    return { shop: shops[0], role: row.role || 'Cashier' };
+    return { shop: shops[0], role: String(row.role || 'cashier').toLowerCase().trim() };
   }catch(e){ console.warn('staff login resolve:', e); return null; }
 }
 

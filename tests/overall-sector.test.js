@@ -141,7 +141,7 @@ ok(!guard.canAccess('stylist', 'appointments.html', true), 'parked stylist role 
 ok(!guard.canAccess('doctor', 'billing.html', true), 'parked doctor role gets no billing');
 for (const rel of ['appointments.html','services.html','recurring.html',
                    'loyalty.html','customer-history.html','compliance.html'])
-  ok(read(rel).includes('auth-guard.js?v=131'), rel + ' includes role guard');
+  ok(read(rel).includes('auth-guard.js?v=137'), rel + ' includes role guard');
 // Sidebar role codes align with guard for new pages
 ok(sb.roleVisibleCodes('cashier', true).includes('recurring'), 'cashier sidebar recurring');
 ok(sb.roleVisibleCodes('receptionist', true).includes('loyalty'), 'receptionist sidebar loyalty');
