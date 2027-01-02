@@ -21,7 +21,7 @@
 <link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="lib/staff-invite.js"></script>
+<script src="lib/staff-invite.js?v=125"></script>
 <!-- BATCH UI-5: bilingual system (was missing on team.html — closed the i18n gap) -->
 <script src="lang.js"></script>
 <script src="conversion.js"></script>
@@ -186,6 +186,15 @@ html,body{height:100%;overflow:hidden}
 
   <div class="sb" id="sb-wrap">
 
+    <!-- Fail-safe states: main area is never blank, even if a CDN/script fails -->
+    <div id="team-loading" style="text-align:center;padding:48px 20px;color:var(--t2);font-size:14px">Loading Team &amp; Users...</div>
+    <div id="team-error" style="display:none;text-align:center;padding:32px 20px;margin-bottom:12px;border:1.5px solid rgba(239,68,68,.45);border-radius:16px;background:rgba(239,68,68,.08)">
+      <div style="font-family:var(--font-h);font-size:16px;font-weight:800;margin-bottom:8px">Team &amp; Users could not load</div>
+      <div id="team-error-msg" style="font-size:13px;color:var(--t2);line-height:1.6;margin-bottom:16px">Something went wrong while loading. Please check your internet and try again.</div>
+      <button onclick="location.reload()" style="padding:12px 28px;border-radius:12px;background:linear-gradient(135deg,#F59E0B,#EF4444);border:none;color:#fff;font-family:var(--font-h);font-size:14px;font-weight:700;cursor:pointer">Retry</button>
+    </div>
+    <noscript><div style="text-align:center;padding:32px 20px;font-size:14px">JavaScript is off in this browser, so Team &amp; Users cannot load. Please enable JavaScript and reload.</div></noscript>
+
     <!-- Business plan gate -->
     <div id="biz-gate" style="display:none;text-align:center;padding:48px 20px">
       <div style="font-size:44px;margin-bottom:12px">👥</div>
@@ -196,6 +205,48 @@ html,body{height:100%;overflow:hidden}
 
     <!-- Main content (Business users only) -->
     <div id="biz-content" style="display:none">
+<script>
+/* SBP_TEAM_BOOT_START
+   Fail-safe boot (2027-01-02 blank-page fix): runs in its own script
+   block right after the gate/content divs, before the main script.
+   Shows loading -> gate/content from the saved plan even if the
+   Supabase CDN or the main script fails, and a watchdog turns a
+   hung/failed init into a visible error + Retry instead of blank. */
+(function(){
+  function showError(msg){
+    try{
+      var l=document.getElementById('team-loading'); if(l)l.style.display='none';
+      var e=document.getElementById('team-error');
+      if(e){e.style.display='block';var m=document.getElementById('team-error-msg');if(m&&msg)m.textContent=msg;}
+    }catch(_){}
+  }
+  window.__sbpTeamShowError=showError;
+  try{
+    var raw=null;
+    try{raw=localStorage.getItem('sbp_shop');}catch(e){}
+    var shop={};
+    if(raw){
+      try{shop=JSON.parse(raw)||{};}
+      catch(e){showError('Saved shop data on this device is damaged, so your plan could not be checked. Tap Retry; if this keeps happening, log out and log in again.');return;}
+    }
+    var plan=String(shop.plan||'free').toLowerCase();
+    if(plan==='enterprise')plan='business';
+    var beta=shop.is_beta_signup===true&&shop.plan_expires_at&&new Date(shop.plan_expires_at)>new Date();
+    var biz=plan==='business'||beta;
+    document.getElementById('team-loading').style.display='none';
+    document.getElementById('biz-gate').style.display=biz?'none':'block';
+    document.getElementById('biz-content').style.display=biz?'block':'none';
+  }catch(e){
+    showError('Something went wrong while loading. Please check your internet and tap Retry.');
+    return;
+  }
+  setTimeout(function(){
+    if(!window.__sbpTeamReady)showError('Team data is taking too long to load. Please check your internet and tap Retry.');
+  },8000);
+})();
+/* SBP_TEAM_BOOT_END */
+</script>
+
 
       <!-- Current Team -->
       <div class="section-title">Current Team</div>
@@ -318,9 +369,10 @@ html,body{height:100%;overflow:hidden}
 <div id="toast-container"></div>
 
 <script>
+function _sbpSafeParse(key,fallback){try{const v=JSON.parse(localStorage.getItem(key)||'null');return v==null?fallback:v;}catch(e){return fallback;}}
 // FIX #18, #48, #49 — Unified plan check with name normalization + expiry
 function _sbpPlanInfo(){
-  const s=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+  const s=_sbpSafeParse('sbp_shop',{});
   let plan=(s.plan||'free').toLowerCase();
   if(plan==='enterprise') plan='business';
   const exp=s.plan_expires_at;
@@ -333,7 +385,7 @@ function isBusiness(){return _sbpPlanInfo().plan==='business';}
 function isFree(){return _sbpPlanInfo().plan==='free';}
 const SB_URL='https://jfqeirfrkjdkqqixivru.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmcWVpcmZya2pka3FxaXhpdnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzQ4MzgsImV4cCI6MjA4OTk1MDgzOH0.akd4E0nil8ypLR4WOykkeYIL8g4uuNU6XdSVh_Y1utk';
-const _sb=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
+const _sb=(window.supabase&&typeof supabase.createClient==='function')?supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}}):null;
 window._sb=_sb;
 let _theme=localStorage.getItem('sbp_theme')||'dark';
 if(_theme==='light'){document.documentElement.setAttribute('data-theme','light');document.getElementById('theme-btn').textContent='🌙'}
@@ -341,7 +393,7 @@ function toggleTheme(){_theme=_theme==='dark'?'light':'dark';localStorage.setIte
 function toast(msg,type='',dur=3000){const c=document.getElementById('toast-container');const t=document.createElement('div');t.className='toast'+(type?' '+type:'');t.textContent=msg;c.appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transition='.2s';setTimeout(()=>t.remove(),220)},dur)}
 
 let _shopId=localStorage.getItem('sbp_shop_id');
-let _shopUsers=JSON.parse(localStorage.getItem('sbp_shop_users')||'[]');
+let _shopUsers=_sbpSafeParse('sbp_shop_users',[]);
 
 function renderTeam(){
   // Render permissions matrix once
@@ -373,7 +425,7 @@ function renderTeam(){
   }
 
   const el=document.getElementById('team-list');
-  const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+  const shop=_sbpSafeParse('sbp_shop',{});
   // Owner is always first
   const ownerRow=`<div class="user-row">
     <div class="user-avatar">${(shop.owner_name||'O')[0].toUpperCase()}</div>
@@ -411,6 +463,7 @@ async function inviteUser(){
   if(!pass||pass.length<8){toast('Password must be at least 8 characters','e');return;}
   const emailFmt=(email.includes('@')?email:email+'@shopbillpro.app').toLowerCase();
   if(!navigator.onLine){toast('You are offline. Staff account needs internet - please retry when online.','e');return;}
+  if(!_sb||!window.SBPStaffInvite){toast('Cloud connection could not load. Check internet and tap Retry.','e',6000);return;}
   try{
     const{data:{session:ownerSession}}=await _sb.auth.getSession();
     const ownerAccess=ownerSession?.access_token, ownerRefresh=ownerSession?.refresh_token;
@@ -437,13 +490,13 @@ async function inviteUser(){
       toast(warn,'e',14000);
       return;
     }
-    toast(res.alreadyLinked
+    toast((res.alreadyLinked
       ? `✅ Password reset for ${name} (${role})! Login: ${email}. The password you typed now will work.`
       : res.existing
         ? `✅ Existing staff account linked as ${role}! Login: ${email}. Password set as typed - it will work now.`
         : `✅ ${name} account created and linked as ${role}! Login: ${email}`) +
       (res.ownsShop ? ' Note: this account also owns its own shop, so login may open that shop first.' : ''),'s',8000);
-    const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+    const shop=_sbpSafeParse('sbp_shop',{});
     const msg=encodeURIComponent(`Hi ${name}! Your ShopBill Pro staff account is ready.
 
 🔗 Login: https://app.shopbillpro.in
@@ -460,14 +513,15 @@ function removeUser(id){
   if(!confirm('Remove this team member?'))return;
   _shopUsers=_shopUsers.filter(u=>u.id!==id);
   localStorage.setItem('sbp_shop_users',JSON.stringify(_shopUsers));
-  if(navigator.onLine)_sb.from('shop_users').delete().eq('id',id).then(()=>{}).catch(()=>{});
+  if(navigator.onLine&&_sb)_sb.from('shop_users').delete().eq('id',id).then(()=>{}).catch(()=>{});
   renderTeam();
   toast('Team member removed','i');
 }
 
 async function init(){
+ try{
   // BATCH 1B-E: normalize legacy 'enterprise' → 'business'; recognize beta signups
-  const shop = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+  const shop = _sbpSafeParse('sbp_shop',{});
   let plan = (shop.plan || 'free').toLowerCase();
   if(plan === 'enterprise') plan = 'business';
   // Active beta = full Business features
@@ -484,7 +538,8 @@ async function init(){
   // Always clear form fields on load to prevent browser autofill leaking credentials
   ['inv-name','inv-email','inv-pass'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   // Load team from Supabase
-  if(navigator.onLine&&_shopId){
+  if(!_sb&&window.__sbpTeamShowError)window.__sbpTeamShowError('Cloud connection could not load, so the saved team on this device is shown. Check your internet and tap Retry.');
+  if(navigator.onLine&&_shopId&&_sb){
     try{
       const{data}=await _sb.from('shop_users').select('*').eq('shop_id',_shopId);
       if(data){_shopUsers=data;localStorage.setItem('sbp_shop_users',JSON.stringify(data));}
@@ -492,6 +547,12 @@ async function init(){
   }
   renderTeam();
   renderActivityLog();
+ }catch(e){
+  if(window.__sbpTeamShowError)window.__sbpTeamShowError('Something went wrong while loading your team. Please check your internet and tap Retry.');
+ }finally{
+  window.__sbpTeamReady=true;
+  var _tl=document.getElementById('team-loading');if(_tl)_tl.style.display='none';
+ }
 }
 
 // Sidebar
@@ -502,15 +563,15 @@ async function init(){
   var sb=document.createElement('div');sb.id='dsb';
   sb.innerHTML='<div class="dsb-logo"><svg width="22" height="24" viewBox="0 0 56 62" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M28 2L4 14V32C4 46 28 60 28 60C28 60 52 46 52 32V14L28 2Z" fill="url(#sg1)"/><rect x="18" y="18" width="20" height="26" rx="2" fill="#0A0E1A" fill-opacity=".6"/><rect x="18" y="18" width="20" height="26" rx="2" stroke="#fff" stroke-width="1.5" fill="none"/><line x1="22" y1="24" x2="34" y2="24" stroke="#F5A623" stroke-width="1.5" stroke-linecap="round"/><line x1="22" y1="28" x2="30" y2="28" stroke="rgba(255,255,255,.4)" stroke-width="1" stroke-linecap="round"/><line x1="22" y1="31" x2="32" y2="31" stroke="rgba(255,255,255,.4)" stroke-width="1" stroke-linecap="round"/><line x1="22" y1="34" x2="28" y2="34" stroke="rgba(255,255,255,.4)" stroke-width="1" stroke-linecap="round"/><circle cx="32" cy="37" r="5" fill="#F5A623"/><polyline points="30,37 31.5,38.5 34.5,35.5" fill="none" stroke="#0A0E1A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="sg1" x1="4" y1="2" x2="52" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#F5A623"/><stop offset="100%" stop-color="#FF6B35"/></linearGradient></defs></svg><span class="dsb-brand">ShopBill Pro</span></div><div class="dsb-nav">'+nav.map(function(n){var c='dsb-item'+(page===n.url?' active':'')+(n.fab?' fab-sb':'');return '<a class="'+c+'" href="'+n.url+'"><span class="dsb-ic">'+n.ic+'</span><span>'+n.lb+'</span></a>';}).join('')+'</div><div class="dsb-footer"><button class="dsb-item" id="dsb-logout"><span class="dsb-ic">🚪</span><span>Logout</span></button><div class="dsb-ver">ShopBill Pro v1.0</div></div>';
   document.body.prepend(sb);
-  document.getElementById('dsb-logout').addEventListener('click',function(){_sb.auth.signOut().then(function(){window.location.href='index.html';});});
+  document.getElementById('dsb-logout').addEventListener('click',function(){if(_sb){_sb.auth.signOut().then(function(){window.location.href='index.html';});}else{window.location.href='index.html';}});
 })();
 
-init();
+init().catch(function(){window.__sbpTeamReady=true;if(window.__sbpTeamShowError)window.__sbpTeamShowError('Something went wrong while loading your team. Please check your internet and tap Retry.');});
 
 // Track activity
 function logActivity(action, detail) {
   const log = JSON.parse(localStorage.getItem('sbp_activity')||'[]');
-  const shop = JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+  const shop = _sbpSafeParse('sbp_shop',{});
   const entry = {
     id: 'act_'+Date.now(),
     user: shop.owner_name||'Owner',
@@ -597,7 +658,7 @@ function _getMigrationCandidates(){
   const out=[];
   const ownerPin=localStorage.getItem('sbp_manager_pin');
   if(ownerPin && /^\d{4,12}$/.test(ownerPin)){
-    const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+    const shop=_sbpSafeParse('sbp_shop',{});
     out.push({
       source:'owner',
       localId:'owner',
@@ -607,7 +668,7 @@ function _getMigrationCandidates(){
       canAuth:true
     });
   }
-  const shopUsers=JSON.parse(localStorage.getItem('sbp_shop_users')||'[]');
+  const shopUsers=_sbpSafeParse('sbp_shop_users',[]);
   for(const s of shopUsers){
     const role=String(s.role||'').toLowerCase();
     if(role!=='manager') continue;
@@ -697,7 +758,7 @@ async function startPinMigration(){
       if(c.source==='owner'){
         localStorage.removeItem('sbp_manager_pin');
       } else {
-        const shopUsers=JSON.parse(localStorage.getItem('sbp_shop_users')||'[]');
+        const shopUsers=_sbpSafeParse('sbp_shop_users',[]);
         const idx=shopUsers.findIndex(s=>String(s.id)===String(c.localId));
         if(idx>=0){
           shopUsers[idx].pin='';        // clear PIN
