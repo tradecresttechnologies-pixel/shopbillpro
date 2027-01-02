@@ -21,6 +21,7 @@
 <link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="../lib/staff-invite.js"></script>
 
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -310,110 +311,42 @@ async function inviteUser(){
   const pass=document.getElementById('inv-pass').value;
   const role=document.getElementById('inv-role').value;
   if(!name||!email){toast('Enter name and email/login ID','e');return;}
-  if(!pass||pass.length<6){toast('Password must be at least 6 characters','e');return;}
-  
-  const emailFmt=email.includes('@')?email:email+'@shopbillpro.app';
-  
-  if(navigator.onLine){
-    try{
-      // Save owner's current session tokens BEFORE any signup
-      const{data:{session:ownerSession}}=await _sb.auth.getSession();
-      const ownerAccess=ownerSession?.access_token;
-      const ownerRefresh=ownerSession?.refresh_token;
-      
-      // Create a SEPARATE Supabase client for staff signup so owner session is untouched
-      const _sbStaff=supabase.createClient(SB_URL,SB_KEY,{
-        auth:{autoRefreshToken:false,persistSession:false,storageKey:'sbp_staff_temp'}
-      });
-      
-      // Create staff account using the separate client
-      const{data:signUpData,error:signUpErr}=await _sbStaff.auth.signUp({
-        email:emailFmt,
-        password:pass,
-        options:{
-          data:{name,role,shop_id:_shopId,is_staff:true}
-        }
-      });
-      
-      if(signUpErr){
-        toast('❌ '+signUpErr.message,'e');
-        return;
-      }
-      
-      // Check if user was actually created
-      const newUser=signUpData?.user;
-      if(!newUser||!newUser.id){
-        toast('❌ Account creation failed — no user returned','e');
-        return;
-      }
-      
-      // Check confirmation status
-      const isConfirmed=!!newUser.email_confirmed_at;
-      if(!isConfirmed){
-        // Try to auto-confirm via SQL if possible, otherwise warn
-        toast('⚠️ Account created but may need email confirmation. Check Supabase Auth settings.','i',5000);
-      }
-      
-      // Sign out from staff client immediately
-      await _sbStaff.auth.signOut();
-      
-      // RESTORE owner session (critical — prevents owner from being logged out)
-      if(ownerAccess&&ownerRefresh){
-        await _sb.auth.setSession({access_token:ownerAccess,refresh_token:ownerRefresh});
-      }
-      
-      const userId=newUser.id;
-      
-      // Insert into shop_users table for shop<->staff mapping
-      // CRITICAL: if this fails, the staff cannot log in to this shop.
-      let suInsertOk=false;
-      try{
-        const{error:suErr}=await _sb.from('shop_users').insert({
-          shop_id:_shopId,
-          user_id:userId,
-          name,
-          email:emailFmt,
-          role,
-          is_active:true
-        });
-        if(suErr)throw suErr;
-        suInsertOk=true;
-      }catch(e){
-        console.error('shop_users insert failed:',e);
-        toast('⚠️ Staff created but link to shop failed: '+(e.message||'unknown')+'. Please retry or contact support.','e',7000);
-      }
-      
-      // Save locally
-      const user={id:userId,name,email:emailFmt,role,shop_id:_shopId,invited_at:new Date().toISOString(),status:'active'};
-      _shopUsers.push(user);
-      localStorage.setItem('sbp_shop_users',JSON.stringify(_shopUsers));
-      
-      document.getElementById('inv-name').value='';
-      document.getElementById('inv-email').value='';
-      document.getElementById('inv-pass').value='';
-      renderTeam();
-      toast(`✅ ${name} account created as ${role}! Login: ${email}`,'s',5000);
-      
-      // Offer to send credentials via WhatsApp
-      const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
-      const msg=encodeURIComponent(`Hi ${name}! Your ShopBill Pro staff account is ready.\n\n🔗 Login: https://app.shopbillpro.in\n📧 ID: ${email}\n🔑 Password: ${pass}\n👤 Role: ${role}\n\nShop: ${shop.name||'ShopBill Pro'}`);
-      setTimeout(()=>{
-        if(confirm(`Send login details to ${name} via WhatsApp?`))window.open(`https://wa.me/?text=${msg}`,'_blank');
-      },500);
-    }catch(e){
-      console.error('Staff creation error:',e);
-      toast('❌ Failed to create account: '+e.message,'e');
-    }
-  }else{
-    const user={id:'usr_'+Date.now(),name,email:emailFmt,role,shop_id:_shopId,invited_at:new Date().toISOString(),status:'pending_sync'};
-    _shopUsers.push(user);
-    localStorage.setItem('sbp_shop_users',JSON.stringify(_shopUsers));
+  if(!pass||pass.length<8){toast('Password must be at least 8 characters','e');return;}
+  const emailFmt=(email.includes('@')?email:email+'@shopbillpro.app').toLowerCase();
+  if(!navigator.onLine){toast('You are offline. Staff account needs internet - please retry when online.','e');return;}
+  try{
+    const{data:{session:ownerSession}}=await _sb.auth.getSession();
+    const ownerAccess=ownerSession?.access_token, ownerRefresh=ownerSession?.refresh_token;
+    const _sbStaff=supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:false,persistSession:false,storageKey:'sbp_staff_temp'}});
+    const res=await SBPStaffInvite.inviteStaff({sb:_sb,sbStaff:_sbStaff,shopId:_shopId,name,emailFmt,pass,role});
+    try{await _sbStaff.auth.signOut();}catch(e){}
+    if(ownerAccess&&ownerRefresh)await _sb.auth.setSession({access_token:ownerAccess,refresh_token:ownerRefresh});
+    if(!res.ok){toast('❌ '+res.message,'e',7000);return;} /* form kept, nothing sent */
+    /* Verified linked - refresh team list from DB */
+    try{const{data}=await _sb.from('shop_users').select('*').eq('shop_id',_shopId);
+      if(data){_shopUsers=data;localStorage.setItem('sbp_shop_users',JSON.stringify(data));}}catch(e){}
     document.getElementById('inv-name').value='';
     document.getElementById('inv-email').value='';
     document.getElementById('inv-pass').value='';
     renderTeam();
-    toast('⚠️ Saved offline — account will be created when online','i');
-  }
+    if(res.alreadyLinked){toast(`✅ ${name} is already linked to this shop as ${role}.`,'s',5000);return;}
+    if(res.existing){
+      /* Password typed now was NOT set - never WhatsApp it. */
+      toast(`✅ Existing account linked as ${role}! Login: ${email}. Password is unchanged - use the password set when the account was first created.`,'s',7000);
+      return;
+    }
+    toast(`✅ ${name} account created and linked as ${role}! Login: ${email}`,'s',5000);
+    const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
+    const msg=encodeURIComponent(`Hi ${name}! Your ShopBill Pro staff account is ready.
+
+🔗 Login: https://app.shopbillpro.in
+📧 ID: ${email}
+🔑 Password: ${pass}
+👤 Role: ${role}
+
+Shop: ${shop.name||'ShopBill Pro'}`);
+    setTimeout(()=>{if(confirm(`Send login details to ${name} via WhatsApp?`))window.open(`https://wa.me/?text=${msg}`,'_blank');},500);
+  }catch(e){console.error('Staff creation error:',e);toast('❌ Failed to create account: '+e.message,'e');}
 }
 
 function removeUser(id){

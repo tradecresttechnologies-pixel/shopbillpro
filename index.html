@@ -876,6 +876,7 @@ async function doLogin(prefix){
       let staffShopId=meta.shop_id||null;
       let staffRole=meta.role||'Cashier';
       
+      try{await _sb.rpc('sbp_claim_staff_link');}catch(e){} /* self-heal invite link */
       // Try shop_users table first
       try{
         const{data:staffRows}=await _sb.from('shop_users').select('shop_id,role').eq('user_id',data.user.id).eq('is_active',true).limit(1);
