@@ -329,13 +329,23 @@ async function inviteUser(){
     document.getElementById('inv-email').value='';
     document.getElementById('inv-pass').value='';
     renderTeam();
-    if(res.alreadyLinked){toast(`✅ ${name} is already linked to this shop as ${role}.`,'s',5000);return;}
-    if(res.existing){
-      /* Password typed now was NOT set - never WhatsApp it. */
-      toast(`✅ Existing account linked as ${role}! Login: ${email}. Password is unchanged - use the password set when the account was first created.`,'s',7000);
+    if(!res.passwordSet){
+      /* Typed password was NOT set (pre-existing account) - never
+         WhatsApp it as the login password. Warn clearly: an existing
+         owner/personal login opens their own shop first, so this is
+         not a clean staff login. */
+      const warn=res.accountKind==='existing_owner'
+        ? `⚠️ ${name} linked as ${role}, but this email already OWNS its own shop on ShopBillPro. Password is unchanged and login will open their own shop first with full owner access - this will NOT work as a clean ${role} login. For a proper ${role} login, invite a fresh email that has no ShopBillPro account.`
+        : `⚠️ ${name} linked as ${role}, but this email already had its own ShopBillPro account. Password is unchanged - the password typed now was not set, and login may open their own shop first. Staff should use their old password or Forgot password. For a clean ${role} login, invite a fresh email.`;
+      toast(warn,'e',14000);
       return;
     }
-    toast(`✅ ${name} account created and linked as ${role}! Login: ${email}`,'s',5000);
+    toast(res.alreadyLinked
+      ? `✅ Password reset for ${name} (${role})! Login: ${email}. The password you typed now will work.`
+      : res.existing
+        ? `✅ Existing staff account linked as ${role}! Login: ${email}. Password set as typed - it will work now.`
+        : `✅ ${name} account created and linked as ${role}! Login: ${email}`) +
+      (res.ownsShop ? ' Note: this account also owns its own shop, so login may open that shop first.' : ''),'s',8000);
     const shop=JSON.parse(localStorage.getItem('sbp_shop')||'{}');
     const msg=encodeURIComponent(`Hi ${name}! Your ShopBill Pro staff account is ready.
 

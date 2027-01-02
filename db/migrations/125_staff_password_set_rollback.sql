@@ -1,0 +1,64 @@
+-- Rollback for 125_staff_password_set.sql: drops the 5-arg
+-- sbp_link_staff and restores the exact 124 4-arg version.
+-- Passwords already set stay set; shop_users links stay linked.
+DROP FUNCTION IF EXISTS public.sbp_link_staff(uuid, text, text, text, text);
+
+CREATE OR REPLACE FUNCTION public.sbp_link_staff(
+  p_shop_id uuid, p_email text, p_name text, p_role text)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, auth
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_user auth.users%ROWTYPE;
+  v_role text := lower(coalesce(nullif(trim(p_role), ''), 'cashier'));
+  v_confirmed boolean := false;
+  v_existing boolean := false;
+BEGIN
+  IF v_uid IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'not_signed_in');
+  END IF;
+  IF v_role NOT IN ('manager','cashier','pharmacist','receptionist','kitchen','housekeeper','viewer') THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'bad_role');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.shops WHERE id = p_shop_id AND owner_id = v_uid)
+     AND NOT (to_regprocedure('public.sbp_is_admin()') IS NOT NULL AND public.sbp_is_admin()) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'not_shop_owner',
+      'message', 'Only the shop owner can add staff.');
+  END IF;
+
+  SELECT * INTO v_user FROM auth.users
+   WHERE lower(email) = lower(trim(p_email)) LIMIT 1;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'auth_user_not_found');
+  END IF;
+
+  IF v_user.email_confirmed_at IS NULL
+     AND coalesce((v_user.raw_user_meta_data->>'is_staff')::boolean, false)
+     AND v_user.raw_user_meta_data->>'shop_id' = p_shop_id::text THEN
+    UPDATE auth.users SET email_confirmed_at = now() WHERE id = v_user.id;
+    v_confirmed := true;
+  ELSIF v_user.email_confirmed_at IS NOT NULL THEN
+    v_confirmed := true;
+  END IF;
+
+  SELECT EXISTS (SELECT 1 FROM public.shop_users
+                  WHERE shop_id = p_shop_id AND user_id = v_user.id) INTO v_existing;
+  IF v_existing THEN
+    UPDATE public.shop_users
+       SET name = coalesce(nullif(trim(p_name), ''), name),
+           email = lower(trim(p_email)), role = v_role, is_active = true
+     WHERE shop_id = p_shop_id AND user_id = v_user.id;
+  ELSE
+    INSERT INTO public.shop_users (shop_id, user_id, name, email, role, is_active)
+    VALUES (p_shop_id, v_user.id, p_name, lower(trim(p_email)), v_role, true);
+  END IF;
+
+  RETURN jsonb_build_object('ok', true, 'user_id', v_user.id,
+    'confirmed', v_confirmed, 'already_linked', v_existing);
+END $$;
+
+REVOKE ALL ON FUNCTION public.sbp_link_staff(uuid, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.sbp_link_staff(uuid, text, text, text) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
