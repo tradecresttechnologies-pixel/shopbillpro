@@ -86,11 +86,12 @@ function fakeSb({ staffRows = [], emailRows = [], shops = [] }) {
   const calls = [];
   return {
     calls,
-    rpc: async name => { calls.push('rpc:' + name); return { data: { ok: true }, error: null }; },
+    rpc: async name => { calls.push('rpc:' + name); return name==='sbp_resolve_staff_login' ? { data:{ok:false,code:'not_linked'}, error:null } : { data: { ok: true }, error: null }; },
     from: table => {
       const q = { table, filters: {} };
       q.select = () => q;
       q.eq = (k, v) => { q.filters[k] = v; return q; };
+      q.ilike = (k, v) => { q.filters[k] = v; return q; };
       q.limit = async () => {
         calls.push(table + ':' + JSON.stringify(q.filters));
         if (table === 'shop_users' && q.filters.user_id) return { data: staffRows, error: null };
@@ -105,7 +106,7 @@ function fakeSb({ staffRows = [], emailRows = [], shops = [] }) {
 async function runResolver(sb, user, email) {
   const store = { sbp_shop_id: 'dummy-auto-shop', sbp_shop: '{"id":"dummy-auto-shop"}' };
   const sandbox = {
-    _sb: sb, console,
+    _sb: sb, console, window: {},
     localStorage: {
       getItem: k => (k in store ? store[k] : null),
       setItem: (k, v) => { store[k] = String(v); },
@@ -113,6 +114,7 @@ async function runResolver(sb, user, email) {
     }
   };
   vm.createContext(sandbox);
+  vm.runInContext(read('lib/staff-login-resolve.js'), sandbox);
   vm.runInContext(extractHelpers(index), sandbox);
   const result = await sandbox.sbpResolveStaffLogin(user, email);
   return { result, store, sandbox };
@@ -129,7 +131,7 @@ async function runResolver(sb, user, email) {
   ok(r.result && r.result.shop.id === 'shop-inviting', 'staff resolves to inviting shop over dummy cache');
   ok(r.store.sbp_shop_id === 'shop-inviting' && r.store.sbp_role === 'cashier'
      && r.store.sbp_is_staff === '1', 'staff session keys written');
-  ok(sb.calls[0] === 'rpc:sbp_claim_staff_link', 'claim link runs first');
+  ok(sb.calls[0] === 'rpc:sbp_resolve_staff_login', 'resolve RPC runs first');
 
   // No link row yet: metadata shop_id fallback still resolves.
   sb = fakeSb({ staffRows: [], emailRows: [], shops: [invitingShop] });

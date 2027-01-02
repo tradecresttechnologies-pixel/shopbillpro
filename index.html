@@ -27,6 +27,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <!-- Batch 1B-D: shop-type signup wizard -->
 <script src="lib/shop-type-wizard.js"></script>
+<script src="lib/staff-login-resolve.js?v=133"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;font-family:'Noto Sans','Noto Sans Devanagari',sans-serif;-webkit-font-smoothing:antialiased}
@@ -779,32 +780,24 @@ function sbpIsInviteStaff(user){
    reads the active shop_users row, fetches that shop and writes the
    staff session keys. Returns {shop, role} or null. */
 async function sbpResolveStaffLogin(user, emailFmt){
+  // Primary: lib/staff-login-resolve.js (RPC sbp_resolve_staff_login,
+  // migration 133 + relaxed fallbacks). Inline fallback kept minimal
+  // if the lib failed to load.
+  if(typeof window!=='undefined' && window.SBPStaffLogin) return window.SBPStaffLogin.resolveStaffLogin(_sb, user, emailFmt);
   try{
-    const meta = (user && user.user_metadata) || {};
     try{ await _sb.rpc('sbp_claim_staff_link'); }catch(e){}
-    let staffShopId = null, staffRole = meta.role || 'Cashier';
-    try{
-      const { data: rows } = await _sb.from('shop_users')
-        .select('shop_id,role').eq('user_id', user.id).eq('is_active', true).limit(1);
-      if(rows && rows.length){ staffShopId = rows[0].shop_id; staffRole = rows[0].role || staffRole; }
-    }catch(e){ console.warn('shop_users lookup:', e); }
-    if(!staffShopId && emailFmt && sbpIsInviteStaff(user)){
-      try{
-        const { data: byEmail } = await _sb.from('shop_users')
-          .select('shop_id,role').eq('email', emailFmt).eq('is_active', true).limit(1);
-        if(byEmail && byEmail.length){ staffShopId = byEmail[0].shop_id; staffRole = byEmail[0].role || staffRole; }
-      }catch(e){ console.warn('shop_users email lookup:', e); }
-    }
-    if(!staffShopId && meta.shop_id) staffShopId = meta.shop_id;
-    if(!staffShopId) return null;
-    const { data: staffShops } = await _sb.from('shops').select('*').eq('id', staffShopId).limit(1);
-    if(!staffShops || !staffShops.length) return null;
-    localStorage.setItem('sbp_shop', JSON.stringify(staffShops[0]));
-    localStorage.setItem('sbp_shop_id', staffShops[0].id);
-    localStorage.setItem('sbp_role', staffRole);
+    const { data: rows } = await _sb.from('shop_users')
+      .select('shop_id,role,is_active').eq('user_id', user.id).limit(5);
+    const row = (rows||[]).filter(function(r){return r.is_active!==false;})[0];
+    if(!row) return null;
+    const { data: shops } = await _sb.from('shops').select('*').eq('id', row.shop_id).limit(1);
+    if(!shops || !shops.length) return null;
+    localStorage.setItem('sbp_shop', JSON.stringify(shops[0]));
+    localStorage.setItem('sbp_shop_id', shops[0].id);
+    localStorage.setItem('sbp_role', row.role || 'Cashier');
     localStorage.setItem('sbp_is_staff', '1');
     localStorage.removeItem('sbp_pending_shop');
-    return { shop: staffShops[0], role: staffRole };
+    return { shop: shops[0], role: row.role || 'Cashier' };
   }catch(e){ console.warn('staff login resolve:', e); return null; }
 }
 

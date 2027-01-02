@@ -165,18 +165,18 @@ function extractFn(html, name) {
     const store = {};
     const shop = { id:'shop-1', name:'Dummy Shop', shop_type: role==='receptionist' ? 'hotel' : 'pharmacy' };
     const fakeSb = {
-      rpc: async () => ({ data:{ ok:true }, error:null }),
+      rpc: async (name) => name==='sbp_resolve_staff_login' ? { data:{ok:true,role,shop}, error:null } : { data:{ ok:true }, error:null },
       from: table => ({ select: () => ({ eq: () => ({ eq: () => ({ limit: async () =>
         table === 'shop_users'
           ? { data:[{ shop_id:'shop-1', role }], error:null }
           : { data:[shop], error:null } }),
         limit: async () => ({ data:[shop], error:null }) }) }) })
     };
-    const ctx = { console, localStorage:{ getItem:k=>store[k]??null,
+    const ctx = { console, window:{}, localStorage:{ getItem:k=>store[k]??null,
                     setItem:(k,v)=>{store[k]=String(v);}, removeItem:k=>{delete store[k];} },
                   _sb: fakeSb };
     vm.createContext(ctx);
-    vm.runInContext(extractFn(index,'sbpDestinationFor') + '\n' +
+    vm.runInContext(read('lib/staff-login-resolve.js'), ctx); vm.runInContext(extractFn(index,'sbpDestinationFor') + '\n' +
                     extractFn(index,'sbpIsInviteStaff') + '\n' +
                     extractFn(index,'sbpResolveStaffLogin') +
                     '\nthis._resolve = sbpResolveStaffLogin; this._dest = sbpDestinationFor;', ctx);
