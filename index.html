@@ -975,6 +975,13 @@ async function doLogin(prefix){
     }
 
     localStorage.setItem('sbp_last_activity',Date.now().toString());
+    // Never redirect into a blank page: session keys must be written
+    // (shop + role + staff flag) before entering the app.
+    if(!localStorage.getItem('sbp_shop_id') || !localStorage.getItem('sbp_role')){
+      toast('❌ Login could not finish (SBP-DL-blank-login-session). Please try again.','e',7000);
+      setLoading(p+'-login-btn',false);
+      return;
+    }
     toast(_lang==='hi'?'✅ स्वागत है!':'✅ Welcome back!','s');
     // Housekeeper role gets a restricted standalone board — not the full dashboard
     const _loginRole = (localStorage.getItem('sbp_role')||'').toLowerCase();

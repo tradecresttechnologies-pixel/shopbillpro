@@ -211,7 +211,7 @@
       'body .lang-hi{display:none!important}' +
       'html[lang="hi"] body .lang-hi{display:inline!important}' +
       'html[lang="hi"] body .lang-en{display:none!important}' +
-      'html.lang-hi{display:block!important;visibility:visible!important}' +
+      'html.lang-hi,body.lang-hi{display:block!important;visibility:visible!important}' +
       'html[lang="hi"] body{font-family:"Noto Sans Devanagari","Noto Sans",sans-serif}';
     (document.head || document.documentElement).appendChild(st);
   }

@@ -2,6 +2,8 @@
 <html lang="en" translate="no" class="notranslate">
 <head>
 <script>/*sbp-prepaint*/(function(){try{var t=localStorage.getItem('sbp_theme');document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');var l=localStorage.getItem('sbp_lang');document.documentElement.lang=(l==='hi'?'hi':'en');}catch(e){}})();</script>
+<script>/*sbp-blank-watchdog*/(function(){var t0=Date.now();function heal(){try{document.documentElement.classList.remove('lang-hi');if(document.body){document.body.classList.remove('lang-hi');document.body.style.display='';document.body.style.visibility='visible';var a=document.getElementById('app');if(a){a.style.display='';a.style.visibility='visible';}}}catch(e){}}function visible(){try{if(!document.body)return false;var cs=getComputedStyle(document.body);if(cs.display==='none'||cs.visibility==='hidden')return false;var txt=(document.body.innerText||'').trim();return txt.length>20;}catch(e){return true;}}function check(){if(visible())return;heal();setTimeout(function(){if(visible())return;try{var role='';try{role=(localStorage.getItem('sbp_role')||'unknown').toLowerCase();}catch(e){}var page=(location.pathname.split('/').pop()||'page').replace('.html','');var code='SBP-DL-blank-'+page+'-'+role;var o=document.createElement('div');o.id='sbp-blank-recovery';o.setAttribute('role','alert');o.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg,#F0EEFF);color:var(--text,#0F0E18);font-family:sans-serif';o.innerHTML='<div style="max-width:380px;text-align:center;background:var(--surf,#fff);border:1px solid var(--bord,#DDD8F5);border-radius:18px;padding:26px 22px"><div style="font-size:34px">⚠️</div><h2 style="margin:10px 0 6px;font-size:18px">Page did not load</h2><p style="font-size:13px;line-height:1.6;opacity:.8">Your data is safe. Tap Retry, or go back to login and sign in again.</p><p style="font-size:12px;opacity:.65">Support code: <strong>'+code+'</strong></p><button type="button" onclick="location.reload()" style="margin:12px 6px 0;padding:11px 22px;border-radius:999px;border:none;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#F5A623,#FF8A00);color:#1A1200">Retry</button><button type="button" onclick="location.href=\'index.html\'" style="margin:12px 6px 0;padding:11px 22px;border-radius:999px;border:1.5px solid var(--bord,#DDD8F5);font-weight:800;cursor:pointer;background:transparent;color:inherit">Back to login</button></div>';document.body.appendChild(o);}catch(e){}},400);}setTimeout(check,6000);})();</script>
+
 <script src="../lib/auth-guard.js?v=127"></script>
 <script>
 // FIX — Pre-paint theme application (eliminates dark→light flash)
@@ -48,7 +50,7 @@ function sbpY(){return sbpToday().slice(0,4);}
 
 
 
-<script src="lang.js?v=134"></script>
+<script src="lang.js?v=136"></script>
 <script src="conversion.js"></script>
 
 
@@ -488,10 +490,11 @@ body{background:var(--bg);color:var(--text)}@media(max-width:1023px){body{overfl
 }
 
 /* ══ Language System ══ */
-.lang-hi{display:none!important}
+body .lang-hi{display:none!important}
+html.lang-hi,body.lang-hi{display:block!important;visibility:visible!important}
 .lang-en{display:inline!important}
-html[lang="hi"] .lang-hi{display:inline!important}
-html[lang="hi"] .lang-en{display:none!important}
+html[lang="hi"] body .lang-hi{display:inline!important}
+html[lang="hi"] body .lang-en{display:none!important}
 
 
 
@@ -518,6 +521,7 @@ html,body{height:100%;overflow:hidden}
 </style>
 <link rel="stylesheet" href="fix.css">
 <link rel="stylesheet" href="../lib/premium.css"><!-- premium design layer -->
+<script src="../lib/page-failsafe.js?v=136"></script>
 </head>
 <body>
 <div id="app">
@@ -1338,6 +1342,6 @@ function renderBizAlerts() {
   </div>`;
 }
 </script>
-<script src="../lib/theme-lang.js?v=134"></script>
+<script src="../lib/theme-lang.js?v=136"></script>
 </body>
 </html>

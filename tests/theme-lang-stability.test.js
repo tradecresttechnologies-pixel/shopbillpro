@@ -207,8 +207,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(pages.length >= 55, 'app pages ' + pages.length);
   for (const p of pages) {
     const htm = read(p);
-    ok(htm.includes('theme-lang.js?v=134'), p + ' premium toggle v134 (no stale cache)');
-    ok(htm.includes('lang.js?v=134'), p + ' lang v134');
+    ok(htm.includes('theme-lang.js?v=136'), p + ' premium toggle v136 (no stale cache)');
+    ok(htm.includes('lang.js?v=136'), p + ' lang v136');
     ok(!htm.includes('v=133'), p + ' no stale v133 script');
   }
   console.log('theme-lang-stability: ' + n + ' assertions passed (' + pages.length + ' app pages)');
